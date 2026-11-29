@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
+import { BulkButton, DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { deleteTxs } from "@/app/actions";
 import { AddRecurringDialog } from "@/components/add-recurring-dialog";
 import { AddTxDialog } from "@/components/add-tx-dialog";
@@ -446,9 +446,10 @@ export function TransactionsView({
 function TxBulkActions({ rows, clear }: { rows: Tx[]; clear: () => void }) {
   const { pending, run } = useBulkAction(clear);
   return (
-    <Button
+    <BulkButton
+      icon={Trash2}
+      label="Delete"
       variant="destructive"
-      size="sm"
       disabled={pending}
       onClick={() => {
         const holdings = new Set(rows.map((t) => t.instrument)).size;
@@ -460,10 +461,7 @@ function TxBulkActions({ rows, clear }: { rows: Tx[]; clear: () => void }) {
         );
         if (ok) run(() => deleteTxs(rows.map((t) => t.id)));
       }}
-    >
-      <Trash2 className="size-3.5" />
-      Delete
-    </Button>
+    />
   );
 }
 

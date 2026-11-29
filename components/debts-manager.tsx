@@ -20,7 +20,7 @@ import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
-import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
+import { BulkButton, DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { SummaryCards } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -606,19 +606,19 @@ function DebtBulkActions({ rows, clear, settled }: { rows: DebtRow[]; clear: () 
   const ids = rows.map((r) => r.debt.id);
   return (
     <>
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => settleDebts(ids, !settled))}>
-        {settled ? <RotateCcw className="size-3.5" /> : <CheckCheck className="size-3.5" />}
-        {settled ? "Reopen" : "Mark settled"}
-      </Button>
-      <Button
+      <BulkButton
+        icon={settled ? RotateCcw : CheckCheck}
+        label={settled ? "Reopen" : "Mark settled"}
+        disabled={pending}
+        onClick={() => run(() => settleDebts(ids, !settled))}
+      />
+      <BulkButton
+        icon={Trash2}
+        label="Delete"
         variant="destructive"
-        size="sm"
         disabled={pending}
         onClick={() => confirmDeleteDebts(rows) && run(() => deleteDebts(ids))}
-      >
-        <Trash2 className="size-3.5" />
-        Delete
-      </Button>
+      />
     </>
   );
 }

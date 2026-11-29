@@ -66,8 +66,16 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
+      // A highlighted row is the header's pill shape: the fill sits on the cells, not the row,
+      // because a row's own background can't be rounded but its end cells can. A selected
+      // row takes the pale green, not the header's grey — in grey it ran into the header and
+      // swallowed the grey tags inside it — and drops its divider, so it reads as one pill.
       className={cn(
-        "border-b border-divider transition-colors hover:bg-pane/60 has-aria-expanded:bg-pane/60 data-[state=selected]:bg-pane",
+        "border-b border-divider transition-colors",
+        "[&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg",
+        "hover:[&>td]:bg-pane/60 has-aria-expanded:[&>td]:bg-pane/60",
+        "data-[state=selected]:border-transparent data-[state=selected]:[&>td]:bg-accent/70",
+        "data-[state=selected]:hover:[&>td]:bg-accent",
         className
       )}
       {...props}

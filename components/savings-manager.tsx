@@ -31,7 +31,7 @@ import { SummaryCards } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { GoalBar } from "@/components/goal-strip";
 import { Amt } from "@/components/amt";
-import { DataTable, MENU_ITEM, MENU_POPUP, useBulkAction, type RowSelection } from "@/components/data-table";
+import { BulkButton, DataTable, MENU_ITEM, MENU_POPUP, useBulkAction, type RowSelection } from "@/components/data-table";
 import { AddRecurringDialog } from "@/components/add-recurring-dialog";
 import { depositOptions } from "@/lib/recurring";
 
@@ -577,10 +577,7 @@ function ActiveBulkActions({ rows, clear, funds }: { rows: SavingRow[]; clear: (
     <>
       {(funds.length > 0 || earmarked) && (
         <Menu.Root>
-          <Menu.Trigger render={<Button variant="outline" size="sm" disabled={pending} />}>
-            <Target className="size-3.5" />
-            Earmark
-          </Menu.Trigger>
+          <Menu.Trigger render={<BulkButton icon={Target} label="Earmark" disabled={pending} />} />
           <Menu.Portal>
             <Menu.Positioner sideOffset={4} align="end" className="isolate z-50">
               <Menu.Popup className={MENU_POPUP}>
@@ -602,19 +599,14 @@ function ActiveBulkActions({ rows, clear, funds }: { rows: SavingRow[]; clear: (
           </Menu.Portal>
         </Menu.Root>
       )}
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => archiveSavings(ids, true))}>
-        <Archive className="size-3.5" />
-        Archive
-      </Button>
-      <Button
+      <BulkButton icon={Archive} label="Archive" disabled={pending} onClick={() => run(() => archiveSavings(ids, true))} />
+      <BulkButton
+        icon={Trash2}
+        label="Delete"
         variant="destructive"
-        size="sm"
         disabled={pending}
         onClick={() => confirmDelete(rows) && run(() => deleteSavings(ids))}
-      >
-        <Trash2 className="size-3.5" />
-        Delete
-      </Button>
+      />
     </>
   );
 }
@@ -624,19 +616,14 @@ function ArchivedBulkActions({ rows, clear }: { rows: SavingRow[]; clear: () => 
   const ids = rows.map((r) => r.saving.id);
   return (
     <>
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => archiveSavings(ids, false))}>
-        <ArchiveRestore className="size-3.5" />
-        Restore
-      </Button>
-      <Button
+      <BulkButton icon={ArchiveRestore} label="Restore" disabled={pending} onClick={() => run(() => archiveSavings(ids, false))} />
+      <BulkButton
+        icon={Trash2}
+        label="Delete"
         variant="destructive"
-        size="sm"
         disabled={pending}
         onClick={() => confirmDelete(rows) && run(() => deleteSavings(ids))}
-      >
-        <Trash2 className="size-3.5" />
-        Delete
-      </Button>
+      />
     </>
   );
 }

@@ -66,7 +66,10 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 - **Missed dividends and splits are suggested, never recorded by themselves.** Yahoo's events per VN stock sit in `meta.corp_events` (refreshed daily by the cron, `refreshCorporateEvents`); `missedActions` in `lib/corporate-actions.ts` matches them against transactions (self-check: `node scripts/check-corporate-actions.mjs`). Yahoo's dividend amounts are adjusted for later splits, which `missedActions` undoes.
 - **Bulk actions come from `DataTable`'s `selection` prop** (`components/data-table.tsx`): pass a
   `getRowId` (the database id) and an `actions(rows, clear)` render, and it adds the checkbox
-  column and a bar above the table while rows are ticked. `useBulkAction(clear)` runs one action,
+  column and a bar laid **over the header row** while rows are ticked (same height, so the table
+  never moves). Build the bar's buttons with `BulkButton` (icon-only on a phone, where the header
+  row can't hold labels). Selected rows are pale-green pills shaped like the header; the fill is on
+  the cells (`TableRow`), since a `<tr>` background can't be rounded. `useBulkAction(clear)` runs one action,
   toasts it and clears the ticks on success. Savings (archive / restore / earmark / delete), Debts
   (settle / reopen / delete), Subscriptions (cancel / resume / delete) and Transactions (delete —
   `deleteTransactions` nets each holding's units back in the same batch; on a phone it is the only

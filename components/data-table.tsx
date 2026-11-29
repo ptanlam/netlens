@@ -31,6 +31,8 @@ import {
   EllipsisVertical,
   PinOff,
   PinIcon,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -100,6 +102,26 @@ export type RowSelection<TData> = {
   /** What one row is called in the bar ("deposit" → "3 deposits selected"). */
   noun?: string;
 };
+
+/**
+ * A button for the bulk bar. The bar lives in the header row's height, and on a phone that
+ * row can't hold three labelled buttons, so below `sm` it is the icon alone — still named by
+ * `label` for a screen reader and on hover.
+ */
+export function BulkButton({
+  icon: Icon,
+  label,
+  variant = "outline",
+  className,
+  ...props
+}: { icon: LucideIcon; label: string } & Omit<React.ComponentProps<typeof Button>, "children">) {
+  return (
+    <Button variant={variant} size="sm" aria-label={label} title={label} className={cn("max-sm:px-2.5", className)} {...props}>
+      <Icon className="size-3.5" />
+      <span className="max-sm:hidden">{label}</span>
+    </Button>
+  );
+}
 
 /** Runs one bulk action from a `selection.actions` bar: toasts its result and clears the
  *  ticks once it has worked, so rows it removed aren't left selected. */
@@ -334,6 +356,20 @@ export function DataTable<TData, TValue>({
   const clearSelection = React.useCallback(() => setRowSelection({}), []);
   const totalRows = table.getCoreRowModel().rows.length;
 
+  // The bulk bar covers the header row exactly, so it needs the row's real height — set by
+  // the type scale and padding, and different on a phone.
+  const theadRef = React.useRef<HTMLTableSectionElement>(null);
+  const [headHeight, setHeadHeight] = React.useState(0);
+  useIsoLayoutEffect(() => {
+    const el = theadRef.current;
+    if (!el || !selection) return;
+    const measure = () => setHeadHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [!!selection]);
+
   const containerRef = React.useRef<HTMLDivElement>(null);
   // Column left-edges captured the instant before a reorder, so the FLIP effect can slide
   // each column from where it was to where it lands.
@@ -426,33 +462,45 @@ export function DataTable<TData, TValue>({
   }, [pageSize]);
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-4">
+    <div ref={containerRef} className="relative flex flex-col gap-4">
+      {/* Laid over the header row rather than above the table, so ticking a row moves
+          nothing: the header pill turns into the bar, the same size, and its checkbox sits
+          exactly where the header's select-all box was. Over the scrolling region it stays
+          put, so it never slides off with the columns on a phone. */}
       {selection && selectedRows.length > 0 && (
         <div
           role="toolbar"
           aria-label="Bulk actions"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-pane px-3 py-2 text-body-sm"
+          style={{ height: headHeight || undefined }}
+          className="absolute inset-x-0 top-0 z-10 flex items-center gap-x-3 rounded-lg bg-pane pr-2 pl-3 text-body-sm sm:pl-4"
         >
-          <span className="font-semibold tabular-nums">
-            {selectedRows.length} {plural(selection.noun ?? "row", selectedRows.length)} selected
+          <Checkbox
+            aria-label="Select all rows on this page"
+            checked={table.getIsAllPageRowsSelected()}
+            indeterminate={!table.getIsAllPageRowsSelected() && table.getIsSomePageRowsSelected()}
+            onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+          />
+          <span className="font-semibold whitespace-nowrap tabular-nums">
+            {selectedRows.length}
+            <span className="max-sm:hidden"> {plural(selection.noun ?? "row", selectedRows.length)}</span> selected
           </span>
           {selectedRows.length < totalRows && (
-            <Button variant="link" size="xs" className="px-0" onClick={() => table.toggleAllRowsSelected(true)}>
+            <Button variant="link" size="xs" className="px-0 max-sm:hidden" onClick={() => table.toggleAllRowsSelected(true)}>
               Select all {totalRows}
             </Button>
           )}
-          <Button variant="link" size="xs" className="px-0 text-muted-foreground" onClick={clearSelection}>
-            Clear
-          </Button>
-          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+          <div className="ml-auto flex items-center gap-1.5">
             {selection.actions(selectedRows, clearSelection)}
+            <Button variant="ghost" size="icon-sm" aria-label="Clear selection" onClick={clearSelection}>
+              <X className="size-3.5" />
+            </Button>
           </div>
         </div>
       )}
       {/* Fill the container, but never shrink below the columns' total — past that it scrolls.
           Fixed layout stretches the columns proportionally to soak up any extra width. */}
       <Table className="table-fixed" style={{ width: "100%", minWidth: table.getTotalSize() }}>
-        <TableHeader>
+        <TableHeader ref={theadRef}>
           {table.getHeaderGroups().map((hg) => (
             <TableRow key={hg.id}>
               {hg.headers.map((header) => {
@@ -570,7 +618,7 @@ export function DataTable<TData, TValue>({
                         align === "right" && "text-right",
                         draggingId === column.id && "opacity-40",
                         // Pinned cells need to mask the rows scrolling under them.
-                        pinned && "pinned-mask group-hover/row:bg-muted/50",
+                        pinned && "pinned-mask group-hover/row:bg-muted/50 group-data-[state=selected]/row:bg-accent",
                         pinned === "left" && column.getIsLastColumn("left") && "shadow-[inset_-1px_0_0_var(--border)]",
                         pinned === "right" && column.getIsFirstColumn("right") && "shadow-[inset_1px_0_0_var(--border)]",
                       )}

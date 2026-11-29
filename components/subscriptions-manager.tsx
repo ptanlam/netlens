@@ -26,7 +26,7 @@ import { fmtMil, fmtVND, MONTHS } from "@/lib/format";
 import {
   daysUntil, monthlyCost, monthlyForecast, nextRenewal, spentToDate, summarize, yearlyCost,
 } from "@/lib/subscriptions";
-import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
+import { BulkButton, DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { PageHeader } from "@/components/page-header";
 import { PanelHead } from "@/components/panel-head";
@@ -407,19 +407,19 @@ function SubBulkActions({ rows, clear, cancelled }: { rows: SubRow[]; clear: () 
   const ids = rows.map((r) => r.sub.id);
   return (
     <>
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => cancelSubscriptions(ids, !cancelled))}>
-        {cancelled ? <RotateCcw className="size-3.5" /> : <Ban className="size-3.5" />}
-        {cancelled ? "Resume" : "Cancel"}
-      </Button>
-      <Button
+      <BulkButton
+        icon={cancelled ? RotateCcw : Ban}
+        label={cancelled ? "Resume" : "Cancel"}
+        disabled={pending}
+        onClick={() => run(() => cancelSubscriptions(ids, !cancelled))}
+      />
+      <BulkButton
+        icon={Trash2}
+        label="Delete"
         variant="destructive"
-        size="sm"
         disabled={pending}
         onClick={() => confirmDeleteSubs(rows) && run(() => deleteSubscriptions(ids))}
-      >
-        <Trash2 className="size-3.5" />
-        Delete
-      </Button>
+      />
     </>
   );
 }
