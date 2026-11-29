@@ -406,8 +406,9 @@ export function valueAt(
  *     buys alone (`actualMonthly`). A rule that runs shows up there as the transactions it
  *     books; one that hasn't run yet is a promise, and the projection only counts what you did.
  *
- * Debts default to their own repayment schedule, and term deposits to nothing at all,
- * because contributions from recurring rules flow into investments, not into either.
+ * Debts default to their own repayment schedule, and term deposits to nothing at all. A
+ * recurring savings rule doesn't change that: like a buy rule, it shows up as the deposits
+ * and top-ups it books, never as a promise.
  */
 export function resolvePace(g: Goal, w: GoalWorld): { pace: number; paceSource: PaceSource } {
   if (g.monthly_plan != null && g.monthly_plan > 0)

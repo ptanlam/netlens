@@ -174,6 +174,21 @@ export type RecurringFreq = (typeof RECURRING_FREQS)[number];
 /** A rule's `freq` when it runs on `cron` instead of a fixed step. */
 export const CRON_FREQ = "cron";
 
+/**
+ * What a recurring rule does on each run (`recurring_rules.kind`, migration `0024`): buy into a
+ * holding, top up one deposit, or open a new deposit. The savings kinds book real rows in
+ * `saving_movements` / `savings`, so everything that reads deposits counts them unchanged.
+ */
+export const RULE_KINDS = ["buy", "topup", "deposit"] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+export const RULE_KIND_LABELS: Record<RuleKind, string> = {
+  buy: "Buy a holding",
+  topup: "Top up a deposit",
+  deposit: "Open a deposit",
+};
+/** `asset_type` on a savings rule, which has no holding (`instrument` is ''). */
+export const SAVINGS_RULE_TYPE = "Savings";
+
 export const RECURRING_FREQ_LABELS: Record<RecurringFreq, string> = {
   daily: "Daily",
   weekly: "Weekly",
@@ -200,6 +215,16 @@ export interface RecurringRule {
   active: number;
   note: string | null;
   created_at: string;
+  /** What each run does. `instrument`/`asset_type`/`quantity` only mean something for "buy". */
+  kind: RuleKind;
+  /** "topup": the deposit each run adds to. */
+  saving_id: number | null;
+  /** "deposit": the terms each new deposit opens on. */
+  bank: string | null;
+  rate: number | null;
+  term: number | null;
+  term_unit: TermUnit | null;
+  interest_type: InterestType | null;
 }
 
 export interface Saving {

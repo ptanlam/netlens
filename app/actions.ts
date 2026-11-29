@@ -8,15 +8,15 @@ import {
 import { cronLines, parseCron } from "@/lib/cron";
 import { symbolPage } from "@/lib/symbol-search";
 import { fmtUnits, fmtVND } from "@/lib/format";
-import { currentValue } from "@/lib/savings";
+import { currentValue, maturityDate } from "@/lib/savings";
 import { occurrences } from "@/lib/recurring";
 import { checkListings, listingComp, nearbyListings, type Listing } from "@/lib/listings";
 import { distanceKm, estimate, listingId, parseLatLng, type LatLng } from "@/lib/realestate";
 import {
-  BILLING_CYCLES, COMMITMENT_MODES, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
+  BILLING_CYCLES, COMMITMENT_MODES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
   SUBSCRIPTION_CATEGORIES, TARGET_CURRENCIES, TERM_UNITS, goalIdOfProperty, normalizePriceRefreshMs,
   type BillingCycle, type CompInput, type CompKind, type GoalMetric, type Instrument, type LandUse,
-  type PriceRefreshSchedule, type RecurringFreq, type RoadAccess, type SymbolPage, type SubscriptionCategory, type TargetCurrency, type TermUnit,
+  type PriceRefreshSchedule, type RecurringFreq, type RuleKind, type RoadAccess, type SymbolPage, type SubscriptionCategory, type TargetCurrency, type TermUnit,
 } from "@/lib/types";
 
 function num(v: FormDataEntryValue | null): number | null {
@@ -129,6 +129,15 @@ export async function deleteTx(id: number) {
   await db.deleteTransaction(id);
   revalidateAll();
   return { ok: true, message: "Transaction deleted." };
+}
+
+/** Bulk `deleteTx`. */
+export async function deleteTxs(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No transactions selected." };
+  const n = await db.deleteTransactions(list);
+  revalidateAll();
+  return { ok: true, message: `${count(n, "transaction")} deleted.` };
 }
 
 export async function setTxQty(id: number, quantity: number, addToHoldings: boolean) {
@@ -1347,7 +1356,7 @@ function recurringFreq(v: FormDataEntryValue | null): RecurringFreq | typeof CRO
 
 /** The rule's schedule, or why it can't be saved: a cron rule needs an expression that
  *  parses and that some day in the next two years actually matches (`0 0 30 2 *` never does). */
-function ruleSchedule(fd: FormData): { freq: string; cron: string | null } | { error: string } {
+function ruleSchedule(fd: FormData): { freq: RecurringFreq | typeof CRON_FREQ; cron: string | null } | { error: string } {
   const freq = recurringFreq(fd.get("freq"));
   if (freq !== CRON_FREQ) return { freq, cron: null };
   const cron = str(fd.get("cron")).replace(/\s+/g, " ");
@@ -1366,7 +1375,7 @@ function ruleSchedule(fd: FormData): { freq: string; cron: string | null } | { e
 /** The rule's amount and weight, or why it can't be saved. A metal is bought by weight (see
  *  `METALS`): its amount is only today's estimate, weight × the dealer's sell price, and
  *  each run is priced on its own day. */
-async function ruleFields(fd: FormData): Promise<{ amount: number; quantity: number | null } | { error: string }> {
+async function buyFields(fd: FormData): Promise<{ amount: number; quantity: number | null } | { error: string }> {
   const instrument = str(fd.get("instrument"));
   if (fd.get("asset_type") === METALS) {
     const quantity = num(fd.get("quantity"));
@@ -1384,27 +1393,75 @@ async function ruleFields(fd: FormData): Promise<{ amount: number; quantity: num
   return { amount, quantity: null };
 }
 
-export async function addRule(fd: FormData) {
+/** Everything the rule form posts, checked — or why it can't be saved. */
+async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }> {
   const schedule = ruleSchedule(fd);
-  if ("error" in schedule) return { ok: false, message: schedule.error };
-  const fields = await ruleFields(fd);
-  if ("error" in fields) return { ok: false, message: fields.error };
-  await db.addRecurring(str(fd.get("instrument")), str(fd.get("asset_type")) || "Funds",
-    fields.amount, fields.quantity, schedule.freq, schedule.cron,
-    str(fd.get("start_date")) || db.todayIso(), str(fd.get("note")) || null);
+  if ("error" in schedule) return schedule;
+  const kind = RULE_KINDS.find((k) => k === fd.get("kind")) ?? "buy";
+  const base = {
+    kind, freq: schedule.freq, cron: schedule.cron,
+    start_date: str(fd.get("start_date")) || db.todayIso(),
+    note: str(fd.get("note")) || null,
+    instrument: "", asset_type: SAVINGS_RULE_TYPE, quantity: null,
+    saving_id: null, bank: null, rate: null, term: null, term_unit: null, interest_type: null,
+  } satisfies Omit<db.RuleWrite, "amount">;
+
+  if (kind === "buy") {
+    const fields = await buyFields(fd);
+    if ("error" in fields) return fields;
+    return {
+      ...base, ...fields,
+      instrument: str(fd.get("instrument")), asset_type: str(fd.get("asset_type")) || "Funds",
+    };
+  }
+
+  const amount = num(fd.get("amount"));
+  if (amount == null || amount <= 0) return { error: "A positive amount is required." };
+
+  if (kind === "topup") {
+    const id = num(fd.get("saving_id"));
+    const deposit = id != null ? await db.getSaving(id) : undefined;
+    if (!deposit) return { error: "Pick the deposit to top up." };
+    if (deposit.archived_date) return { error: "That deposit is archived — it can't take top-ups." };
+    const matures = maturityDate(deposit);
+    if (matures <= db.todayIso()) return { error: `That deposit matured on ${matures}.` };
+    return { ...base, amount, saving_id: deposit.id };
+  }
+
+  const rate = num(fd.get("rate"));
+  const term = num(fd.get("term"));
+  if (rate == null || rate < 0) return { error: "A valid interest rate is required." };
+  if (term == null || term <= 0 || !Number.isInteger(term)) return { error: "A positive whole term is required." };
+  return {
+    ...base, amount,
+    bank: str(fd.get("bank")) || null,
+    rate, term,
+    term_unit: TERM_UNITS.find((u) => u === fd.get("term_unit")) ?? "month",
+    interest_type: fd.get("interest_type") === "compound" ? "compound" : "simple",
+  };
+}
+
+/** What adding a rule booked straight away (missed dates are backfilled), for the toast. */
+function bookedMessage(kind: RuleKind, n: number): string {
+  if (!n) return "Rule added.";
+  if (kind === "deposit") return `Rule added — ${count(n, "deposit")} opened.`;
+  if (kind === "topup") return `Rule added — ${count(n, "top-up")} booked.`;
+  return `Rule added — ${count(n, "transaction")} created.`;
+}
+
+export async function addRule(fd: FormData) {
+  const rule = await ruleWrite(fd);
+  if ("error" in rule) return { ok: false, message: rule.error };
+  await db.addRecurring(rule);
   const created = await db.materializeRecurring();
   revalidateAll();
-  return { ok: true, message: created ? `Rule added — ${created} transaction(s) created.` : "Rule added." };
+  return { ok: true, message: bookedMessage(rule.kind, created) };
 }
 
 export async function updateRule(id: number, fd: FormData) {
-  const schedule = ruleSchedule(fd);
-  if ("error" in schedule) return { ok: false, message: schedule.error };
-  const fields = await ruleFields(fd);
-  if ("error" in fields) return { ok: false, message: fields.error };
-  await db.updateRecurring(id, str(fd.get("instrument")), str(fd.get("asset_type")) || "Funds",
-    fields.amount, fields.quantity, schedule.freq, schedule.cron,
-    str(fd.get("start_date")) || db.todayIso(), str(fd.get("note")) || null);
+  const rule = await ruleWrite(fd);
+  if ("error" in rule) return { ok: false, message: rule.error };
+  await db.updateRecurring(id, rule);
   revalidateAll();
   return { ok: true, message: "Rule updated." };
 }

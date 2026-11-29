@@ -15,7 +15,7 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { stackRowsY } from "@tanstack/charts/transform/stack";
 import { scaleUtc } from "d3-scale";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, Trash2 } from "lucide-react";
 import { ASSET_TYPES, TX_KIND_LABEL, txKind, type Tx } from "@/lib/types";
 import { BIL_FROM, fmtUnits, fmtVND, MIL_FROM, MONTHS } from "@/lib/format";
 import { readMasked } from "@/lib/mask";
@@ -23,7 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DataTable } from "@/components/data-table";
+import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
+import { deleteTxs } from "@/app/actions";
 import { AddRecurringDialog } from "@/components/add-recurring-dialog";
 import { AddTxDialog } from "@/components/add-tx-dialog";
 import { TxRowActions } from "@/components/tx-row-actions";
@@ -204,7 +205,7 @@ export function TransactionsView({
         accessorKey: "instrument",
         header: "Holding",
         size: 250,
-        meta: { phone: 128 },
+        meta: { phone: 112 },
         cell: ({ row }) => {
           const kind = txKind(row.original);
           return (
@@ -287,8 +288,10 @@ export function TransactionsView({
         id: "actions",
         header: "",
         // Two 28px icon buttons and the cell's padding; at 72 the delete button was cut off.
+        // A phone shows only Edit: deleting there is the row's checkbox and the bulk bar, and
+        // the width that buys is what lets the checkbox column fit at all.
         size: 96,
-        meta: { phone: 76 },
+        meta: { phone: 44 },
         enableSorting: false,
         cell: ({ row }) => <TxRowActions tx={row.original} instruments={options} />,
       },
@@ -432,12 +435,45 @@ export function TransactionsView({
             pageSize={PER_PAGE}
             emptyMessage="No transactions in this range."
             storageKey="activity"
+            selection={TX_SELECTION}
           />
         </div>
       </div>
     </div>
   );
 }
+
+function TxBulkActions({ rows, clear }: { rows: Tx[]; clear: () => void }) {
+  const { pending, run } = useBulkAction(clear);
+  return (
+    <Button
+      variant="destructive"
+      size="sm"
+      disabled={pending}
+      onClick={() => {
+        const holdings = new Set(rows.map((t) => t.instrument)).size;
+        const ok = confirm(
+          rows.length === 1
+            ? `Delete ${rows[0].date} ${rows[0].instrument} (${fmtVND(rows[0].amount)})?`
+            : `Delete ${rows.length} transactions across ${holdings} holding${holdings === 1 ? "" : "s"}? ` +
+                "Their units come off those holdings too. This can't be undone.",
+        );
+        if (ok) run(() => deleteTxs(rows.map((t) => t.id)));
+      }}
+    >
+      <Trash2 className="size-3.5" />
+      Delete
+    </Button>
+  );
+}
+
+/** Ticks follow the row, not the filter: narrowing the window hides a ticked row from the
+ *  bar's count and from Delete, since only rows the table holds can be acted on. */
+const TX_SELECTION: RowSelection<Tx> = {
+  getRowId: (t) => String(t.id),
+  noun: "transaction",
+  actions: (rows, clear) => <TxBulkActions rows={rows} clear={clear} />,
+};
 
 function SummaryTile({
   label,

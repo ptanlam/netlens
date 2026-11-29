@@ -4,6 +4,9 @@ import { SavingsManager } from "@/components/savings-manager";
 
 export default async function SavingsPage() {
   await connection();
+  // A recurring savings rule books its deposits and top-ups here, so this page has to run
+  // them too — it used to be the one place a deposit could never be overdue to appear.
+  await db.materializeRecurring();
   const [savings, goals] = await Promise.all([db.listSavings(true), db.listGoals()]);
   // Active sinking funds, so a deposit can be earmarked for one.
   const funds = goals

@@ -8,7 +8,9 @@
  * long month instead of drifting down to the 28th for good.
  */
 import { cronDayMatcher } from "./cron";
-import { CRON_FREQ, type RecurringFreq } from "./types";
+import { fmtTerm, fmtVND } from "./format";
+import { maturityDate } from "./savings";
+import { CRON_FREQ, type RecurringFreq, type RecurringRule, type Saving } from "./types";
 
 /** How a frequency steps: a fixed number of days, or of calendar months. */
 const STEP: Record<RecurringFreq, { days: number } | { months: number }> = {
@@ -112,4 +114,41 @@ export function* occurrences(
     if (occ > until) return;
     if (!after || occ > after) yield occ;
   }
+}
+
+/** A deposit as a top-up rule sees it: what to call it, and the days it can take money. */
+export interface DepositOption {
+  id: number;
+  label: string;
+  start_date: string;
+  /** Takes top-ups up to the day before this. */
+  matures: string;
+  archived: boolean;
+}
+
+export function depositOptions(savings: Saving[]): DepositOption[] {
+  return savings.map((s) => ({
+    id: s.id,
+    label: `${s.bank ?? "Term deposit"} · ${fmtVND(s.principal)} · ${s.rate}%`,
+    start_date: s.start_date,
+    matures: maturityDate(s),
+    archived: s.archived_date != null,
+  }));
+}
+
+/** Whether a top-up rule's deposit can still take money on `today` (YYYY-MM-DD). */
+export function depositOpen(d: DepositOption | undefined, today: string): boolean {
+  return d != null && !d.archived && d.matures > today;
+}
+
+/** What a rule feeds, in a few words: the holding, the deposit it tops up, or the bank its
+ *  new deposits open at. */
+export function ruleTarget(rule: RecurringRule, deposits: DepositOption[]): string {
+  if (rule.kind === "topup") {
+    const d = deposits.find((x) => x.id === rule.saving_id);
+    return `Top up · ${d ? d.label : "deleted deposit"}`;
+  }
+  if (rule.kind === "deposit")
+    return `New deposit · ${rule.bank ?? "Term deposit"} · ${rule.rate ?? 0}% · ${fmtTerm(rule.term ?? 0, rule.term_unit ?? "month")}`;
+  return rule.instrument;
 }

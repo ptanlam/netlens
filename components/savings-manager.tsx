@@ -5,7 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
 import { Archive, ArchiveRestore, ArrowDownUp, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { INTEREST_TYPES, TERM_UNITS, type Saving, type TermUnit, type SavingMovement, type FundOption } from "@/lib/types";
+import { INTEREST_TYPES, TERM_UNITS, type InterestType, type Saving, type TermUnit, type SavingMovement, type FundOption } from "@/lib/types";
 import {
   addSaving, addSavingMovement, archiveSaving, archiveSavings, deleteSaving, deleteSavingMovement, deleteSavings,
   earmarkSavings, updateSaving,
@@ -32,6 +32,8 @@ import { PageHeader } from "@/components/page-header";
 import { GoalBar } from "@/components/goal-strip";
 import { Amt } from "@/components/amt";
 import { DataTable, MENU_ITEM, MENU_POPUP, useBulkAction, type RowSelection } from "@/components/data-table";
+import { AddRecurringDialog } from "@/components/add-recurring-dialog";
+import { depositOptions } from "@/lib/recurring";
 
 type ActionResult = { ok: boolean; message: string };
 
@@ -40,6 +42,15 @@ export type { FundOption } from "@/lib/types";
 /** The "no goal" option. Base UI's Select needs a real value, and "" round-trips through
  *  FormData as null (`num("")` → null), which is exactly what an un-earmarked deposit is. */
 const NO_GOAL = "";
+
+/** The Savings page's "Add recurring" offers what feeds a deposit, not what buys a holding. */
+const SAVINGS_RULE_KINDS = ["deposit", "topup"] as const;
+
+/** Without `items`, the closed select showed the raw value ("simple") rather than this. */
+const INTEREST_LABELS: Record<InterestType, string> = {
+  simple: "Simple (paid at maturity)",
+  compound: "Compound (monthly)",
+};
 
 const TERM_UNIT_LABELS: Record<TermUnit, string> = { day: "Days", week: "Weeks", month: "Months", year: "Years" };
 
@@ -161,15 +172,13 @@ function SavingForm({
       </div>
       <div className="grid gap-2">
         <Label htmlFor="s-interest">Interest type</Label>
-        <Select name="interest_type" defaultValue={saving?.interest_type ?? "simple"}>
+        <Select name="interest_type" defaultValue={saving?.interest_type ?? "simple"} items={INTEREST_LABELS}>
           <SelectTrigger id="s-interest" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {INTEREST_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t === "simple" ? "Simple (paid at maturity)" : "Compound (monthly)"}
-              </SelectItem>
+              <SelectItem key={t} value={t}>{INTEREST_LABELS[t]}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -743,6 +752,7 @@ export function SavingsManager({
   );
   const active = rows.filter((r) => !r.archived);
   const inactive = rows.filter((r) => r.archived);
+  const deposits = React.useMemo(() => depositOptions(savings), [savings]);
   const activeCols = React.useMemo(() => activeColumns(funds, savings), [funds, savings]);
   const archivedCols = React.useMemo(() => archivedColumns(funds, savings), [funds, savings]);
   const activeSelection = React.useMemo<RowSelection<SavingRow>>(
@@ -777,7 +787,15 @@ export function SavingsManager({
 
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
-      <PageHeader title="Savings" actions={<AddDepositDialog funds={funds} all={savings} />}>
+      <PageHeader
+        title="Savings"
+        actions={
+          <>
+            <AddRecurringDialog instruments={[]} deposits={deposits} kinds={SAVINGS_RULE_KINDS} />
+            <AddDepositDialog funds={funds} all={savings} />
+          </>
+        }
+      >
         Term deposits — principal, annual rate, and term. Value accrues to maturity
         (simple pays at maturity; compound accrues monthly).
       </PageHeader>

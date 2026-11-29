@@ -48,6 +48,8 @@ export function TxRowActions({ tx, instruments }: { tx: Tx; instruments: Instrum
           variant="ghost"
           size="icon-sm"
           aria-label="Delete transaction"
+          // On a phone, tick the row and use the bulk bar instead (see the Transactions table).
+          className="max-sm:hidden"
           disabled={pending}
           onClick={() => {
             if (!confirm(`Delete ${tx.date} ${tx.instrument} (${tx.amount.toLocaleString()} VND)?`))

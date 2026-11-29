@@ -21,7 +21,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
 import { COMMITMENT_MODES, DEFAULT_PRICE_SCHEDULE, MANUAL_SOURCE, DEFAULT_STREAK_COMMITMENT, goalIdOfProperty, goalPropertyKey, normalizePriceRefreshMs } from "./types";
 import { FUND_PACE_WINDOW_MONTHS, fundCashAt, type ApartmentEstimate, type GoalWorld } from "./goals";
-import { currentValue, freshPrincipal, type Payment } from "./savings";
+import { currentValue, freshPrincipal, maturityDate, type Payment } from "./savings";
 import { estimate, hasPrediction, type PredictedHolding } from "./realestate";
 import { instrumentLogo } from "./logos";
 import { missedActions, type CorpEvents, type MissedAction } from "./corporate-actions";
@@ -198,6 +198,36 @@ export async function deleteTransaction(id: number) {
   await q("DELETE FROM transactions WHERE id=?").run(id);
   if (tx?.quantity != null) await adjustHoldingQuantity(tx.instrument, -tx.quantity);
   await bumpHistory();
+}
+
+/**
+ * Bulk `deleteTransaction`, in one batch: the rows go and each holding gives back the units
+ * they added (netted per holding), so a holding's quantity can never be left counting units
+ * from a row that no longer exists. Returns how many rows were found and deleted.
+ */
+export async function deleteTransactions(ids: number[]): Promise<number> {
+  if (!ids.length) return 0;
+  // D1 binds at most 100 parameters a statement, so read the rows in chunks.
+  const chunks: number[][] = [];
+  for (let i = 0; i < ids.length; i += 90) chunks.push(ids.slice(i, i + 90));
+  const rows = (await Promise.all(
+    chunks.map((c) => q(`SELECT * FROM transactions WHERE id IN (${c.map(() => "?").join(",")})`).all<Tx>(...c)),
+  )).flat();
+  if (!rows.length) return 0;
+  const units = new Map<string, number>();
+  for (const t of rows)
+    if (t.quantity != null) units.set(t.instrument.trim(), (units.get(t.instrument.trim()) ?? 0) - t.quantity);
+  const del = q("DELETE FROM transactions WHERE id=?");
+  const adjust = q(
+    `UPDATE instruments SET quantity = ROUND(COALESCE(quantity, 0) + ?, ${UNIT_DP}), updated_at=? WHERE name=?`,
+  );
+  const at = nowIso();
+  await db().batch([
+    ...rows.map((t) => del.bound(t.id)),
+    ...[...units].filter(([, d]) => d !== 0).map(([name, d]) => adjust.bound(d, at, name)),
+  ]);
+  await bumpHistory();
+  return rows.length;
 }
 
 export async function getTransaction(id: number): Promise<Tx | undefined> {
@@ -851,24 +881,38 @@ export async function setInstrumentLogo(name: string, data: string | null) {
 
 // ---------- recurring rules (auto-DCA) ----------
 
-export async function addRecurring(
-  instrument: string, assetType: string, amount: number, quantity: number | null,
-  freq: string, cron: string | null, startDate: string, note: string | null,
-) {
-  await q(
-    "INSERT INTO recurring_rules(instrument, asset_type, amount, quantity, freq, cron, start_date, note) VALUES (?,?,?,?,?,?,?,?)",
-  ).run(instrument.trim(), assetType, Math.round(amount), quantity, freq, cron, startDate, note);
-  await ensureInstrument(instrument.trim(), assetType);
+/** Everything a rule's form writes. A savings rule passes '' / `SAVINGS_RULE_TYPE` for the
+ *  holding and null for `quantity`; a buy rule passes null for every deposit field. */
+export type RuleWrite = Pick<
+  RecurringRule,
+  | "kind" | "instrument" | "asset_type" | "amount" | "quantity" | "freq" | "cron" | "start_date" | "note"
+  | "saving_id" | "bank" | "rate" | "term" | "term_unit" | "interest_type"
+>;
+
+const RULE_COLUMNS = [
+  "kind", "instrument", "asset_type", "amount", "quantity", "freq", "cron", "start_date", "note",
+  "saving_id", "bank", "rate", "term", "term_unit", "interest_type",
+] as const;
+
+function ruleArgs(r: RuleWrite): Bind[] {
+  return RULE_COLUMNS.map((c) =>
+    c === "instrument" ? r.instrument.trim() : c === "amount" ? Math.round(r.amount) : r[c]);
 }
 
-export async function updateRecurring(
-  id: number, instrument: string, assetType: string, amount: number, quantity: number | null,
-  freq: string, cron: string | null, startDate: string, note: string | null,
-) {
+export async function addRecurring(r: RuleWrite) {
   await q(
-    "UPDATE recurring_rules SET instrument=?, asset_type=?, amount=?, quantity=?, freq=?, cron=?, start_date=?, note=? WHERE id=?",
-  ).run(instrument.trim(), assetType, Math.round(amount), quantity, freq, cron, startDate, note, id);
-  await ensureInstrument(instrument.trim(), assetType);
+    `INSERT INTO recurring_rules(${RULE_COLUMNS.join(", ")}) VALUES (${RULE_COLUMNS.map(() => "?").join(",")})`,
+  ).run(...ruleArgs(r));
+  if (r.kind === "buy") await ensureInstrument(r.instrument.trim(), r.asset_type);
+}
+
+/** Leaves `active` alone: a rule you paused stays paused through an edit. A top-up rule that
+ *  paused itself at maturity is pointed at the next deposit here, then resumed. */
+export async function updateRecurring(id: number, r: RuleWrite) {
+  await q(
+    `UPDATE recurring_rules SET ${RULE_COLUMNS.map((c) => `${c}=?`).join(", ")} WHERE id=?`,
+  ).run(...ruleArgs(r), id);
+  if (r.kind === "buy") await ensureInstrument(r.instrument.trim(), r.asset_type);
 }
 
 export async function listRecurring(): Promise<RecurringRule[]> {
@@ -913,7 +957,8 @@ export async function sellPriceOf(instrument: string): Promise<number | null> {
   }
 }
 
-/** Insert due transactions for active rules. Idempotent; called on page load. */
+/** Insert due transactions (and deposits, for savings rules) for active rules. Idempotent;
+ *  called on page load. */
 export async function materializeRecurring(): Promise<number> {
   const today = dateOf(todayIso());
   let inserted = 0;
@@ -923,6 +968,10 @@ export async function materializeRecurring(): Promise<number> {
     const after = rule.last_run ? dateOf(rule.last_run) : null;
     const due = [...occurrences(rule.freq, start, after, today, rule.cron)];
     if (!due.length) continue;
+    if (rule.kind === "topup" || rule.kind === "deposit") {
+      inserted += await materializeSavingsRule(rule, due.map(isoOf));
+      continue;
+    }
     // shortcut: a backfilled run is priced at today's sell price, as the board keeps no
     // history of it; fix the amount on the transaction if it matters.
     const sell = rule.quantity != null ? await sellPriceOf(rule.instrument) : null;
@@ -939,6 +988,60 @@ export async function materializeRecurring(): Promise<number> {
       await q("UPDATE recurring_rules SET last_run=? WHERE id=?").run(isoOf(last), rule.id);
   }
   return inserted;
+}
+
+/**
+ * Book a savings rule's due runs, all in one batch with the `last_run` that marks them done.
+ *
+ * Every insert is guarded on `last_run` still being what this request read. Page loads call
+ * `materializeRecurring` concurrently, and D1 runs batches one after the other, so a second
+ * request that read the same `last_run` finds it already moved and books nothing — a run
+ * can't open the same deposit twice. Returns how many rows it booked.
+ */
+async function materializeSavingsRule(rule: RecurringRule, due: string[]): Promise<number> {
+  const unchanged = "EXISTS (SELECT 1 FROM recurring_rules WHERE id=? AND last_run IS ?)";
+  const guard: Bind[] = [rule.id, rule.last_run];
+  const note = rule.note ?? (rule.kind === "deposit" ? "Auto-deposit" : "Auto top-up");
+  let book = due;
+  let stillRuns = true;
+  let insert: (date: string) => D1PreparedStatement;
+
+  if (rule.kind === "deposit") {
+    const stmt = q(
+      `INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, note)
+       SELECT ?,?,?,?,?,?,?,? WHERE ${unchanged}`,
+    );
+    insert = (date) => stmt.bound(
+      rule.bank, Math.round(rule.amount), rule.rate ?? 0, date, rule.term ?? 1,
+      rule.term_unit ?? "month", rule.interest_type ?? "simple", note, ...guard,
+    );
+  } else {
+    const deposit = rule.saving_id != null ? await getSaving(rule.saving_id) : undefined;
+    if (!deposit) {
+      // Deleted: nothing left to add to. Paused, not deleted, so the rule's row says so.
+      await q("UPDATE recurring_rules SET active=0 WHERE id=?").run(rule.id);
+      return 0;
+    }
+    // A deposit takes money from the day it opens until the day before it matures, and not
+    // after you've closed it. A run outside that is passed over for good (it still moves
+    // `last_run`), and one past the end means the deposit is done, so the rule stops.
+    const ends = deposit.archived_date && deposit.archived_date < maturityDate(deposit)
+      ? addDaysIso(deposit.archived_date, 1)
+      : maturityDate(deposit);
+    book = due.filter((d) => d >= deposit.start_date && d < ends);
+    stillRuns = due.at(-1)! < ends && deposit.archived_date == null;
+    const stmt = q(
+      `INSERT INTO saving_movements(saving_id, date, amount, note) SELECT ?,?,?,? WHERE ${unchanged}`,
+    );
+    insert = (date) => stmt.bound(deposit.id, date, Math.round(rule.amount), note, ...guard);
+  }
+
+  await db().batch([
+    ...book.map(insert),
+    q("UPDATE recurring_rules SET last_run=?, active=? WHERE id=? AND last_run IS ?")
+      .bound(due.at(-1)!, stillRuns ? 1 : 0, ...guard),
+  ]);
+  return book.length;
 }
 
 export function ruleNextDue(rule: RecurringRule): string | null {
@@ -1952,6 +2055,10 @@ export async function tradesByMonth(): Promise<{ bought: Record<string, number>;
     if (r.s) sold[r.m] = r.s;
   }
   return { bought, sold };
+}
+
+function addDaysIso(iso: string, days: number): string {
+  return new Date(Date.parse(iso + "T00:00:00Z") + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 function addMonthsIso(iso: string, months: number): string {

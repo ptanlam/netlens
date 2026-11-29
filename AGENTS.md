@@ -68,7 +68,9 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
   `getRowId` (the database id) and an `actions(rows, clear)` render, and it adds the checkbox
   column and a bar above the table while rows are ticked. `useBulkAction(clear)` runs one action,
   toasts it and clears the ticks on success. Savings (archive / restore / earmark / delete), Debts
-  (settle / reopen / delete) and Subscriptions (cancel / resume / delete) use it; each bulk server
+  (settle / reopen / delete), Subscriptions (cancel / resume / delete) and Transactions (delete —
+  `deleteTransactions` nets each holding's units back in the same batch; on a phone it is the only
+  delete, the row's own icon is hidden) use it; each bulk server
   action takes an id list, sanitises it with `idList`, and writes one `batch()`. Bulk state
   changes only touch rows whose state actually changes, so an earlier settle/cancel date is kept.
 - **Money is whole-VND integers** (signed: + in, − out). Format with `fmtVND` / `fmtMil` from `lib/format.ts`. Never hardcode currency.
@@ -110,6 +112,19 @@ names, `L` (last), `W` (nearest weekday) and `d#n` for the n-th weekday of the m
 turns into at most one transaction a day, so a cron rule runs once on each matching **day**;
 minute and hour are ignored. The schedule maths is `lib/recurring.ts` (self-check:
 `node scripts/check-recurring.mjs`).
+
+**A rule can feed Savings instead** (`recurring_rules.kind`, migration `0024`, `RULE_KINDS`):
+`buy` is every rule above; `topup` adds `amount` to deposit `saving_id` as a dated top-up;
+`deposit` opens a new term deposit of `amount` on the rule's own terms (`bank`, `rate`, `term`,
+`term_unit`, `interest_type`). A savings rule has no holding (`instrument` '', `asset_type`
+`SAVINGS_RULE_TYPE`). Each run is a **real row** in `savings` / `saving_movements`, so the streak,
+goal paces, net worth and the forecast count it exactly like a deposit typed by hand — don't
+special-case rules anywhere downstream. `materializeSavingsRule` (`lib/db.ts`) books a rule's due
+runs in one batch, every insert guarded on `last_run` being what it read, because page loads run
+`materializeRecurring` concurrently. A top-up only lands from the deposit's start to the day before
+it matures (or before it's archived); a run past that pauses the rule (`active` 0) and the
+Recurring page says why. Editing a rule never re-arms it. `kinds` on `RuleForm`/`AddRecurringDialog`
+narrows the form to its page: Transactions offers `buy`, Savings the two savings kinds, Recurring all.
 
 ## Subscriptions
 
