@@ -266,6 +266,48 @@ export async function deleteSaving(id: number) {
   return { ok: true, message: "Deposit deleted." };
 }
 
+/** Ids from a bulk action: the client sends them, so keep only distinct positive integers. */
+function idList(ids: unknown): number[] {
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter((id): id is number => Number.isInteger(id) && id > 0))].slice(0, 500);
+}
+
+const deposits = (n: number) => `${n} deposit${n === 1 ? "" : "s"}`;
+
+/** Bulk `archiveSaving`. */
+export async function archiveSavings(ids: number[], archived: boolean) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No deposits selected." };
+  await db.setSavingsArchived(list, archived);
+  revalidateAll();
+  return { ok: true, message: `${deposits(list.length)} ${archived ? "archived" : "restored"}.` };
+}
+
+/** Bulk earmark for a sinking fund; `goalId` null releases them. */
+export async function earmarkSavings(ids: number[], goalId: number | null) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No deposits selected." };
+  if (goalId != null) {
+    const goal = await db.getGoal(goalId);
+    if (!goal || goal.metric !== "fund" || goal.archived) return { ok: false, message: "That fund isn't open." };
+    await db.setSavingsGoal(list, goalId);
+    revalidateAll();
+    return { ok: true, message: `${deposits(list.length)} earmarked for ${goal.name}.` };
+  }
+  await db.setSavingsGoal(list, null);
+  revalidateAll();
+  return { ok: true, message: `${deposits(list.length)} no longer earmarked.` };
+}
+
+/** Bulk `deleteSaving`. */
+export async function deleteSavings(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No deposits selected." };
+  await db.deleteSavings(list);
+  revalidateAll();
+  return { ok: true, message: `${deposits(list.length)} deleted.` };
+}
+
 // ---------- debts (loans) ----------
 
 type ParsedDebt = {

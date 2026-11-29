@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Archive, ArchiveRestore, ArrowDownUp, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
+import { Archive, ArchiveRestore, ArrowDownUp, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { INTEREST_TYPES, TERM_UNITS, type Saving, type TermUnit, type SavingMovement, type FundOption } from "@/lib/types";
 import {
-  addSaving, addSavingMovement, archiveSaving, deleteSaving, deleteSavingMovement, updateSaving,
+  addSaving, addSavingMovement, archiveSaving, archiveSavings, deleteSaving, deleteSavingMovement, deleteSavings,
+  earmarkSavings, updateSaving,
 } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import { fmtTerm, fmtVND } from "@/lib/format";
@@ -29,7 +31,7 @@ import { SummaryCards } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { GoalBar } from "@/components/goal-strip";
 import { Amt } from "@/components/amt";
-import { DataTable } from "@/components/data-table";
+import { DataTable, MENU_ITEM, MENU_POPUP, type RowSelection } from "@/components/data-table";
 
 type ActionResult = { ok: boolean; message: string };
 
@@ -434,66 +436,217 @@ function SavingActions({ row, funds, all }: { row: SavingRow; funds: FundOption[
   );
 }
 
-function SavingCard({ row, funds, all }: { row: SavingRow; funds: FundOption[]; all: Saving[] }) {
-  const { saving, archived, matured, cur, net, interest, matVal, elapsed, daysLeft } = row;
+function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
+  const { saving, archived, matured } = row;
   const earmarked = funds.find((f) => f.id === saving.goal_id);
   const label = saving.bank ?? "Term deposit";
   return (
-    <div className={cn("flex flex-col card-surface panel-body", archived && "opacity-80")}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <EntityAvatar name={label} color="var(--chart-4)" />
-          <div className="min-w-0">
-            <div className="truncate text-body-sm font-semibold">{label}</div>
-            <div className="text-caption text-faint tabular-nums">Opened {saving.start_date}</div>
-          </div>
+    <div className="flex min-w-0 items-center gap-2.5">
+      <EntityAvatar name={label} color="var(--chart-4)" size="sm" className="max-sm:hidden" />
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {/* The name keeps its width; the badges beside it are what get clipped. */}
+          <span className="max-w-full shrink-0 truncate font-semibold">{label}</span>
+          <span className="flex min-w-0 gap-1 overflow-hidden max-sm:hidden">
+            {!archived && matured && <Badge variant="warning">Matured</Badge>}
+            {earmarked && <Badge variant="tag">For {earmarked.name}</Badge>}
+            {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
+          </span>
         </div>
-        <SavingActions row={row} funds={funds} all={all} />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span data-amount className="font-mono text-display-xs font-semibold tabular-nums">{fmtVND(cur)}</span>
-        <Badge variant={interest >= 0 ? "accent" : "secondary"} className="font-mono tabular-nums">
-          <Amt>{interest >= 0 ? "+" : ""}{fmtVND(interest)}</Amt>
-        </Badge>
-      </div>
-      <div className="mt-0.5 text-caption text-muted-foreground">
-        on <Amt>{fmtVND(saving.movements.length > 0 ? net : saving.principal)}</Amt>
-        {saving.movements.length > 0 ? " net principal" : " principal"}
-      </div>
-
-      {(archived || matured || earmarked || saving.rolled_from != null) && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {archived ? (
-            <Badge variant="secondary">Archived {saving.archived_date}</Badge>
-          ) : (
-            matured && <Badge variant="warning">Matured — ready to withdraw</Badge>
+        <div className="truncate text-caption text-muted-foreground tabular-nums">
+          {saving.rate}% · {fmtTerm(saving.term_months, saving.term_unit)}
+          {archived ? ` · opened ${saving.start_date}` : (
+            <>
+              {/* On a phone Matures gives way, so its gist rides here. */}
+              <span className="max-sm:hidden"> · opened {saving.start_date}</span>
+              <span className="sm:hidden"> · {matured ? "matured" : `matures ${maturityDate(saving)}`}</span>
+            </>
           )}
-          {earmarked && <Badge variant="tag">For {earmarked.name}</Badge>}
-          {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
         </div>
-      )}
-
-      <div className="mt-auto pt-4">
-        <GoalBar progress={elapsed} muted={archived || matured} />
-        <div className="mt-1.5 flex justify-between text-caption text-muted-foreground tabular-nums">
-          <span>{saving.rate}% · {fmtTerm(saving.term_months, saving.term_unit)}</span>
-          <span>{matured ? "Term complete" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 text-caption">
-          <div className="rounded-lg bg-pane-sunk px-3 py-2">
-            <div className="text-faint">Matures</div>
-            <div className="font-mono font-semibold tabular-nums">{maturityDate(saving)}</div>
-          </div>
-          <div className="rounded-lg bg-pane-sunk px-3 py-2 text-right">
-            <div className="text-faint">At maturity</div>
-            <div data-amount className="font-mono font-semibold tabular-nums">{fmtVND(matVal)}</div>
-          </div>
+        {/* The Value column is what a phone keeps; this is how much of it is interest. */}
+        <div className="truncate text-caption text-accent-brand sm:hidden">
+          <Amt>{row.interest >= 0 ? "+" : ""}{fmtVND(row.interest)}</Amt> interest
         </div>
       </div>
     </div>
   );
 }
+
+/** Deposits still at the bank: one line each, sortable, and selectable for bulk actions. */
+function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>[] {
+  return [
+    {
+      id: "bank",
+      header: "Deposit",
+      accessorFn: (r) => r.saving.bank ?? "Term deposit",
+      size: 225,
+      meta: { phone: 158 },
+      cell: ({ row }) => <DepositCell row={row.original} funds={funds} />,
+    },
+    {
+      id: "matures",
+      header: "Matures",
+      accessorFn: (r) => maturityDate(r.saving),
+      size: 155,
+      meta: { phone: false },
+      cell: ({ row }) => {
+        const { saving, matured, elapsed, daysLeft } = row.original;
+        return (
+          <div className="grid gap-1">
+            <div className="flex justify-between gap-2 tabular-nums">
+              <span>{maturityDate(saving)}</span>
+              <span className="text-caption text-muted-foreground">
+                {matured ? "done" : `${daysLeft}d left`}
+              </span>
+            </div>
+            <GoalBar progress={elapsed} muted={matured} />
+          </div>
+        );
+      },
+    },
+    {
+      id: "principal",
+      header: "Principal",
+      accessorFn: (r) => r.net,
+      size: 145,
+      meta: { align: "right", phone: false },
+      cell: ({ row }) => <span data-amount className="font-mono tabular-nums">{fmtVND(row.original.net)}</span>,
+    },
+    {
+      id: "interest",
+      header: "Interest",
+      accessorFn: (r) => r.interest,
+      size: 140,
+      meta: { align: "right", phone: false },
+      cell: ({ row }) => (
+        <span data-amount className={cn("font-mono tabular-nums", row.original.interest >= 0 ? "text-accent-brand" : "text-destructive")}>
+          {row.original.interest >= 0 ? "+" : ""}{fmtVND(row.original.interest)}
+        </span>
+      ),
+    },
+    {
+      id: "value",
+      header: "Value",
+      accessorFn: (r) => r.cur,
+      size: 175,
+      meta: { align: "right", phone: 120 },
+      cell: ({ row }) => (
+        <div>
+          <div data-amount className="font-mono font-semibold tabular-nums">{fmtVND(row.original.cur)}</div>
+          {!row.original.matured && (
+            <div className="truncate text-caption text-muted-foreground max-sm:hidden">
+              <Amt>{fmtVND(row.original.matVal)}</Amt> at maturity
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      enableSorting: false,
+      size: 150,
+      cell: ({ row }) => <SavingActions row={row.original} funds={funds} all={all} />,
+    },
+  ];
+}
+
+/** Runs one bulk action, toasts its result, and clears the ticks once it has worked. */
+function useBulk(clear: () => void) {
+  const [pending, startTransition] = React.useTransition();
+  const run = (fn: () => Promise<ActionResult>) =>
+    startTransition(async () => {
+      const res = await fn();
+      if (res.ok) {
+        toast.success(res.message);
+        clear();
+      } else toast.error(res.message);
+    });
+  return { pending, run };
+}
+
+function confirmDelete(rows: SavingRow[]): boolean {
+  const total = rows.reduce((a, r) => a + r.saving.principal, 0);
+  return confirm(
+    rows.length === 1
+      ? `Delete the ${fmtVND(total)} deposit${rows[0].saving.bank ? ` at ${rows[0].saving.bank}` : ""}?`
+      : `Delete ${rows.length} deposits (${fmtVND(total)} principal) and their top-ups and withdrawals? This can't be undone — archive them instead to keep their history.`,
+  );
+}
+
+function ActiveBulkActions({ rows, clear, funds }: { rows: SavingRow[]; clear: () => void; funds: FundOption[] }) {
+  const { pending, run } = useBulk(clear);
+  const ids = rows.map((r) => r.saving.id);
+  const earmarked = rows.some((r) => r.saving.goal_id != null);
+  return (
+    <>
+      {(funds.length > 0 || earmarked) && (
+        <Menu.Root>
+          <Menu.Trigger render={<Button variant="outline" size="sm" disabled={pending} />}>
+            <Target className="size-3.5" />
+            Earmark
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner sideOffset={4} align="end" className="isolate z-50">
+              <Menu.Popup className={MENU_POPUP}>
+                {funds.map((f) => (
+                  <Menu.Item key={f.id} className={MENU_ITEM} onClick={() => run(() => earmarkSavings(ids, f.id))}>
+                    For {f.name}
+                  </Menu.Item>
+                ))}
+                {earmarked && (
+                  <>
+                    {funds.length > 0 && <Menu.Separator className="-mx-1 my-1 h-px bg-border" />}
+                    <Menu.Item className={MENU_ITEM} onClick={() => run(() => earmarkSavings(ids, null))}>
+                      Not earmarked
+                    </Menu.Item>
+                  </>
+                )}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      )}
+      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => archiveSavings(ids, true))}>
+        <Archive className="size-3.5" />
+        Archive
+      </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={pending}
+        onClick={() => confirmDelete(rows) && run(() => deleteSavings(ids))}
+      >
+        <Trash2 className="size-3.5" />
+        Delete
+      </Button>
+    </>
+  );
+}
+
+function ArchivedBulkActions({ rows, clear }: { rows: SavingRow[]; clear: () => void }) {
+  const { pending, run } = useBulk(clear);
+  const ids = rows.map((r) => r.saving.id);
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => archiveSavings(ids, false))}>
+        <ArchiveRestore className="size-3.5" />
+        Restore
+      </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={pending}
+        onClick={() => confirmDelete(rows) && run(() => deleteSavings(ids))}
+      >
+        <Trash2 className="size-3.5" />
+        Delete
+      </Button>
+    </>
+  );
+}
+
+const rowId = (r: SavingRow) => String(r.saving.id);
 
 /** Archived deposits are history, so a table: one line each, sortable, newest out first. */
 function archivedColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>[] {
@@ -560,39 +713,6 @@ function archivedColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRo
   ];
 }
 
-/** Newest deposit first, a page at a time. */
-function SavingCards({ rows, funds, all, empty }: { rows: SavingRow[]; funds: FundOption[]; all: Saving[]; empty: string }) {
-  const PAGE = 9;
-  const [page, setPage] = React.useState(0);
-  const sorted = React.useMemo(
-    () => [...rows].sort((a, b) => b.saving.start_date.localeCompare(a.saving.start_date) || b.saving.id - a.saving.id),
-    [rows],
-  );
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE));
-  // Archiving or deleting the last card on the last page must not strand you on an empty one.
-  const at = Math.min(page, pages - 1);
-  if (sorted.length === 0) return <p className="text-body-sm text-muted-foreground">{empty}</p>;
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {sorted.slice(at * PAGE, (at + 1) * PAGE).map((r) => (
-          <SavingCard key={r.saving.id} row={r} funds={funds} all={all} />
-        ))}
-      </div>
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-body-sm text-muted-foreground">
-          <span className="tabular-nums">Page {at + 1} of {pages} · {sorted.length} deposits</span>
-          <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={at === 0} onClick={() => setPage(at - 1)}>
-            <ChevronLeft className="size-3.5" />
-          </Button>
-          <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
-            <ChevronRight className="size-3.5" />
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function SavingsManager({
   savings,
@@ -637,7 +757,24 @@ export function SavingsManager({
   );
   const active = rows.filter((r) => !r.archived);
   const inactive = rows.filter((r) => r.archived);
+  const activeCols = React.useMemo(() => activeColumns(funds, savings), [funds, savings]);
   const archivedCols = React.useMemo(() => archivedColumns(funds, savings), [funds, savings]);
+  const activeSelection = React.useMemo<RowSelection<SavingRow>>(
+    () => ({
+      getRowId: rowId,
+      noun: "deposit",
+      actions: (picked, clear) => <ActiveBulkActions rows={picked} clear={clear} funds={funds} />,
+    }),
+    [funds],
+  );
+  const archivedSelection = React.useMemo<RowSelection<SavingRow>>(
+    () => ({
+      getRowId: rowId,
+      noun: "deposit",
+      actions: (picked, clear) => <ArchivedBulkActions rows={picked} clear={clear} />,
+    }),
+    [],
+  );
   const isOut = (d: Saving, at: Date) => d.archived_date != null && at > endOf(d);
   // Baseline is what you'd put in and not taken out by then, so the band is interest, and
   // every top-up and withdrawal shows as a step on the day it happened.
@@ -686,7 +823,17 @@ export function SavingsManager({
         />
       )}
 
-      <SavingCards rows={active} funds={funds} all={savings} empty="No deposits yet." />
+      <div className="overflow-hidden card-surface panel-body">
+        <DataTable
+          columns={activeCols}
+          data={active}
+          initialSorting={[{ id: "matures", desc: false }]}
+          emptyMessage={inactive.length > 0 ? "Nothing at the bank — every deposit is archived." : "No deposits yet."}
+          pageSize={10}
+          storageKey="savings"
+          selection={activeSelection}
+        />
+      </div>
 
       {inactive.length > 0 && (
         <details className="overflow-hidden card-surface">
@@ -702,6 +849,7 @@ export function SavingsManager({
               emptyMessage=""
               pageSize={10}
               storageKey="savings-archived"
+              selection={archivedSelection}
             />
           </div>
         </details>

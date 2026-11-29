@@ -8,6 +8,7 @@ import {
   type ColumnPinningState,
   type ColumnSizingState,
   type PaginationState,
+  type RowSelectionState,
   type SortingState,
   flexRender,
   getCoreRowModel,
@@ -31,6 +32,7 @@ import {
   PinIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -75,12 +77,55 @@ function colId(c: unknown): string {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 30, 50, 100];
 
-const MENU_POPUP =
+export const MENU_POPUP =
   "floating-menu z-50 min-w-40 origin-(--transform-origin) rounded-lg p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none";
 
-const MENU_ITEM =
+export const MENU_ITEM =
   "relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-body-sm outline-none select-none " +
   "focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-muted-foreground";
+
+/** Id of the checkbox column `selection` prepends. It never sorts, resizes, drags or pins. */
+const SELECT_COL = "__select";
+
+/**
+ * Opt-in row selection. A checkbox column leads the table, and while any row is ticked a bar
+ * above it shows the count and whatever `actions` renders for those rows. `clear` empties the
+ * selection — call it once an action has succeeded, so the rows it removed aren't still ticked.
+ */
+export type RowSelection<TData> = {
+  /** A stable key per row (a database id), so a tick survives re-sorting and a refresh. */
+  getRowId: (row: TData) => string;
+  actions: (rows: TData[], clear: () => void) => React.ReactNode;
+  /** What one row is called in the bar ("deposit" → "3 deposits selected"). */
+  noun?: string;
+};
+
+function selectColumn<TData>(): ColumnDef<TData, unknown> {
+  return {
+    id: SELECT_COL,
+    size: 44,
+    minSize: 44,
+    enableSorting: false,
+    enableResizing: false,
+    enablePinning: false,
+    // The header box speaks for the page you can see; the bar offers the rest.
+    header: ({ table }) => (
+      <Checkbox
+        aria-label="Select all rows on this page"
+        checked={table.getIsAllPageRowsSelected()}
+        indeterminate={!table.getIsAllPageRowsSelected() && table.getIsSomePageRowsSelected()}
+        onCheckedChange={(v) => table.toggleAllPageRowsSelected(!!v)}
+      />
+    ),
+    cell: ({ row }) => (
+      <Checkbox
+        aria-label="Select row"
+        checked={row.getIsSelected()}
+        onCheckedChange={(v) => row.toggleSelected(!!v)}
+      />
+    ),
+  };
+}
 
 /** Sticky offsets + edge shadow for a pinned column, keyed off TanStack's measured sizes. */
 function pinStyles<TData>(column: Column<TData>): React.CSSProperties {
@@ -135,12 +180,13 @@ function sanitizeOrder(stored: string[], ids: string[]): string[] {
  * to paginate (with a page-size picker and first/last jumps).
  */
 export function DataTable<TData, TValue>({
-  columns,
+  columns: propColumns,
   data,
   initialSorting = [],
   pageSize,
   emptyMessage = "Nothing here yet.",
   storageKey,
+  selection,
 }: {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -149,7 +195,15 @@ export function DataTable<TData, TValue>({
   emptyMessage?: string;
   /** When set, sorting / order / pinning / sizing / page size persist to localStorage. */
   storageKey?: string;
+  selection?: RowSelection<TData>;
 }) {
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+  const columns = React.useMemo<ColumnDef<TData, TValue>[]>(
+    () => (selection ? [selectColumn<TData>() as ColumnDef<TData, TValue>, ...propColumns] : propColumns),
+    // Only whether selection is on matters here, not the object's identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [propColumns, !!selection],
+  );
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
   const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>([]);
   const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>({});
@@ -226,12 +280,22 @@ export function DataTable<TData, TValue>({
     columns: shownColumns,
     state: {
       sorting,
-      columnOrder,
-      columnPinning,
+      // The checkbox column stays first, whatever order was saved or dragged.
+      columnOrder: selection && columnOrder.length
+        ? [SELECT_COL, ...columnOrder.filter((id) => id !== SELECT_COL)]
+        : columnOrder,
+      // Pinning a column left would otherwise carry it in front of the checkboxes.
+      columnPinning: selection && columnPinning.left?.length
+        ? { ...columnPinning, left: [SELECT_COL, ...columnPinning.left.filter((id) => id !== SELECT_COL)] }
+        : columnPinning,
       columnSizing: phone ? {} : columnSizing,
       columnVisibility,
       pagination,
+      rowSelection,
     },
+    enableRowSelection: !!selection,
+    ...(selection ? { getRowId: (row: TData) => selection.getRowId(row) } : {}),
+    onRowSelectionChange: setRowSelection,
     onSortingChange: setSorting,
     onColumnOrderChange: setColumnOrder,
     onColumnPinningChange: setColumnPinning,
@@ -246,6 +310,11 @@ export function DataTable<TData, TValue>({
   });
 
   const rows = table.getRowModel().rows;
+  // Read through the row model, not `rowSelection`'s keys: a ticked row that's since been
+  // deleted keeps its key there but is no longer a row, so it mustn't count or be acted on.
+  const selectedRows = selection ? table.getSelectedRowModel().rows.map((r) => r.original) : [];
+  const clearSelection = React.useCallback(() => setRowSelection({}), []);
+  const totalRows = table.getCoreRowModel().rows.length;
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   // Column left-edges captured the instant before a reorder, so the FLIP effect can slide
@@ -340,6 +409,28 @@ export function DataTable<TData, TValue>({
 
   return (
     <div ref={containerRef} className="flex flex-col gap-4">
+      {selection && selectedRows.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Bulk actions"
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-pane px-3 py-2 text-body-sm"
+        >
+          <span className="font-semibold tabular-nums">
+            {selectedRows.length} {plural(selection.noun ?? "row", selectedRows.length)} selected
+          </span>
+          {selectedRows.length < totalRows && (
+            <Button variant="link" size="xs" className="px-0" onClick={() => table.toggleAllRowsSelected(true)}>
+              Select all {totalRows}
+            </Button>
+          )}
+          <Button variant="link" size="xs" className="px-0 text-muted-foreground" onClick={clearSelection}>
+            Clear
+          </Button>
+          <div className="flex flex-wrap items-center gap-1.5 sm:ml-auto">
+            {selection.actions(selectedRows, clearSelection)}
+          </div>
+        </div>
+      )}
       {/* Fill the container, but never shrink below the columns' total — past that it scrolls.
           Fixed layout stretches the columns proportionally to soak up any extra width. */}
       <Table className="table-fixed" style={{ width: "100%", minWidth: table.getTotalSize() }}>
@@ -356,6 +447,17 @@ export function DataTable<TData, TValue>({
                 const label = header.isPlaceholder
                   ? null
                   : flexRender(column.columnDef.header, header.getContext());
+                if (column.id === SELECT_COL)
+                  return (
+                    <TableHead
+                      key={header.id}
+                      data-col-id={column.id}
+                      style={{ width: header.getSize(), ...pinStyles(column) }}
+                      className={cn(column.getIsPinned() && "bg-pane")}
+                    >
+                      <div className="flex items-center">{label}</div>
+                    </TableHead>
+                  );
 
                 return (
                   <TableHead
@@ -435,7 +537,7 @@ export function DataTable<TData, TValue>({
             </TableRow>
           ) : (
             rows.map((row) => (
-              <TableRow key={row.id} className="group/row">
+              <TableRow key={row.id} className="group/row" data-state={row.getIsSelected() ? "selected" : undefined}>
                 {row.getVisibleCells().map((cell) => {
                   const { column } = cell;
                   const align = (column.columnDef.meta as { align?: Align } | undefined)?.align;
@@ -589,4 +691,8 @@ function ColumnMenu<TData>({
       </Menu.Portal>
     </Menu.Root>
   );
+}
+
+function plural(noun: string, n: number): string {
+  return n === 1 ? noun : `${noun}s`;
 }

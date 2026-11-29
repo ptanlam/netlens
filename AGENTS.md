@@ -64,6 +64,11 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
   `NAME_COLUMNS` plus the `meta` corporate-action rows in one batch. **A new table that stores
   a holding's name must be added to `NAME_COLUMNS`**, or a rename strands its rows.
 - **Missed dividends and splits are suggested, never recorded by themselves.** Yahoo's events per VN stock sit in `meta.corp_events` (refreshed daily by the cron, `refreshCorporateEvents`); `missedActions` in `lib/corporate-actions.ts` matches them against transactions (self-check: `node scripts/check-corporate-actions.mjs`). Yahoo's dividend amounts are adjusted for later splits, which `missedActions` undoes.
+- **Bulk actions come from `DataTable`'s `selection` prop** (`components/data-table.tsx`): pass a
+  `getRowId` (the database id) and an `actions(rows, clear)` render, and it adds the checkbox
+  column and a bar above the table while rows are ticked. Call `clear()` once an action succeeds.
+  Savings uses it (archive / restore / earmark / delete, via the batched `archiveSavings`,
+  `earmarkSavings`, `deleteSavings` actions); the server side takes an id list and does one `batch()`.
 - **Money is whole-VND integers** (signed: + in, − out). Format with `fmtVND` / `fmtMil` from `lib/format.ts`. Never hardcode currency.
 - **Verify every change**: `npx tsc --noEmit` + `pnpm lint`, then a headless-Chrome screenshot for UI. Both must be clean. Details in `docs/WORKFLOW.md`.
 

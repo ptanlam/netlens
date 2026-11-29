@@ -280,6 +280,31 @@ export async function deleteSaving(id: number) {
   ]);
 }
 
+/** Bulk archive / restore. Only rows whose state changes are touched, so a deposit already
+ *  archived (a rollover's, dated the day the new one started) keeps its date. */
+export async function setSavingsArchived(ids: number[], archived: boolean, date = todayIso()) {
+  if (!ids.length) return;
+  const stmt = archived
+    ? q("UPDATE savings SET archived_date=? WHERE id=? AND archived_date IS NULL")
+    : q("UPDATE savings SET archived_date=NULL WHERE id=? AND archived_date IS NOT NULL");
+  await db().batch(ids.map((id) => (archived ? stmt.bound(date, id) : stmt.bound(id))));
+}
+
+/** Earmark deposits for a sinking fund, or (null) release them. */
+export async function setSavingsGoal(ids: number[], goalId: number | null) {
+  if (!ids.length) return;
+  const stmt = q("UPDATE savings SET goal_id=? WHERE id=?");
+  await db().batch(ids.map((id) => stmt.bound(goalId, id)));
+}
+
+/** Bulk `deleteSaving`, in one batch: all of them go, movements included, or none do. */
+export async function deleteSavings(ids: number[]) {
+  if (!ids.length) return;
+  const moves = q("DELETE FROM saving_movements WHERE saving_id=?");
+  const rows = q("DELETE FROM savings WHERE id=?");
+  await db().batch(ids.flatMap((id) => [moves.bound(id), rows.bound(id)]));
+}
+
 // ---------- debts (loans) ----------
 
 /**
