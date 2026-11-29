@@ -595,6 +595,12 @@ export function DataTable<TData, TValue>({
           ))}
         </TableHeader>
         <TableBody>
+          {/* Air between the header pill and the first row: a table body takes no margin,
+              and spacing every row apart would break the row dividers. A plain row, so it
+              never hovers or selects, and outside the first row TanStack lays out. */}
+          <tr aria-hidden className="border-0">
+            <td colSpan={table.getVisibleLeafColumns().length} className="h-2 p-0" />
+          </tr>
           {rows.length === 0 ? (
             <TableRow>
               <TableCell colSpan={table.getVisibleLeafColumns().length} className="h-20 text-center text-muted-foreground">
