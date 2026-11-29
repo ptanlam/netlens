@@ -661,10 +661,15 @@ function ColumnMenu<TData>({
             size="icon-xs"
             aria-label="Column options"
             className={cn(
-              // Gone on a phone: it only shows on hover, which touch doesn't have, and its
-              // width is what squeezed narrow headers to "AM…".
+              // Floated over the header's edge rather than laid out beside the label: in the
+              // flow, its 24px was taken from every header even while invisible, cutting
+              // "Rate" to "R…". Over the cell's padding it costs the label nothing, and the
+              // pane fill hides whatever of a long label it covers while it's shown.
+              "absolute top-1/2 -translate-y-1/2 bg-pane hover:bg-pane-2 aria-expanded:bg-pane-2",
+              // Gone on a phone: it only shows on hover, which touch doesn't have.
               "opacity-0 transition-opacity group-hover/th:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 max-sm:hidden",
-              align === "right" ? "-ml-1 mr-auto" : "-mr-1 ml-auto",
+              // The far side from the label, clear of the resize grip on the right edge.
+              align === "right" ? "left-1" : "right-2",
             )}
           />
         }

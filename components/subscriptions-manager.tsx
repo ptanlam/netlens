@@ -282,7 +282,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "name",
     header: "Subscription",
     accessorFn: (r) => r.sub.name,
-    size: 210,
+    size: 180,
     meta: { phone: 152 },
     cell: ({ row }) => {
       const s = row.original.sub;
@@ -313,7 +313,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "next",
     header: "Next charge",
     accessorFn: (r) => r.days,
-    size: 140,
+    size: 148,
     meta: { phone: false },
     cell: ({ row }) => {
       const r = row.original;
@@ -369,7 +369,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "spent",
     header: "Spent so far",
     accessorFn: (r) => r.spent,
-    size: 125,
+    size: 148,
     meta: { align: "right", phone: false },
     cell: ({ row }) => (
       <span data-amount className="font-mono tabular-nums text-muted-foreground">
