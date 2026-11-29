@@ -38,6 +38,17 @@ function revalidateAll() {
   revalidatePath("/real-estate", "layout");
 }
 
+/** Ids from a bulk action: the client sends them, so keep only distinct positive integers. */
+function idList(ids: unknown): number[] {
+  if (!Array.isArray(ids)) return [];
+  return [...new Set(ids.filter((id): id is number => Number.isInteger(id) && id > 0))].slice(0, 500);
+}
+
+/** "1 debt", "3 debts". */
+function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 // ---------- transactions ----------
 
 /** The form always submits positive numbers and a separate buy/sell direction.
@@ -266,13 +277,7 @@ export async function deleteSaving(id: number) {
   return { ok: true, message: "Deposit deleted." };
 }
 
-/** Ids from a bulk action: the client sends them, so keep only distinct positive integers. */
-function idList(ids: unknown): number[] {
-  if (!Array.isArray(ids)) return [];
-  return [...new Set(ids.filter((id): id is number => Number.isInteger(id) && id > 0))].slice(0, 500);
-}
-
-const deposits = (n: number) => `${n} deposit${n === 1 ? "" : "s"}`;
+const deposits = (n: number) => count(n, "deposit");
 
 /** Bulk `archiveSaving`. */
 export async function archiveSavings(ids: number[], archived: boolean) {
@@ -387,6 +392,24 @@ export async function deleteDebt(id: number) {
   return { ok: true, message: "Debt deleted." };
 }
 
+/** Bulk `archiveDebt`. */
+export async function settleDebts(ids: number[], settled: boolean) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No debts selected." };
+  await db.setDebtsArchived(list, settled);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "debt")} ${settled ? "settled" : "reopened"}.` };
+}
+
+/** Bulk `deleteDebt`. */
+export async function deleteDebts(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No debts selected." };
+  await db.deleteDebts(list);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "debt")} deleted.` };
+}
+
 export async function addDebtPayment(debtId: number, fd: FormData) {
   if (!await db.getDebt(debtId)) return { ok: false, message: "Debt not found." };
   const amount = num(fd.get("amount"));
@@ -483,6 +506,24 @@ export async function deleteSubscription(id: number) {
   await db.deleteSubscription(id);
   revalidateAll();
   return { ok: true, message: "Subscription deleted." };
+}
+
+/** Bulk `cancelSubscription`. */
+export async function cancelSubscriptions(ids: number[], cancelled: boolean) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No subscriptions selected." };
+  await db.setSubscriptionsCancelled(list, cancelled);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "subscription")} ${cancelled ? "cancelled" : "resumed"}.` };
+}
+
+/** Bulk `deleteSubscription`. */
+export async function deleteSubscriptions(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No subscriptions selected." };
+  await db.deleteSubscriptions(list);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "subscription")} deleted.` };
 }
 
 // ---------- goals ----------

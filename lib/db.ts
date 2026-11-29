@@ -332,6 +332,25 @@ export async function setDebtArchived(id: number, archived: boolean) {
     .run(archived ? 1 : 0, archived ? todayIso() : null, id);
 }
 
+/** Bulk `setDebtArchived`. Only rows whose state changes are touched, so a debt settled
+ *  earlier keeps its `settled_date` — the day its line on the chart ends. */
+export async function setDebtsArchived(ids: number[], archived: boolean) {
+  if (!ids.length) return;
+  const stmt = archived
+    ? q("UPDATE debts SET archived=1, settled_date=? WHERE id=? AND archived=0")
+    : q("UPDATE debts SET archived=0, settled_date=NULL WHERE id=? AND archived=1");
+  const today = todayIso();
+  await db().batch(ids.map((id) => (archived ? stmt.bound(today, id) : stmt.bound(id))));
+}
+
+/** Bulk `deleteDebt`, in one batch: all of them go, payments included, or none do. */
+export async function deleteDebts(ids: number[]) {
+  if (!ids.length) return;
+  const pays = q("DELETE FROM debt_payments WHERE debt_id=?");
+  const rows = q("DELETE FROM debts WHERE id=?");
+  await db().batch(ids.flatMap((id) => [pays.bound(id), rows.bound(id)]));
+}
+
 export async function getDebt(id: number): Promise<Debt | undefined> {
   return q("SELECT * FROM debts WHERE id=?").get<Debt>(id);
 }
@@ -436,6 +455,23 @@ export async function setSubscriptionCancelled(id: number, cancelled: boolean) {
 
 export async function deleteSubscription(id: number) {
   await q("DELETE FROM subscriptions WHERE id=?").run(id);
+}
+
+/** Bulk `setSubscriptionCancelled`. Only rows whose state changes are touched, so a plan
+ *  cancelled earlier keeps the date it stopped billing. */
+export async function setSubscriptionsCancelled(ids: number[], cancelled: boolean) {
+  if (!ids.length) return;
+  const stmt = cancelled
+    ? q("UPDATE subscriptions SET cancelled_date=? WHERE id=? AND cancelled_date IS NULL")
+    : q("UPDATE subscriptions SET cancelled_date=NULL WHERE id=? AND cancelled_date IS NOT NULL");
+  const today = todayIso();
+  await db().batch(ids.map((id) => (cancelled ? stmt.bound(today, id) : stmt.bound(id))));
+}
+
+export async function deleteSubscriptions(ids: number[]) {
+  if (!ids.length) return;
+  const stmt = q("DELETE FROM subscriptions WHERE id=?");
+  await db().batch(ids.map((id) => stmt.bound(id)));
 }
 
 // ---------- real estate (land valuation — maths in lib/realestate.ts) ----------

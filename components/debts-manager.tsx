@@ -8,8 +8,8 @@ import {
   DEBT_KINDS, INTEREST_TYPES, type Debt, type DebtKind, type DebtPayment,
 } from "@/lib/types";
 import {
-  addDebt, addDebtPayment, archiveDebt, deleteDebt, deleteDebtPayment, updateDebt,
-  updateDebtPayment,
+  addDebt, addDebtPayment, archiveDebt, deleteDebt, deleteDebtPayment, deleteDebts, settleDebts,
+  updateDebt, updateDebtPayment,
 } from "@/app/actions";
 import { cn } from "@/lib/utils";
 import { fmtVND } from "@/lib/format";
@@ -20,7 +20,7 @@ import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/tooltip";
-import { DataTable } from "@/components/data-table";
+import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { SummaryCards } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -479,8 +479,8 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "debt",
     header: "Debt",
     enableSorting: false,
-    size: 180,
-    meta: { phone: 168 },
+    size: 170,
+    meta: { phone: 150 },
     cell: ({ row }) => {
       const d = row.original.debt;
       return (
@@ -499,7 +499,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "rate",
     header: "Rate",
     accessorFn: (r) => r.debt.rate,
-    size: 90,
+    size: 100,
     meta: { align: "right", phone: false },
     cell: ({ row }) => <span className="font-mono tabular-nums">{row.original.debt.rate}%</span>,
   },
@@ -529,7 +529,7 @@ const columns: ColumnDef<DebtRow>[] = [
     header: "Owed",
     accessorFn: (r) => r.owed,
     size: 150,
-    meta: { align: "right", phone: 120 },
+    meta: { align: "right", phone: 130 },
     cell: ({ row }) => (
       // Nothing outstanding isn't a liability, so it loses the red.
       <span data-amount className={cn(
@@ -556,10 +556,11 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "note",
     header: "Note",
     enableSorting: false,
-    size: 160,
+    // Narrow: a note is a glance, and the width went to the bulk-select checkboxes.
+    size: 86,
     meta: { phone: false },
     cell: ({ row }) => (
-      <span className="block max-w-40 truncate text-body-sm text-muted-foreground">
+      <span className="block truncate text-body-sm text-muted-foreground">
         {row.original.debt.note}
       </span>
     ),
@@ -586,6 +587,55 @@ const columns: ColumnDef<DebtRow>[] = [
     ),
   },
 ];
+
+function confirmDeleteDebts(rows: DebtRow[]): boolean {
+  if (rows.length === 1) {
+    const d = rows[0].debt;
+    return confirm(`Delete the ${fmtVND(d.principal)} debt${d.lender ? ` (${d.lender})` : ""}? Its payments are removed too.`);
+  }
+  const payments = rows.reduce((a, r) => a + r.payments.length, 0);
+  return confirm(
+    `Delete ${rows.length} debts${payments ? ` and their ${payments} payment${payments === 1 ? "" : "s"}` : ""}? ` +
+      "This can't be undone — mark them settled instead to keep the history.",
+  );
+}
+
+/** The bar over either table: settle or reopen (whichever the table's rows can do), and delete. */
+function DebtBulkActions({ rows, clear, settled }: { rows: DebtRow[]; clear: () => void; settled: boolean }) {
+  const { pending, run } = useBulkAction(clear);
+  const ids = rows.map((r) => r.debt.id);
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => settleDebts(ids, !settled))}>
+        {settled ? <RotateCcw className="size-3.5" /> : <CheckCheck className="size-3.5" />}
+        {settled ? "Reopen" : "Mark settled"}
+      </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={pending}
+        onClick={() => confirmDeleteDebts(rows) && run(() => deleteDebts(ids))}
+      >
+        <Trash2 className="size-3.5" />
+        Delete
+      </Button>
+    </>
+  );
+}
+
+const debtRowId = (r: DebtRow) => String(r.debt.id);
+
+const ACTIVE_SELECTION: RowSelection<DebtRow> = {
+  getRowId: debtRowId,
+  noun: "debt",
+  actions: (rows, clear) => <DebtBulkActions rows={rows} clear={clear} settled={false} />,
+};
+
+const SETTLED_SELECTION: RowSelection<DebtRow> = {
+  getRowId: debtRowId,
+  noun: "debt",
+  actions: (rows, clear) => <DebtBulkActions rows={rows} clear={clear} settled />,
+};
 
 export function DebtsManager({
   debts,
@@ -752,6 +802,7 @@ export function DebtsManager({
           emptyMessage={settled.length > 0 ? "Nothing outstanding — every debt is settled." : "No debts yet."}
           pageSize={10}
           storageKey="debts"
+          selection={ACTIVE_SELECTION}
         />
       </div>
 
@@ -772,7 +823,8 @@ export function DebtsManager({
               initialSorting={[{ id: "paid", desc: true }]}
               emptyMessage=""
               pageSize={10}
-          storageKey="debts-settled"
+              storageKey="debts-settled"
+              selection={SETTLED_SELECTION}
             />
           </div>
         </details>

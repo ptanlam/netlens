@@ -66,9 +66,11 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 - **Missed dividends and splits are suggested, never recorded by themselves.** Yahoo's events per VN stock sit in `meta.corp_events` (refreshed daily by the cron, `refreshCorporateEvents`); `missedActions` in `lib/corporate-actions.ts` matches them against transactions (self-check: `node scripts/check-corporate-actions.mjs`). Yahoo's dividend amounts are adjusted for later splits, which `missedActions` undoes.
 - **Bulk actions come from `DataTable`'s `selection` prop** (`components/data-table.tsx`): pass a
   `getRowId` (the database id) and an `actions(rows, clear)` render, and it adds the checkbox
-  column and a bar above the table while rows are ticked. Call `clear()` once an action succeeds.
-  Savings uses it (archive / restore / earmark / delete, via the batched `archiveSavings`,
-  `earmarkSavings`, `deleteSavings` actions); the server side takes an id list and does one `batch()`.
+  column and a bar above the table while rows are ticked. `useBulkAction(clear)` runs one action,
+  toasts it and clears the ticks on success. Savings (archive / restore / earmark / delete), Debts
+  (settle / reopen / delete) and Subscriptions (cancel / resume / delete) use it; each bulk server
+  action takes an id list, sanitises it with `idList`, and writes one `batch()`. Bulk state
+  changes only touch rows whose state actually changes, so an earlier settle/cancel date is kept.
 - **Money is whole-VND integers** (signed: + in, − out). Format with `fmtVND` / `fmtMil` from `lib/format.ts`. Never hardcode currency.
 - **Verify every change**: `npx tsc --noEmit` + `pnpm lint`, then a headless-Chrome screenshot for UI. Both must be clean. Details in `docs/WORKFLOW.md`.
 

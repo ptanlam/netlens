@@ -31,7 +31,7 @@ import { SummaryCards } from "@/components/stat-card";
 import { PageHeader } from "@/components/page-header";
 import { GoalBar } from "@/components/goal-strip";
 import { Amt } from "@/components/amt";
-import { DataTable, MENU_ITEM, MENU_POPUP, type RowSelection } from "@/components/data-table";
+import { DataTable, MENU_ITEM, MENU_POPUP, useBulkAction, type RowSelection } from "@/components/data-table";
 
 type ActionResult = { ok: boolean; message: string };
 
@@ -551,20 +551,6 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
   ];
 }
 
-/** Runs one bulk action, toasts its result, and clears the ticks once it has worked. */
-function useBulk(clear: () => void) {
-  const [pending, startTransition] = React.useTransition();
-  const run = (fn: () => Promise<ActionResult>) =>
-    startTransition(async () => {
-      const res = await fn();
-      if (res.ok) {
-        toast.success(res.message);
-        clear();
-      } else toast.error(res.message);
-    });
-  return { pending, run };
-}
-
 function confirmDelete(rows: SavingRow[]): boolean {
   const total = rows.reduce((a, r) => a + r.saving.principal, 0);
   return confirm(
@@ -575,7 +561,7 @@ function confirmDelete(rows: SavingRow[]): boolean {
 }
 
 function ActiveBulkActions({ rows, clear, funds }: { rows: SavingRow[]; clear: () => void; funds: FundOption[] }) {
-  const { pending, run } = useBulk(clear);
+  const { pending, run } = useBulkAction(clear);
   const ids = rows.map((r) => r.saving.id);
   const earmarked = rows.some((r) => r.saving.goal_id != null);
   return (
@@ -625,7 +611,7 @@ function ActiveBulkActions({ rows, clear, funds }: { rows: SavingRow[]; clear: (
 }
 
 function ArchivedBulkActions({ rows, clear }: { rows: SavingRow[]; clear: () => void }) {
-  const { pending, run } = useBulk(clear);
+  const { pending, run } = useBulkAction(clear);
   const ids = rows.map((r) => r.saving.id);
   return (
     <>

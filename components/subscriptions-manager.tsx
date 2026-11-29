@@ -19,13 +19,14 @@ import {
   SUBSCRIPTION_CATEGORIES, type Subscription,
 } from "@/lib/types";
 import {
-  addSubscription, cancelSubscription, deleteSubscription, updateSubscription,
+  addSubscription, cancelSubscription, cancelSubscriptions, deleteSubscription, deleteSubscriptions,
+  updateSubscription,
 } from "@/app/actions";
 import { fmtMil, fmtVND, MONTHS } from "@/lib/format";
 import {
   daysUntil, monthlyCost, monthlyForecast, nextRenewal, spentToDate, summarize, yearlyCost,
 } from "@/lib/subscriptions";
-import { DataTable } from "@/components/data-table";
+import { DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { PageHeader } from "@/components/page-header";
 import { PanelHead } from "@/components/panel-head";
@@ -282,7 +283,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     header: "Subscription",
     accessorFn: (r) => r.sub.name,
     size: 210,
-    meta: { phone: 160 },
+    meta: { phone: 152 },
     cell: ({ row }) => {
       const s = row.original.sub;
       return (
@@ -312,7 +313,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "next",
     header: "Next charge",
     accessorFn: (r) => r.days,
-    size: 150,
+    size: 140,
     meta: { phone: false },
     cell: ({ row }) => {
       const r = row.original;
@@ -356,7 +357,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "yearly",
     header: "Per year",
     accessorFn: (r) => r.yearly,
-    size: 130,
+    size: 125,
     meta: { align: "right", phone: false },
     cell: ({ row }) => (
       <span data-amount className="font-mono tabular-nums text-muted-foreground">
@@ -368,7 +369,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "spent",
     header: "Spent so far",
     accessorFn: (r) => r.spent,
-    size: 130,
+    size: 125,
     meta: { align: "right", phone: false },
     cell: ({ row }) => (
       <span data-amount className="font-mono tabular-nums text-muted-foreground">
@@ -391,6 +392,51 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
   },
   ];
 }
+
+function confirmDeleteSubs(rows: SubRow[]): boolean {
+  return confirm(
+    rows.length === 1
+      ? `Delete ${rows[0].sub.name}? Cancel it instead to keep what it has cost you.`
+      : `Delete ${rows.length} subscriptions? This can't be undone — cancel them instead to keep what they've cost you.`,
+  );
+}
+
+/** The bar over either table: cancel or resume (whichever the table's rows can do), and delete. */
+function SubBulkActions({ rows, clear, cancelled }: { rows: SubRow[]; clear: () => void; cancelled: boolean }) {
+  const { pending, run } = useBulkAction(clear);
+  const ids = rows.map((r) => r.sub.id);
+  return (
+    <>
+      <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => cancelSubscriptions(ids, !cancelled))}>
+        {cancelled ? <RotateCcw className="size-3.5" /> : <Ban className="size-3.5" />}
+        {cancelled ? "Resume" : "Cancel"}
+      </Button>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={pending}
+        onClick={() => confirmDeleteSubs(rows) && run(() => deleteSubscriptions(ids))}
+      >
+        <Trash2 className="size-3.5" />
+        Delete
+      </Button>
+    </>
+  );
+}
+
+const subRowId = (r: SubRow) => String(r.sub.id);
+
+const ACTIVE_SELECTION: RowSelection<SubRow> = {
+  getRowId: subRowId,
+  noun: "subscription",
+  actions: (rows, clear) => <SubBulkActions rows={rows} clear={clear} cancelled={false} />,
+};
+
+const CANCELLED_SELECTION: RowSelection<SubRow> = {
+  getRowId: subRowId,
+  noun: "subscription",
+  actions: (rows, clear) => <SubBulkActions rows={rows} clear={clear} cancelled />,
+};
 
 /** The five hues the theme defines, as chart series slots. */
 const SERIES_HUES = [
@@ -788,6 +834,7 @@ export function SubscriptionsManager({
             cancelled.length > 0 ? "Nothing billing — every subscription is cancelled." : "No subscriptions yet."
           }
           storageKey="subscriptions"
+          selection={ACTIVE_SELECTION}
         />
       </div>
 
@@ -808,6 +855,7 @@ export function SubscriptionsManager({
               initialSorting={[{ id: "spent", desc: true }]}
               emptyMessage=""
               storageKey="subscriptions-cancelled"
+              selection={CANCELLED_SELECTION}
             />
           </div>
         </details>

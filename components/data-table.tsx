@@ -17,6 +17,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
+import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowDownAZ,
@@ -100,11 +101,28 @@ export type RowSelection<TData> = {
   noun?: string;
 };
 
+/** Runs one bulk action from a `selection.actions` bar: toasts its result and clears the
+ *  ticks once it has worked, so rows it removed aren't left selected. */
+export function useBulkAction(clear: () => void) {
+  const [pending, startTransition] = React.useTransition();
+  const run = (fn: () => Promise<{ ok: boolean; message: string }>) =>
+    startTransition(async () => {
+      const res = await fn();
+      if (res.ok) {
+        toast.success(res.message);
+        clear();
+      } else toast.error(res.message);
+    });
+  return { pending, run };
+}
+
 function selectColumn<TData>(): ColumnDef<TData, unknown> {
   return {
     id: SELECT_COL,
     size: 44,
-    minSize: 44,
+    minSize: 36,
+    // A phone has ~330px for the whole table; the box doesn't need the desktop's padding.
+    meta: { phone: 36 } satisfies ColumnMeta,
     enableSorting: false,
     enableResizing: false,
     enablePinning: false,
