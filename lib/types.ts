@@ -280,6 +280,11 @@ export interface Debt {
    *  nothing after. Null on an archived debt (closed before the column existed, and with
    *  no repayment to backfill from) means "we don't know" — the chart leaves it out. */
   settled_date: string | null;
+  /** Credit cards only: the limit, for utilisation. Null = not given, utilisation not shown. */
+  credit_limit: number | null;
+  /** Credit cards only: the day of the month the statement closes (1–31, clamped to the
+   *  month's end). Null = spending is grouped by calendar month. See `lib/cards.ts`. */
+  statement_day: number | null;
   note: string | null;
   created_at: string;
 }
@@ -289,6 +294,39 @@ export interface DebtPayment {
   debt_id: number;
   date: string;
   amount: number;
+  note: string | null;
+  created_at: string;
+}
+
+export const CARD_CATEGORIES = [
+  "groceries", "dining", "transport", "shopping", "bills", "travel", "health", "entertainment", "other",
+] as const;
+export type CardCategory = (typeof CARD_CATEGORIES)[number];
+
+export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
+  groceries: "Groceries",
+  dining: "Dining",
+  transport: "Transport",
+  shopping: "Shopping",
+  bills: "Bills & utilities",
+  travel: "Travel",
+  health: "Health",
+  entertainment: "Entertainment",
+  other: "Other",
+};
+
+/**
+ * One purchase on a credit card (`debts.kind` = "credit"). `amount` is always positive;
+ * a refund is recorded as a payment. A charge dated on or after the card's `start_date`
+ * (its "balance as of") adds to what you owe (`debtOwed`). An earlier one is already in
+ * the balance you typed, so it's spending history only. See `migrations/0025_*`.
+ */
+export interface CardCharge {
+  id: number;
+  debt_id: number;
+  date: string;
+  amount: number;
+  category: string;
   note: string | null;
   created_at: string;
 }

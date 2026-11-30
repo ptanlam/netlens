@@ -129,6 +129,27 @@ it matures (or before it's archived); a run past that pauses the rule (`active` 
 Recurring page says why. Editing a rule never re-arms it. `kinds` on `RuleForm`/`AddRecurringDialog`
 narrows the form to its page: Transactions offers `buy`, Savings the two savings kinds, Recurring all.
 
+## Credit cards
+
+A card is a `credit` debt. `principal` is its balance **as of `start_date`** ("Balance on that
+date"), which may be ₫0. What you spend on it goes in **`card_charges`** (migration `0025`):
+dated rows, `amount` always positive, a `category` from `CARD_CATEGORIES`. A refund is a
+payment, not a negative charge. `debtOwed(d, payments, at, charges)` adds every charge **on or
+after `start_date`** (`chargedSince`). An earlier charge is already inside the typed balance,
+so it counts as spending history only, and adding one says so in its toast. **Pass the
+charges everywhere `debtOwed` is called**: the dashboard, `GoalWorld.chargesByDebt` and the
+Debts page. A caller that forgets reads the card as if nothing had been spent on it.
+
+`debts.credit_limit` (nullable) gives utilisation (amber over 30%, red from 90%).
+`debts.statement_day` (1–31, clamped to the month's end, nullable = calendar months) sets
+the statement cycle. A charge belongs to the cycle closing on or after its date. The cycle
+maths is `lib/cards.ts` (self-check: `node scripts/check-cards.mjs`). The **Card usage**
+panel on Debts (`components/card-usage.tsx`) shows each open card's utilisation, this vs last
+statement, six calendar months of spending across cards and this month's categories. Charges
+are added from its **Add charge** button, not the debts table: the table has no room for a
+fifth row button and shows none on a phone. Nothing is stored beyond the rows, so editing
+an old charge corrects every figure. Charges never touch the streak, since spending isn't saving.
+
 ## Subscriptions
 
 A subscription is a **rate of spend**, and the only tracked entity that deliberately stays

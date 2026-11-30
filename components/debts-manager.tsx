@@ -5,7 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { CheckCheck, Pencil, Plus, RotateCcw, TriangleAlert, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import {
-  DEBT_KINDS, INTEREST_TYPES, type Debt, type DebtKind, type DebtPayment,
+  DEBT_KINDS, INTEREST_TYPES, type CardCharge, type Debt, type DebtKind, type DebtPayment,
 } from "@/lib/types";
 import {
   addDebt, addDebtPayment, archiveDebt, deleteDebt, deleteDebtPayment, deleteDebts, settleDebts,
@@ -14,8 +14,9 @@ import {
 import { cn } from "@/lib/utils";
 import { fmtVND } from "@/lib/format";
 import {
-  debtOwed, isMatured, isRevolving, maturityDate, maturityValue, paidThisMonth,
+  chargedSince, debtOwed, isMatured, isRevolving, maturityDate, maturityValue, paidThisMonth,
 } from "@/lib/savings";
+import { CardUsage } from "@/components/card-usage";
 import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,8 @@ const KIND_LABEL: Record<DebtKind, string> = {
 interface DebtRow {
   debt: Debt;
   payments: DebtPayment[];
+  /** Card charges (credit cards only; empty for a loan). */
+  charges: CardCharge[];
   /** What's still outstanding — always 0 once settled. `debtOwed` on a `fixed` loan keeps
    *  accruing toward maturity however much you've repaid, so without this a debt you'd
    *  closed would climb back out of zero the next day. Settling it is what says stop. */
@@ -108,12 +111,12 @@ function DebtForm({
         <Input id="d-lender" name="lender" defaultValue={debt?.lender ?? undefined} placeholder="e.g. Visa credit card" />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="d-principal">{credit ? "Current balance (VND)" : "Principal (VND)"}</Label>
+        <Label htmlFor="d-principal">{credit ? "Balance on that date (VND)" : "Principal (VND)"}</Label>
         <CurrencyInput
           id="d-principal"
           name="principal"
           defaultValue={debt?.principal}
-          placeholder="20.000.000"
+          placeholder={credit ? "0" : "20.000.000"}
           required
         />
       </div>
@@ -160,6 +163,32 @@ function DebtForm({
         <Label htmlFor="d-start">{credit ? "Balance as of" : "Start date"}</Label>
         <Input id="d-start" name="start_date" type="date" defaultValue={debt?.start_date ?? today} required />
       </div>
+      {credit && (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="d-limit">Credit limit (VND, optional)</Label>
+            <CurrencyInput
+              id="d-limit"
+              name="credit_limit"
+              defaultValue={debt?.credit_limit ?? undefined}
+              placeholder="50.000.000"
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="d-statement">Statement closes on day (optional)</Label>
+            <Input
+              id="d-statement"
+              name="statement_day"
+              type="number"
+              min="1"
+              max="31"
+              step="1"
+              defaultValue={debt?.statement_day ?? undefined}
+              placeholder="Calendar month if blank"
+            />
+          </div>
+        </>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="d-interest">Interest method</Label>
         <Select name="interest_type" defaultValue={debt?.interest_type ?? "compound"}>
@@ -424,7 +453,7 @@ function DeleteDebtButton({ debt }: { debt: Debt }) {
         aria-label="Delete debt"
         disabled={pending}
         onClick={() => {
-          if (!confirm(`Delete the ${fmtVND(debt.principal)} debt${debt.lender ? ` (${debt.lender})` : ""}? Its payments are removed too.`))
+          if (!confirm(`Delete the ${fmtVND(debt.principal)} debt${debt.lender ? ` (${debt.lender})` : ""}? Its payments${debt.kind === "credit" ? " and charges" : ""} are removed too.`))
             return;
           startTransition(async () => {
             const res = await deleteDebt(debt.id);
@@ -591,11 +620,11 @@ const columns: ColumnDef<DebtRow>[] = [
 function confirmDeleteDebts(rows: DebtRow[]): boolean {
   if (rows.length === 1) {
     const d = rows[0].debt;
-    return confirm(`Delete the ${fmtVND(d.principal)} debt${d.lender ? ` (${d.lender})` : ""}? Its payments are removed too.`);
+    return confirm(`Delete the ${fmtVND(d.principal)} debt${d.lender ? ` (${d.lender})` : ""}? Its payments${d.kind === "credit" ? " and charges" : ""} are removed too.`);
   }
-  const payments = rows.reduce((a, r) => a + r.payments.length, 0);
+  const payments = rows.reduce((a, r) => a + r.payments.length + r.charges.length, 0);
   return confirm(
-    `Delete ${rows.length} debts${payments ? ` and their ${payments} payment${payments === 1 ? "" : "s"}` : ""}? ` +
+    `Delete ${rows.length} debts${payments ? ` and their ${payments} payment${payments === 1 ? "" : "s"} and charge${payments === 1 ? "" : "s"}` : ""}? ` +
       "This can't be undone — mark them settled instead to keep the history.",
   );
 }
@@ -640,10 +669,15 @@ const SETTLED_SELECTION: RowSelection<DebtRow> = {
 export function DebtsManager({
   debts,
   payments,
+  charges,
+  today,
   nowMs,
 }: {
   debts: Debt[];
   payments: DebtPayment[];
+  charges: CardCharge[];
+  /** The books' day (`db.todayIso()`), for statement cycles. */
+  today: string;
   /** The instant every figure on this page is computed against, fixed by the server.
    *  Debt interest accrues by the second, so letting the client read its own clock made
    *  hydration disagree with the server render by a rounding step — a real React hydration
@@ -660,16 +694,27 @@ export function DebtsManager({
     }
     return m;
   }, [payments]);
+  const chargesBy = React.useMemo(() => {
+    const m = new Map<number, CardCharge[]>();
+    for (const c of charges) {
+      const list = m.get(c.debt_id) ?? [];
+      list.push(c);
+      m.set(c.debt_id, list);
+    }
+    return m;
+  }, [charges]);
 
   const rows = React.useMemo<DebtRow[]>(
     () =>
       debts.map((debt) => {
         const pmts = byDebt.get(debt.id) ?? [];
+        const chs = debt.kind === "credit" ? chargesBy.get(debt.id) ?? [] : [];
         const settled = debt.archived === 1;
         return {
           debt,
           payments: pmts,
-          owed: settled ? 0 : debtOwed(debt, pmts, now),
+          charges: chs,
+          owed: settled ? 0 : debtOwed(debt, pmts, now, chs),
           paid: pmts.reduce((a, p) => a + p.amount, 0),
           maturityMs: isRevolving(debt)
             ? Number.POSITIVE_INFINITY
@@ -679,7 +724,7 @@ export function DebtsManager({
           paidThisMonth: paidThisMonth(pmts, now),
         };
       }),
-    [debts, byDebt, now],
+    [debts, byDebt, chargesBy, now],
   );
 
   const active = rows.filter((r) => !r.settled);
@@ -690,7 +735,9 @@ export function DebtsManager({
   // cost you (`paid − principal`, what the third tile sums) is the whole point of keeping it.
   const owedSum = rows.reduce((a, r) => a + r.owed, 0);
   const paidSum = rows.reduce((a, r) => a + r.paid, 0);
-  const principalSum = debts.reduce((a, d) => a + d.principal, 0);
+  // A card's charges are money borrowed, the same as a loan's principal, so they come out
+  // of the interest figure too. Otherwise every purchase would read as interest.
+  const principalSum = rows.reduce((a, r) => a + r.debt.principal + chargedSince(r.charges, r.debt.start_date, nowMs), 0);
   const interest = owedSum + paidSum - principalSum;
   // `owed > 0` is the fix for a nag that never stopped: the check only ever asked whether
   // you'd paid *this month*, so a card you cleared last year was flagged every month after.
@@ -719,18 +766,22 @@ export function DebtsManager({
   const endOf = new Map(charted.map((c) => [c.debt.id, c.endMs]));
   const isOver = (debt: Debt, at: Date) => at.getTime() > (endOf.get(debt.id) ?? Number.POSITIVE_INFINITY);
 
+  const chargesOf = (debt: Debt) => (debt.kind === "credit" ? chargesBy.get(debt.id) ?? [] : []);
+  const cards = active.filter((r) => r.isCredit);
+
   const series = buildDailySeries(
     charted.map((c) => c.debt),
-    (debt, at) => (isOver(debt, at) ? 0 : debtOwed(debt, byDebt.get(debt.id) ?? [], at)),
+    (debt, at) => (isOver(debt, at) ? 0 : debtOwed(debt, byDebt.get(debt.id) ?? [], at, chargesOf(debt))),
     (debt, at) => {
       if (isOver(debt, at)) return { base: 0, interest: 0 };
       const pmts = byDebt.get(debt.id) ?? [];
       const paid = pmts
         .filter((p) => Date.parse(p.date + "T00:00:00Z") <= at.getTime())
         .reduce((a, p) => a + p.amount, 0);
+      const borrowed = debt.principal + chargedSince(chargesOf(debt), debt.start_date, at.getTime());
       return {
-        base: Math.max(0, debt.principal - paid),
-        interest: debtOwed(debt, pmts, at) + paid - debt.principal,
+        base: Math.max(0, borrowed - paid),
+        interest: debtOwed(debt, pmts, at, chargesOf(debt)) + paid - borrowed,
       };
     },
     nowMs,
@@ -745,7 +796,7 @@ export function DebtsManager({
         {/* The explicit space is load-bearing: an `&apos;` further down splits this into
             two JSX text nodes, and the split eats the space that opened the first one. */}
         flags any card you haven’t paid this month. Record repayments with the wallet
-        button.
+        button, and card purchases with Add charge under Card usage.
       </PageHeader>
 
       {dueThisMonth.length > 0 && (
@@ -772,6 +823,13 @@ export function DebtsManager({
           { label: "Est. interest accrued", value: `+${fmtVND(interest)}`, tone: "loss" },
         ]}
       />
+
+      {cards.length > 0 && (
+        <CardUsage
+          cards={cards.map((r) => ({ debt: r.debt, owed: r.owed, charges: r.charges }))}
+          today={today}
+        />
+      )}
 
       {series.length > 1 && (
         <ValueOverTime

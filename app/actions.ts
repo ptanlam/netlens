@@ -13,7 +13,7 @@ import { occurrences } from "@/lib/recurring";
 import { checkListings, listingComp, nearbyListings, type Listing } from "@/lib/listings";
 import { distanceKm, estimate, listingId, parseLatLng, type LatLng } from "@/lib/realestate";
 import {
-  BILLING_CYCLES, COMMITMENT_MODES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
+  BILLING_CYCLES, CARD_CATEGORIES, COMMITMENT_MODES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
   SUBSCRIPTION_CATEGORIES, TARGET_CURRENCIES, TERM_UNITS, goalIdOfProperty, normalizePriceRefreshMs,
   type BillingCycle, type CompInput, type CompKind, type GoalMetric, type Instrument, type LandUse,
   type PriceRefreshSchedule, type RecurringFreq, type RuleKind, type RoadAccess, type SymbolPage, type SubscriptionCategory, type TargetCurrency, type TermUnit,
@@ -334,6 +334,7 @@ type ParsedDebt = {
   kind: "fixed" | "flexible" | "credit";
   monthly_payment: number | null;
   note: string | null;
+  card: db.CardTerms;
 };
 
 function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false; message: string } {
@@ -344,14 +345,21 @@ function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false;
   const openEnded = kind === "credit";
   const term = openEnded ? 0 : num(fd.get("term_months"));
   const monthly = num(fd.get("monthly_payment"));
-  if (principal == null || principal <= 0)
-    return { ok: false, message: "A positive principal is required." };
+  // A card may start at ₫0: a fresh card you then log charges against owes nothing yet.
+  if (principal == null || principal < 0 || (principal === 0 && !openEnded))
+    return { ok: false, message: openEnded ? "The balance can't be negative." : "A positive principal is required." };
   if (rate == null || rate < 0)
     return { ok: false, message: "A valid interest rate is required." };
   if (!openEnded && (term == null || term <= 0))
     return { ok: false, message: "A positive term (months) is required for a fixed/flexible debt." };
   if (openEnded && (monthly == null || monthly <= 0))
     return { ok: false, message: "A monthly payment amount is required for a credit debt." };
+  const limit = openEnded ? num(fd.get("credit_limit")) : null;
+  if (limit != null && limit <= 0)
+    return { ok: false, message: "A credit limit has to be positive, or left blank." };
+  const day = openEnded ? num(fd.get("statement_day")) : null;
+  if (day != null && !(Number.isInteger(day) && day >= 1 && day <= 31))
+    return { ok: false, message: "The statement day is a day of the month, 1 to 31." };
   return {
     ok: true,
     value: {
@@ -364,6 +372,7 @@ function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false;
       kind,
       monthly_payment: openEnded ? monthly : null,
       note: str(fd.get("note")) || null,
+      card: { credit_limit: limit, statement_day: day },
     },
   };
 }
@@ -372,7 +381,7 @@ export async function addDebt(fd: FormData) {
   const p = parseDebt(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const d = p.value;
-  await db.addDebt(d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note);
+  await db.addDebt(d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.card);
   revalidateAll();
   return { ok: true, message: "Debt saved." };
 }
@@ -382,7 +391,7 @@ export async function updateDebt(id: number, fd: FormData) {
   const p = parseDebt(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const d = p.value;
-  await db.updateDebt(id, d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note);
+  await db.updateDebt(id, d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.card);
   revalidateAll();
   return { ok: true, message: "Debt updated." };
 }
@@ -442,6 +451,64 @@ export async function deleteDebtPayment(id: number) {
   await db.deleteDebtPayment(id);
   revalidateAll();
   return { ok: true, message: "Payment deleted." };
+}
+
+// ---------- card charges (credit-card spending) ----------
+
+type ParsedCharge = { date: string; amount: number; category: string; note: string | null };
+
+function parseCharge(fd: FormData): { ok: true; value: ParsedCharge } | { ok: false; message: string } {
+  const amount = num(fd.get("amount"));
+  if (amount == null || amount <= 0)
+    return { ok: false, message: "A positive amount is required. Record a refund as a payment." };
+  const date = str(fd.get("date")) || db.todayIso();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "A valid date is required." };
+  const cat = str(fd.get("category"));
+  return {
+    ok: true,
+    value: {
+      date,
+      amount,
+      category: (CARD_CATEGORIES as readonly string[]).includes(cat) ? cat : "other",
+      note: str(fd.get("note")) || null,
+    },
+  };
+}
+
+export async function addCardCharge(debtId: number, fd: FormData) {
+  const debt = await db.getDebt(debtId);
+  if (!debt) return { ok: false, message: "Card not found." };
+  if (debt.kind !== "credit") return { ok: false, message: "Only a credit card takes charges." };
+  const p = parseCharge(fd);
+  if (!p.ok) return { ok: false, message: p.message };
+  const c = p.value;
+  await db.addCardCharge(debtId, c.date, c.amount, c.category, c.note);
+  revalidateAll();
+  return {
+    ok: true,
+    // Said out loud, because otherwise the balance not moving reads as a bug.
+    message: c.date < debt.start_date
+      ? "Charge saved. It's dated before the card's balance date, so it's already in that balance."
+      : "Charge saved.",
+  };
+}
+
+export async function updateCardCharge(id: number, fd: FormData) {
+  const p = parseCharge(fd);
+  if (!p.ok) return { ok: false, message: p.message };
+  const c = p.value;
+  const ok = await db.updateCardCharge(id, c.date, c.amount, c.category, c.note);
+  revalidateAll();
+  return { ok, message: ok ? "Charge updated." : "Charge not found." };
+}
+
+/** One charge or many, in one batch. */
+export async function deleteCardCharges(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No charges selected." };
+  await db.deleteCardCharges(list);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "charge")} deleted.` };
 }
 
 // ---------- subscriptions (recurring charges) ----------

@@ -53,8 +53,9 @@ export default async function Dashboard() {
       db.realEstatePredictions(),
     ]);
   // Not in the fan-out above only because its type list is already eleven long.
-  const [missed, jobs, commitmentSetting, missingUnits] = await Promise.all([
+  const [missed, jobs, commitmentSetting, missingUnits, cardCharges] = await Promise.all([
     db.missedCorporateActions(), db.jobStatuses(), db.getStreakCommitment(), db.missingUnitsTxs(),
+    db.listCardCharges(),
   ]);
 
   // Live holdings only, as on /transactions: a new buy against an archived holding is
@@ -71,8 +72,14 @@ export default async function Dashboard() {
     list.push(p);
     paymentsByDebt.set(p.debt_id, list);
   }
+  const chargesByDebt = new Map<number, Payment[]>();
+  for (const c of cardCharges) {
+    const list = chargesByDebt.get(c.debt_id) ?? [];
+    list.push(c);
+    chargesByDebt.set(c.debt_id, list);
+  }
   const debtsValue = debts.reduce(
-    (a, d) => a + debtOwed(d, paymentsByDebt.get(d.id) ?? []),
+    (a, d) => a + debtOwed(d, paymentsByDebt.get(d.id) ?? [], new Date(), chargesByDebt.get(d.id) ?? []),
     0,
   );
 

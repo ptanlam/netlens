@@ -61,6 +61,9 @@ export interface GoalWorld {
   savings: Accruing[];
   debts: GoalDebt[];
   paymentsByDebt: Record<number, Payment[]>;
+  /** Credit-card charges, keyed by debt id (`card_charges`). Optional so a hand-built world
+   *  (the self-checks) needn't carry one. */
+  chargesByDebt?: Record<number, Payment[]>;
   /** Every sinking fund — archived ones too, since the cash in them is still yours and
    *  still belongs in net worth. */
   funds: FundRef[];
@@ -254,7 +257,7 @@ function savingsAt(w: GoalWorld, months: number): number {
  * screens would eventually disagree about it.
  */
 export function projectedOwed(w: GoalWorld, d: GoalDebt, months: number): number {
-  const owedNow = debtOwed(d, w.paymentsByDebt[d.id] ?? [], new Date(w.nowMs));
+  const owedNow = debtOwed(d, w.paymentsByDebt[d.id] ?? [], new Date(w.nowMs), w.chargesByDebt?.[d.id] ?? []);
   if (owedNow <= 0) return 0;
 
   // A credit line is a snapshot balance, not a curve — it shrinks by what you pay it.

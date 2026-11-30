@@ -40,7 +40,9 @@ pnpm build && pnpm start
 - `/savings` — term deposits: principal, interest rate, term, estimated current &
   maturity value
 - `/debts` — loans and **revolving credit cards**: principal/balance, rate, term (or
-  revolving), estimated amount owed
+  revolving), estimated amount owed. Cards also take **charges** (dated purchases with a
+  category), a credit limit and a statement day: the Card usage panel shows utilisation,
+  spend this statement vs last, six months of spending and this month's categories
 - `/recurring` — auto-DCA rules (daily to yearly, pause/resume, backfilled on load)
 - `GET /export.csv`, `GET /api/pnl-history`, `GET /healthz`
 

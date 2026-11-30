@@ -18,7 +18,7 @@
  * The schema lives in `migrations/`, not in a string here — see `migrations/0001_init.sql`.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
+import type { CardCharge, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
 import { COMMITMENT_MODES, DEFAULT_PRICE_SCHEDULE, MANUAL_SOURCE, DEFAULT_STREAK_COMMITMENT, goalIdOfProperty, goalPropertyKey, normalizePriceRefreshMs } from "./types";
 import { FUND_PACE_WINDOW_MONTHS, fundCashAt, type ApartmentEstimate, type GoalWorld } from "./goals";
 import { currentValue, freshPrincipal, maturityDate, type Payment } from "./savings";
@@ -29,7 +29,7 @@ import { occurrences, ruleMonthly } from "./recurring";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
 export { ruleMonthly } from "./recurring";
-export type { AssetType, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceSource, Property, PropertyComp, PropertyIndexPoint, RecurringRule, Saving, Subscription, Tx } from "./types";
+export type { AssetType, CardCharge, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceSource, Property, PropertyComp, PropertyIndexPoint, RecurringRule, Saving, Subscription, Tx } from "./types";
 
 /** Set by `bindD1`, for callers that have no Cloudflare context to read. */
 let boundDb: D1Database | null = null;
@@ -373,44 +373,56 @@ export async function setDebtsArchived(ids: number[], archived: boolean) {
   await db().batch(ids.map((id) => (archived ? stmt.bound(today, id) : stmt.bound(id))));
 }
 
-/** Bulk `deleteDebt`, in one batch: all of them go, payments included, or none do. */
+/** Bulk `deleteDebt`, in one batch: all of them go, payments and charges included, or none do. */
 export async function deleteDebts(ids: number[]) {
   if (!ids.length) return;
   const pays = q("DELETE FROM debt_payments WHERE debt_id=?");
+  const charges = q("DELETE FROM card_charges WHERE debt_id=?");
   const rows = q("DELETE FROM debts WHERE id=?");
-  await db().batch(ids.flatMap((id) => [pays.bound(id), rows.bound(id)]));
+  await db().batch(ids.flatMap((id) => [pays.bound(id), charges.bound(id), rows.bound(id)]));
 }
 
 export async function getDebt(id: number): Promise<Debt | undefined> {
   return q("SELECT * FROM debts WHERE id=?").get<Debt>(id);
 }
 
+/** Card-only fields. Null on a loan; `parseDebt` clears them when the kind isn't credit. */
+export interface CardTerms {
+  credit_limit: number | null;
+  statement_day: number | null;
+}
+
+const roundOrNull = (n: number | null) => (n == null ? null : Math.round(n));
+
 export async function addDebt(
   lender: string | null, principal: number, rate: number, startDate: string,
   termMonths: number, interestType: string, kind: string,
   monthlyPayment: number | null, note: string | null = null,
+  card: CardTerms = { credit_limit: null, statement_day: null },
 ) {
   await q(
-    "INSERT INTO debts(lender, principal, rate, start_date, term_months, interest_type, kind, monthly_payment, note) VALUES (?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO debts(lender, principal, rate, start_date, term_months, interest_type, kind, monthly_payment, note, credit_limit, statement_day) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
   ).run(lender, Math.round(principal), rate, startDate, Math.round(termMonths), interestType, kind,
-    monthlyPayment == null ? null : Math.round(monthlyPayment), note);
+    roundOrNull(monthlyPayment), note, roundOrNull(card.credit_limit), card.statement_day);
 }
 
 export async function updateDebt(
   id: number, lender: string | null, principal: number, rate: number, startDate: string,
   termMonths: number, interestType: string, kind: string,
   monthlyPayment: number | null, note: string | null,
+  card: CardTerms = { credit_limit: null, statement_day: null },
 ) {
   await q(
-    "UPDATE debts SET lender=?, principal=?, rate=?, start_date=?, term_months=?, interest_type=?, kind=?, monthly_payment=?, note=? WHERE id=?",
+    "UPDATE debts SET lender=?, principal=?, rate=?, start_date=?, term_months=?, interest_type=?, kind=?, monthly_payment=?, note=?, credit_limit=?, statement_day=? WHERE id=?",
   ).run(lender, Math.round(principal), rate, startDate, Math.round(termMonths), interestType, kind,
-    monthlyPayment == null ? null : Math.round(monthlyPayment), note, id);
+    roundOrNull(monthlyPayment), note, roundOrNull(card.credit_limit), card.statement_day, id);
 }
 
 export async function deleteDebt(id: number) {
-  // Batched so a debt can never lose its payments without losing itself too.
+  // Batched so a debt can never lose its payments or charges without losing itself too.
   await db().batch([
     q("DELETE FROM debt_payments WHERE debt_id=?").bound(id),
+    q("DELETE FROM card_charges WHERE debt_id=?").bound(id),
     q("DELETE FROM debts WHERE id=?").bound(id),
   ]);
 }
@@ -436,6 +448,34 @@ export async function updateDebtPayment(
 
 export async function deleteDebtPayment(id: number) {
   await q("DELETE FROM debt_payments WHERE id=?").run(id);
+}
+
+// ---------- card charges (credit-card spending) ----------
+
+/** Every card charge, or one card's, oldest first. See `CardCharge` for how they count. */
+export async function listCardCharges(debtId?: number): Promise<CardCharge[]> {
+  if (debtId != null)
+    return q("SELECT * FROM card_charges WHERE debt_id=? ORDER BY date, id").all<CardCharge>(debtId);
+  return q("SELECT * FROM card_charges ORDER BY date, id").all<CardCharge>();
+}
+
+export async function addCardCharge(debtId: number, date: string, amount: number, category: string, note: string | null = null) {
+  await q("INSERT INTO card_charges(debt_id, date, amount, category, note) VALUES (?,?,?,?,?)")
+    .run(debtId, date, Math.round(amount), category, note);
+}
+
+export async function updateCardCharge(
+  id: number, date: string, amount: number, category: string, note: string | null = null,
+): Promise<boolean> {
+  const meta = await q("UPDATE card_charges SET date=?, amount=?, category=?, note=? WHERE id=?")
+    .run(date, Math.round(amount), category, note, id);
+  return (meta.changes ?? 0) > 0;
+}
+
+export async function deleteCardCharges(ids: number[]) {
+  if (!ids.length) return;
+  const del = q("DELETE FROM card_charges WHERE id=?");
+  await db().batch(ids.map((id) => del.bound(id)));
 }
 
 // ---------- subscriptions (recurring charges) ----------
@@ -2073,7 +2113,7 @@ function addMonthsIso(iso: string, months: number): string {
 export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
   // Independent reads, so they go out together — eight sequential round trips to D1 would
   // otherwise be the slowest thing on the dashboard.
-  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, buys, fx, apartments] = await Promise.all([
+  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, buys, fx, apartments, charges] = await Promise.all([
     listDebtPayments(),
     listGoalContributions(),
     q("SELECT id FROM goals WHERE metric='fund'").all<{ id: number }>(),
@@ -2088,6 +2128,7 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     recentBuys(),
     fxRates(),
     apartmentEstimates(),
+    listCardCharges(),
   ]);
 
   // Only the earmarked holdings travel with the world — it's shipped to the dashboard.
@@ -2106,6 +2147,9 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
 
   const paymentsByDebt: Record<number, Payment[]> = {};
   for (const p of payments) (paymentsByDebt[p.debt_id] ??= []).push(p);
+  // Only the date and amount: the world is shipped to the dashboard.
+  const chargesByDebt: Record<number, Payment[]> = {};
+  for (const c of charges) (chargesByDebt[c.debt_id] ??= []).push({ date: c.date, amount: c.amount });
 
   const contributions: Record<number, GoalContribution[]> = {};
   for (const c of contribs) (contributions[c.goal_id] ??= []).push(c);
@@ -2117,6 +2161,7 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     savings,
     debts,
     paymentsByDebt,
+    chargesByDebt,
     // Every fund, archived included — see `fundsCashTotal`. Net worth has to see the money
     // even when the goal watching it has been put away.
     funds,

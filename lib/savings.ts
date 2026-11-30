@@ -193,21 +193,33 @@ export function owed(d: Accruing, payments: Payment[] = [], today = new Date()):
   return Math.max(0, balance);
 }
 
+/** Card charges that move the balance: on or after the balance date, and not in the future. */
+export function chargedSince(charges: Payment[], since: string, nowMs: number): number {
+  return charges
+    .filter((c) => c.date >= since && Date.parse(c.date + "T00:00:00Z") <= nowMs)
+    .reduce((a, c) => a + c.amount, 0);
+}
+
 /**
  * Amount owed on a debt, respecting its `kind`:
  * - `fixed`    — interest accrues on the ORIGINAL principal to maturity; payments only
  *   reduce the balance (early payment does NOT reduce interest).
  * - `flexible` — fixed term, reducing-balance: interest is recomputed on the remaining
  *   balance after each payment (early payment saves interest).
- * - `credit`   — open-ended card/line: the entered principal IS the current statement
- *   balance, reduced by payments. It does NOT accrue interest against wall-clock time
- *   (the balance is a snapshot you refresh from your statement), so the figure stays
- *   put; what's due each period is the fixed `monthly_payment`, shown separately.
+ * - `credit`   — open-ended card/line: the entered principal IS the balance as of
+ *   `start_date`, raised by every card charge from that day on and reduced by payments.
+ *   It does NOT accrue interest against wall-clock time (the balance is a snapshot you
+ *   refresh from your statement), so the figure stays put; what's due each period is the
+ *   fixed `monthly_payment`, shown separately.
+ *
+ * `charges` are a card's purchases (`card_charges`). Only a credit line reads them. One
+ * dated before `start_date` is already inside the typed balance, so it doesn't count again.
  */
 export function debtOwed(
   d: Accruing & { kind?: string },
   payments: Payment[] = [],
   today = new Date(),
+  charges: Payment[] = [],
 ): number {
   const nowMs = today.getTime();
   const paidToDate = () =>
@@ -217,7 +229,7 @@ export function debtOwed(
 
   // Credit / revolving: outstanding balance is a snapshot, not a compounding curve.
   if (d.kind === "credit" || isRevolving(d)) {
-    return Math.max(0, d.principal - paidToDate());
+    return Math.max(0, d.principal + chargedSince(charges, d.start_date, nowMs) - paidToDate());
   }
 
   if (d.kind === "fixed") {

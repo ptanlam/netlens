@@ -119,6 +119,11 @@ prefer additive changes or sentinel values (e.g. debts use `term_months <= 0` to
   payments; each payment reduces it (floored at 0). Fixed-term debts stop accruing at
   maturity, revolving ones accrue to today. The dashboard net worth and the debts table
   both use `owed(...)`, not `currentValue`, so payments reduce what's owed everywhere.
+- **Credit cards take charges.** `card_charges` rows (always positive) are passed to
+  `debtOwed(debt, payments, at, charges)` as its fourth argument. A `credit` balance is
+  `principal + charges on/after start_date − payments`. Every caller passes them: the
+  dashboard, `GoalWorld.chargesByDebt` (goals and the forecast), and the Debts page.
+  Statement cycles and spend are in `lib/cards.ts`.
 Savings estimates ignore intermediate withdrawals; debt estimates DO account for
 recorded repayments but not for fees/minimum-payment rules.
 
