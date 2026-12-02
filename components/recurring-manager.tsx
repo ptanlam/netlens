@@ -299,8 +299,8 @@ export function RuleForm({
             <CurrencyInput key="amount" id="r-amount" name="amount" defaultValue={rule?.amount} placeholder="10.000.000" required />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="r-rate">Interest rate (% / year)</Label>
-            <Input id="r-rate" name="rate" type="number" min="0" step="0.01" defaultValue={rule?.rate ?? undefined} placeholder="6.5" required />
+            <Label htmlFor="r-rate">Interest rate (% / year, optional)</Label>
+            <Input id="r-rate" name="rate" type="number" min="0" step="0.01" defaultValue={rule?.rate ?? undefined} placeholder="Set it on each deposit" />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="r-term">Term</Label>
@@ -336,7 +336,9 @@ export function RuleForm({
           </div>
           <p className="text-caption text-muted-foreground sm:col-span-2">
             Each run opens a new deposit on these terms, dated the day it runs. When the bank
-            changes its rate, edit the rule — deposits already opened keep theirs.
+            changes its rate, edit the rule — deposits already opened keep theirs. Leave the
+            rate blank if you only learn it on the day: each deposit opens at 0% and is marked
+            &ldquo;Rate not set&rdquo; on Savings until you edit it.
           </p>
         </>
       )}

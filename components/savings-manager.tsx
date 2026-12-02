@@ -460,6 +460,8 @@ function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
             {!archived && matured && <Badge variant="warning">Matured</Badge>}
             {earmarked && <Badge variant="tag">For {earmarked.name}</Badge>}
             {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
+            {/* A recurring rule with no rate opens its deposits at 0% for you to fill in. */}
+            {!archived && saving.rate === 0 && <Badge variant="warning">Rate not set</Badge>}
           </span>
         </div>
         <div className="truncate text-caption text-muted-foreground tabular-nums">

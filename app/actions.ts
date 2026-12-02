@@ -1497,7 +1497,8 @@ async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }
 
   const rate = num(fd.get("rate"));
   const term = num(fd.get("term"));
-  if (rate == null || rate < 0) return { error: "A valid interest rate is required." };
+  // Blank = not known until the day it opens: the deposit books at 0% and Savings asks for it.
+  if (rate != null && rate < 0) return { error: "The interest rate can't be negative." };
   if (term == null || term <= 0 || !Number.isInteger(term)) return { error: "A positive whole term is required." };
   return {
     ...base, amount,

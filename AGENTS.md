@@ -119,7 +119,7 @@ minute and hour are ignored. The schedule maths is `lib/recurring.ts` (self-chec
 **A rule can feed Savings instead** (`recurring_rules.kind`, migration `0024`, `RULE_KINDS`):
 `buy` is every rule above; `topup` adds `amount` to deposit `saving_id` as a dated top-up;
 `deposit` opens a new term deposit of `amount` on the rule's own terms (`bank`, `rate`, `term`,
-`term_unit`, `interest_type`). A savings rule has no holding (`instrument` '', `asset_type`
+`term_unit`, `interest_type`); a blank `rate` opens each at 0% and Savings badges it "Rate not set" until you edit it. A savings rule has no holding (`instrument` '', `asset_type`
 `SAVINGS_RULE_TYPE`). Each run is a **real row** in `savings` / `saving_movements`, so the streak,
 goal paces, net worth and the forecast count it exactly like a deposit typed by hand — don't
 special-case rules anywhere downstream. `materializeSavingsRule` (`lib/db.ts`) books a rule's due
