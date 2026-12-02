@@ -179,8 +179,11 @@ principal and top-ups (rollovers count only `freshPrincipal`), leaving out anyth
 for a fund. A `monthly_plan` still overrides it. No history means "No pace", not a fallback to
 the rules. An investments goal is the same with buys alone (`actualMonthly`, earmarked holdings
 included, since they stay in Investments). A **savings goal** (an emergency fund) paces on your active, un-earmarked
-"open a deposit" rules (`savingsRuleMonthly`, `paceSource` "rules"); top-up rules are left out
-because each stops when its deposit matures.
+"open a deposit" rules (`GoalWorld.rulePace.savings`, `paceSource` "rules"), else its 6-month
+history of new un-earmarked deposits (`savingsMonthly`). Every non-debt goal also shows **both
+forecasts** (`GoalProjection.scenarios`): at its 6-month history and at its recurring rules
+(`rulePaces` in `lib/recurring.ts` says which rules feed which goal; top-ups never count, since
+each stops at its deposit's maturity). The status still follows the one pace above.
 
 ### An apartment you haven't priced yet
 

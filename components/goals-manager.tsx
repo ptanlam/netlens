@@ -16,7 +16,7 @@ import {
   moveGoal, spendGoalFund, updateGoal,
 } from "@/app/actions";
 import { fmtTerm, fmtUnits, fmtVND } from "@/lib/format";
-import { shortfall, verdict, type GoalView } from "@/lib/goals";
+import { monthYear, shortfall, verdict, type GoalView, type Scenario } from "@/lib/goals";
 import { FxNote, GoalBar, GoalMetricTag, GoalStatusChip } from "@/components/goal-strip";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,24 @@ const PACE_SOURCE_NOTE: Record<string, string> = {
   schedule: "the repayment schedule",
   none: "nothing yet",
 };
+
+/** One forecast line: the pace and when it gets you there. */
+function ScenarioLine({ label, s, none }: { label: string; s: Scenario; none: string }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-x-3">
+      <span>{label}</span>
+      <span className="font-mono tabular-nums">
+        {s.pace > 0 ? (
+          <>
+            <Amt>{fmtVND(s.pace)}/mo</Amt>
+            {" → "}
+            <span className="text-foreground">{s.projectedDate ? monthYear(s.projectedDate) : "never"}</span>
+          </>
+        ) : none}
+      </span>
+    </div>
+  );
+}
 
 function GoalForm({
   action,
@@ -705,6 +723,12 @@ function GoalCard({
                 ? <><Amt>{fmtVND(proj.pace)}/mo</Amt> from {PACE_SOURCE_NOTE[proj.paceSource]}</>
                 : "No pace set"}
           </div>
+          {proj.scenarios && (
+            <div className="grid gap-0.5 text-muted-foreground sm:col-span-2">
+              <ScenarioLine label="At your 6-month history" s={proj.scenarios.history} none="nothing put in yet" />
+              <ScenarioLine label="At your recurring rules" s={proj.scenarios.rules} none="no rules feed it" />
+            </div>
+          )}
           {proj.requiredPerMonth != null && proj.requiredPerMonth > 0 && (
             <div className="text-muted-foreground sm:col-span-2">
               Needs{" "}

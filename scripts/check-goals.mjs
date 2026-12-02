@@ -16,7 +16,8 @@ const world = (over) => ({
   investments: 500_000_000, savings: [], debts: [], paymentsByDebt: {},
   funds: [{ id: 1 }], contributions: { 1: [{ goal_id: 1, date: "2026-10-01", amount: 20_000_000 }] },
   savingsByGoal: {}, holdingsByGoal: { 1: ["VNM"] }, holdingValues: { VNM: 80_000_000 },
-  holdingBuys: { VNM: 30_000_000 }, plannedMonthly: 0, savingsRuleMonthly: 0, actualMonthly: 10_000_000, netWorthMonthly: 0,
+  holdingBuys: { VNM: 30_000_000 }, plannedMonthly: 0, savingsMonthly: 0,
+  rulePace: { investments: 0, net_worth: 0, savings: 0, byFund: {} }, actualMonthly: 10_000_000, netWorthMonthly: 0,
   rates: {}, ratesAsOf: null, ratesSource: null, apartments: {}, ...over,
 });
 const fund = {
@@ -65,9 +66,23 @@ assert.equal(project(inv, world({ plannedMonthly: 50_000_000 })).pace, 10_000_00
 // plan still wins over them.
 const ef = { ...nw, id: 3, name: "Emergency", metric: "savings", target: 100_000_000 };
 assert.equal(project(ef, world()).paceSource, "none");
-const ruled = project(ef, world({ savingsRuleMonthly: 4_000_000 }));
+assert.equal(project(ef, world({ savingsMonthly: 2_000_000 })).paceSource, "actual");
+const rp = (o) => ({ rulePace: { investments: 0, net_worth: 0, savings: 0, byFund: {}, ...o } });
+const ruled = project(ef, world(rp({ savings: 4_000_000 })));
 assert.equal(ruled.paceSource, "rules");
 assert.equal(ruled.pace, 4_000_000);
-assert.equal(project({ ...ef, monthly_plan: 1_000_000 }, world({ savingsRuleMonthly: 4_000_000 })).pace, 1_000_000);
+assert.equal(project({ ...ef, monthly_plan: 1_000_000 }, world(rp({ savings: 4_000_000 }))).pace, 1_000_000);
+
+// Both forecasts ride along, each with its own arrival: 100M to go at 4M/mo of rules is 25
+// months; with no deposits in the last 6 months the history side never arrives.
+const both = project(ef, world({ savingsMonthly: 0, ...rp({ savings: 4_000_000 }) })).scenarios;
+assert.equal(both.rules.pace, 4_000_000);
+assert.equal(both.rules.projectedDate, "2028-12-05");
+assert.deepEqual(both.history, { pace: 0, projectedDate: null });
+// A fund's rules side is its own rules; a net-worth goal's history is its own pace.
+assert.equal(project(fund, world(rp({ byFund: { 1: 2_000_000 } }))).scenarios.rules.pace, 2_000_000);
+assert.equal(project(nw, world({ netWorthMonthly: 12_000_000 })).scenarios.history.pace, 12_000_000);
+// A debt goal has none: its schedule is the forecast.
+assert.equal(project({ ...nw, metric: "debts", target: 0, baseline: 100 }, world()).scenarios, null);
 
 console.log("goals: ok");

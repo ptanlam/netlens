@@ -24,6 +24,7 @@ import {
 } from "./savings";
 import { MONTHS } from "./format";
 import type { Goal, GoalContribution, GoalMetric, LivePayload } from "./types";
+import type { RulePace } from "./recurring";
 
 /** Past this we call a goal unreachable rather than print a date in the next century. */
 const MAX_HORIZON_MONTHS = 600;
@@ -83,9 +84,12 @@ export interface GoalWorld {
   holdingBuys: Record<string, number>;
   /** ₫/month you've committed to, from active recurring rules. */
   plannedMonthly: number;
-  /** ₫/month your active "open a deposit" rules put into un-earmarked savings — what a
-   *  savings goal (an emergency fund) paces on. */
-  savingsRuleMonthly: number;
+  /** ₫/month your active rules promise each kind of goal (`rulePaces`): the "planned" side
+   *  of a forecast, and a savings goal's own pace. */
+  rulePace: RulePace;
+  /** ₫/month of new un-earmarked deposit principal and top-ups over the trailing window — a
+   *  savings goal's history. */
+  savingsMonthly: number;
   /** ₫/month you've actually bought into investments over the trailing window. */
   actualMonthly: number;
   /** ₫/month of new money you actually put to work over the trailing window, as a net-worth
@@ -128,6 +132,9 @@ export type GoalLike = { metric: GoalMetric; id?: number };
 /** Where the projected pace came from — the UI says which, so the number is never a
  *  black box. `schedule` means the debt's own amortization is doing the work. */
 export type PaceSource = "goal" | "actual" | "rules" | "schedule" | "none";
+
+/** One forecast: a pace and when it gets you there (null if it never does). */
+export type Scenario = { pace: number; projectedDate: string | null };
 
 export type GoalStatus = "hit" | "on_track" | "behind" | "open" | "stalled";
 
@@ -174,6 +181,9 @@ export interface GoalProjection {
    *  schedule, rather than a total pace to aim for. The two aren't comparable, so the UI
    *  has to word them differently. */
   requiredIsExtra: boolean;
+  /** The forecast at your 6-month history and at your recurring rules, each with its own
+   *  arrival (null if never). Null for a debt goal. */
+  scenarios: { history: Scenario; rules: Scenario } | null;
   /** ISO date you arrive at the current pace — null if you never do. */
   projectedDate: string | null;
   /** Projected minus target date, in months. Positive = late. */
@@ -427,10 +437,12 @@ export function resolvePace(g: Goal, w: GoalWorld): { pace: number; paceSource: 
   if (g.monthly_plan != null && g.monthly_plan > 0)
     return { pace: g.monthly_plan, paceSource: "goal" };
   if (g.metric === "debts") return { pace: 0, paceSource: "schedule" };
+  // A savings goal trusts its deposit rules first (they open deposits by themselves), then
+  // what you actually deposited over the window.
   if (g.metric === "savings")
-    return w.savingsRuleMonthly > 0
-      ? { pace: w.savingsRuleMonthly, paceSource: "rules" }
-      : { pace: 0, paceSource: "none" };
+    return w.rulePace.savings > 0 ? { pace: w.rulePace.savings, paceSource: "rules" }
+      : w.savingsMonthly > 0 ? { pace: w.savingsMonthly, paceSource: "actual" }
+        : { pace: 0, paceSource: "none" };
   if (g.metric === "fund") {
     // A fund is fed by hand, so the global rules say nothing about it — but its own
     // ledger does. Withdrawals are excluded: taking money out isn't a slower pace, it's
@@ -449,6 +461,30 @@ export function resolvePace(g: Goal, w: GoalWorld): { pace: number; paceSource: 
   return w.actualMonthly > 0
     ? { pace: w.actualMonthly, paceSource: "actual" }
     : { pace: 0, paceSource: "none" };
+}
+
+/** The goal's two forecasts side by side — what your last 6 months add up to, and what your
+ *  recurring rules promise — whichever pace drives its status. Not for a debt, which runs on
+ *  its own schedule. */
+function scenarios(g: Goal, w: GoalWorld): GoalProjection["scenarios"] {
+  if (g.metric === "debts") return null;
+  const history = g.metric === "fund" ? fundContributionRate(w, g)
+    : g.metric === "savings" ? w.savingsMonthly
+      : g.metric === "net_worth" ? w.netWorthMonthly
+        : w.actualMonthly;
+  const rules = g.metric === "fund" ? w.rulePace.byFund[g.id] ?? 0 : w.rulePace[g.metric];
+  const at = (pace: number) => ({ pace, projectedDate: pace > 0 ? arrival(g, w, pace, false) : null });
+  return { history: at(history), rules: at(rules) };
+}
+
+/** The first month the goal is met at `pace`, or null within the horizon. Walks a month at a
+ *  time: cheap (a handful of rows), and it copes with the non-linear bits — compounding
+ *  interest, a debt hitting zero. */
+function arrival(g: Goal, w: GoalWorld, pace: number, repaysDebt: boolean): string | null {
+  for (let m = 1; m <= MAX_HORIZON_MONTHS; m++) {
+    if (hasReached(g, valueAt(w, g, m, pace, repaysDebt))) return isoOf(dateAfter(w, m));
+  }
+  return null;
 }
 
 /** ₫/month put into this fund over the trailing window — cash you set aside, deposits you
@@ -516,19 +552,7 @@ export function project(goal: Goal, w: GoalWorld): GoalProjection {
     requiredPerMonth = Math.max(0, gap / monthsLeft);
   }
 
-  // Walk forward a month at a time until the target is met. Cheap (a handful of rows),
-  // and it copes with the non-linear bits — compounding interest, a debt hitting zero.
-  let projectedDate: string | null = null;
-  if (hit) {
-    projectedDate = w.today;
-  } else {
-    for (let m = 1; m <= MAX_HORIZON_MONTHS; m++) {
-      if (hasReached(g, valueAt(w, g, m, pace, repaysDebt))) {
-        projectedDate = isoOf(dateAfter(w, m));
-        break;
-      }
-    }
-  }
+  const projectedDate = hit ? w.today : arrival(g, w, pace, repaysDebt);
 
   const driftMonths =
     projectedDate && g.target_date ? monthsBetween(g.target_date, projectedDate) : null;
@@ -557,6 +581,7 @@ export function project(goal: Goal, w: GoalWorld): GoalProjection {
     monthsLeft,
     requiredPerMonth,
     requiredIsExtra: paceSource === "schedule",
+    scenarios: hit ? null : scenarios(g, w),
     projectedDate,
     driftMonths,
     status,

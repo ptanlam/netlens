@@ -8,7 +8,7 @@ registerHooks({
     try { return next(spec, ctx); } catch (e) { if (spec.startsWith(".")) return next(`${spec}.ts`, ctx); throw e; }
   },
 });
-const { occurrences, ruleMonthly } = await import("../lib/recurring.ts");
+const { occurrences, ruleMonthly, rulePaces } = await import("../lib/recurring.ts");
 
 const d = (iso) => { const [y, m, day] = iso.split("-").map(Number); return new Date(y, m - 1, day); };
 const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
@@ -56,4 +56,15 @@ assert.equal(ruleMonthly({ amount: 1_200_000, freq: "cron", cron: "nope" }), 0);
 // The 2nd Wednesday of each month.
 assert.deepEqual(cronRuns("0 9 * * 3#2", "2026-11-01", null, "2027-01-31"), ["2026-11-11", "2026-12-09", "2027-01-13"]);
 assert.equal(ruleMonthly({ amount: 1_200_000, freq: "cron", cron: "0 9 * * 3#2" }), 1_200_000);
+// What each kind of goal is promised by your rules (monthly rules, so ₫/month = amount).
+const rule = (o) => ({ kind: "buy", instrument: "", goal_id: null, amount: 0, freq: "monthly", cron: null, active: 1, ...o });
+const paces = rulePaces([
+  rule({ instrument: "VNM", amount: 5_000_000 }),               // plain buy
+  rule({ instrument: "GOLD", amount: 2_000_000 }),              // buy into a holding earmarked for fund 7
+  rule({ kind: "deposit", amount: 3_000_000 }),                 // un-earmarked deposit
+  rule({ kind: "deposit", amount: 4_000_000, goal_id: 7 }),     // deposit earmarked for fund 7
+  rule({ kind: "topup", amount: 9_000_000 }),                   // top-ups never count
+  rule({ instrument: "FPT", amount: 8_000_000, active: 0 }),    // paused
+], { GOLD: 7 });
+assert.deepEqual(paces, { investments: 7_000_000, net_worth: 8_000_000, savings: 3_000_000, byFund: { 7: 6_000_000 } });
 console.log("cron rules ok");

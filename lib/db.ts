@@ -25,7 +25,7 @@ import { currentValue, freshPrincipal, maturityDate, rolloverOf, type Payment } 
 import { estimate, hasPrediction, type PredictedHolding } from "./realestate";
 import { instrumentLogo } from "./logos";
 import { missedActions, type CorpEvents, type MissedAction } from "./corporate-actions";
-import { occurrences, ruleMonthly } from "./recurring";
+import { occurrences, ruleMonthly, rulePaces } from "./recurring";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
 export { ruleMonthly } from "./recurring";
@@ -2076,16 +2076,6 @@ export async function fundsCashTotal(today = new Date()): Promise<number> {
 
 /** ₫/month you've committed to via active recurring rules — the *forward* contribution
  *  rate, which is what a projection actually wants (a trailing average only looks back). */
-/** ₫/month your active "open a deposit" rules put into savings that isn't earmarked — a
- *  savings goal's pace. Top-up rules are left out: each stops when its deposit matures, so
- *  projecting it forward would count money that won't arrive. */
-export async function savingsRuleMonthly(): Promise<number> {
-  const rules = await q(
-    "SELECT amount, freq, cron FROM recurring_rules WHERE active=1 AND kind='deposit' AND goal_id IS NULL",
-  ).all<{ amount: number; freq: string; cron: string | null }>();
-  return rules.reduce((a, r) => a + ruleMonthly(r), 0);
-}
-
 export async function plannedMonthly(): Promise<number> {
   const rules = await q("SELECT amount, freq, cron FROM recurring_rules WHERE active=1")
     .all<{ amount: number; freq: string; cron: string | null }>();
@@ -2127,8 +2117,14 @@ function netWorthMonthly(
   savings: Saving[],
   months: number,
 ): number {
-  const since = addMonthsIso(todayIso(), -months);
   const bought = monthlyOf(buys, 1) - monthlyOf(earmarkedBuys, 1);
+  return bought / months + depositsMonthly(savings, months);
+}
+
+/** ₫/month of new un-earmarked deposit principal and top-ups over the trailing `months` —
+ *  the deposit half of `netWorthMonthly`, and a savings goal's history on its own. */
+function depositsMonthly(savings: Saving[], months: number): number {
+  const since = addMonthsIso(todayIso(), -months);
   const deposited = savings
     .filter((s) => s.goal_id == null)
     .reduce((a, s) => {
@@ -2140,7 +2136,7 @@ function netWorthMonthly(
         .reduce((b, m) => b + m.amount, 0);
       return a + opened + topUps;
     }, 0);
-  return (bought + deposited) / months;
+  return deposited / months;
 }
 
 /**
@@ -2191,7 +2187,7 @@ function addMonthsIso(iso: string, months: number): string {
 export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
   // Independent reads, so they go out together — eight sequential round trips to D1 would
   // otherwise be the slowest thing on the dashboard.
-  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, depositRules, buys, fx, apartments, charges] = await Promise.all([
+  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, rules, buys, fx, apartments, charges] = await Promise.all([
     listDebtPayments(),
     listGoalContributions(),
     q("SELECT id FROM goals WHERE metric='fund'").all<{ id: number }>(),
@@ -2202,7 +2198,8 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     savingsByGoal(),
     holdingsByGoal(),
     plannedMonthly(),
-    savingsRuleMonthly(),
+    q("SELECT kind, instrument, goal_id, amount, freq, cron, active FROM recurring_rules WHERE active=1")
+      .all<Pick<RecurringRule, "kind" | "instrument" | "goal_id" | "amount" | "freq" | "cron" | "active">>(),
     // One read serves both your overall buying pace and each earmarked holding's share of it.
     recentBuys(),
     fxRates(),
@@ -2250,7 +2247,10 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     holdingValues,
     holdingBuys,
     plannedMonthly: planned,
-    savingsRuleMonthly: depositRules,
+    rulePace: rulePaces(rules, Object.fromEntries(
+      Object.entries(held).flatMap(([id, list]) => list.map((i) => [i.name, Number(id)])),
+    )),
+    savingsMonthly: depositsMonthly(allSavings, FUND_PACE_WINDOW_MONTHS),
     actualMonthly: monthlyOf(buys, FUND_PACE_WINDOW_MONTHS),
     netWorthMonthly: netWorthMonthly(buys, holdingBuys, allSavings, FUND_PACE_WINDOW_MONTHS),
     rates: fx.rate,

@@ -67,6 +67,33 @@ export function ruleMonthly(r: { amount: number; freq: string; cron?: string | n
   return (r.amount * perYear) / 12;
 }
 
+/** ₫/month your active rules promise each kind of goal — the "planned" side of a goal's
+ *  forecast. Top-up rules are left out everywhere: each stops when its deposit matures, so
+ *  carrying it forward would count money that won't arrive. Earmarked money (a deposit rule
+ *  with a `goal_id`, a buy into a holding earmarked for a fund) feeds that fund, and so is
+ *  out of net worth and savings, as their goals' values leave it out. */
+export type RulePace = { investments: number; net_worth: number; savings: number; byFund: Record<number, number> };
+
+export function rulePaces(
+  rules: Pick<RecurringRule, "kind" | "instrument" | "goal_id" | "amount" | "freq" | "cron" | "active">[],
+  /** Goal id of each earmarked holding, by name. */
+  holdingGoal: Record<string, number>,
+): RulePace {
+  const out: RulePace = { investments: 0, net_worth: 0, savings: 0, byFund: {} };
+  for (const r of rules) {
+    if (!r.active || r.kind === "topup") continue;
+    const m = ruleMonthly(r);
+    const fund = r.kind === "deposit" ? r.goal_id : holdingGoal[r.instrument] ?? null;
+    if (r.kind === "buy") out.investments += m;
+    if (fund != null) out.byFund[fund] = (out.byFund[fund] ?? 0) + m;
+    else {
+      out.net_worth += m;
+      if (r.kind === "deposit") out.savings += m;
+    }
+  }
+  return out;
+}
+
 /** Whole days between two local dates, immune to a DST shift in between. */
 function daysBetween(a: Date, b: Date): number {
   return Math.round(
