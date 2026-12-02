@@ -460,9 +460,8 @@ function SavingActions({ row, funds, all }: { row: SavingRow; funds: FundOption[
   );
 }
 
-function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
+function DepositCell({ row }: { row: SavingRow }) {
   const { saving, archived, matured } = row;
-  const earmarked = funds.find((f) => f.id === saving.goal_id);
   const label = saving.bank ?? "Term deposit";
   return (
     <div className="flex min-w-0 items-center gap-2.5">
@@ -473,7 +472,6 @@ function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
           <span className="max-w-full shrink-0 truncate font-semibold">{label}</span>
           <span className="flex min-w-0 gap-1 overflow-hidden max-sm:hidden">
             {!archived && matured && <Badge variant="warning">Matured</Badge>}
-            {earmarked && <Badge variant="tag">For {earmarked.name}</Badge>}
             {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
             {!archived && saving.auto_rollover === 1 && <Badge variant="tag">Auto-renews</Badge>}
             {/* A recurring rule with no rate opens its deposits at 0% for you to fill in. */}
@@ -499,6 +497,21 @@ function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
   );
 }
 
+/** The fund a deposit is set aside for — its own column, so it sorts and reads at a glance. */
+function earmarkColumn(funds: FundOption[]): ColumnDef<SavingRow> {
+  return {
+    id: "earmark",
+    header: "Earmark",
+    accessorFn: (r) => funds.find((f) => f.id === r.saving.goal_id)?.name ?? "",
+    size: 150,
+    meta: { phone: false },
+    cell: ({ getValue }) => {
+      const name = getValue() as string;
+      return name ? <Badge variant="tag">{name}</Badge> : <span className="text-muted-foreground">—</span>;
+    },
+  };
+}
+
 /** Deposits still at the bank: one line each, sortable, and selectable for bulk actions. */
 function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>[] {
   return [
@@ -508,8 +521,9 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       accessorFn: (r) => r.saving.bank ?? "Term deposit",
       size: 225,
       meta: { phone: 158 },
-      cell: ({ row }) => <DepositCell row={row.original} funds={funds} />,
+      cell: ({ row }) => <DepositCell row={row.original} />,
     },
+    earmarkColumn(funds),
     {
       id: "matures",
       header: "Matures",
@@ -668,6 +682,7 @@ function archivedColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRo
         );
       },
     },
+    earmarkColumn(funds),
     {
       id: "archived",
       header: "Closed",
@@ -757,6 +772,10 @@ export function SavingsManager({
   );
   const active = rows.filter((r) => !r.archived);
   const inactive = rows.filter((r) => r.archived);
+  // "all", "none" (not earmarked), or a fund's id.
+  const [earmark, setEarmark] = React.useState("all");
+  const shown = earmark === "all" ? active
+    : active.filter((r) => (earmark === "none" ? r.saving.goal_id == null : String(r.saving.goal_id) === earmark));
   const deposits = React.useMemo(() => depositOptions(savings), [savings]);
   const activeCols = React.useMemo(() => activeColumns(funds, savings), [funds, savings]);
   const archivedCols = React.useMemo(() => archivedColumns(funds, savings), [funds, savings]);
@@ -833,11 +852,31 @@ export function SavingsManager({
       )}
 
       <div className="overflow-hidden card-surface panel-body">
+        {funds.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
+            <span className="text-caption text-muted-foreground">Filter</span>
+            <Select
+              value={earmark}
+              onValueChange={(v) => setEarmark(String(v ?? "all"))}
+              items={{ all: "All deposits", none: "Not earmarked", ...Object.fromEntries(funds.map((f) => [String(f.id), f.name])) }}
+            >
+              <SelectTrigger size="sm" aria-label="Earmark">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All deposits</SelectItem>
+                <SelectItem value="none">Not earmarked</SelectItem>
+                {funds.map((f) => <SelectItem key={f.id} value={String(f.id)}>{f.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <DataTable
           columns={activeCols}
-          data={active}
+          data={shown}
           initialSorting={[{ id: "matures", desc: false }]}
-          emptyMessage={inactive.length > 0 ? "Nothing at the bank — every deposit is archived." : "No deposits yet."}
+          emptyMessage={earmark !== "all" ? "No deposits match this filter."
+            : inactive.length > 0 ? "Nothing at the bank — every deposit is archived." : "No deposits yet."}
           pageSize={10}
           storageKey="savings"
           selection={activeSelection}
