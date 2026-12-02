@@ -1011,6 +1011,18 @@ export async function deleteRecurring(id: number) {
   await q("DELETE FROM recurring_rules WHERE id=?").run(id);
 }
 
+/** Bulk pause / resume, in one batch. */
+export async function setRecurringActive(ids: number[], active: boolean) {
+  const stmt = q("UPDATE recurring_rules SET active=? WHERE id=?");
+  await db().batch(ids.map((id) => stmt.bound(active ? 1 : 0, id)));
+}
+
+/** Bulk delete, in one batch. What the rules already booked stays. */
+export async function deleteRecurrings(ids: number[]) {
+  const stmt = q("DELETE FROM recurring_rules WHERE id=?");
+  await db().batch(ids.map((id) => stmt.bound(id)));
+}
+
 function isoOf(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

@@ -1560,6 +1560,24 @@ export async function deleteRule(id: number) {
   return { ok: true, message: "Rule deleted." };
 }
 
+/** Bulk pause / resume. */
+export async function setRulesActive(ids: number[], active: boolean) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No rules selected." };
+  await db.setRecurringActive(list, active);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "rule")} ${active ? "resumed" : "paused"}.` };
+}
+
+/** Bulk `deleteRule`. */
+export async function deleteRules(ids: number[]) {
+  const list = idList(ids);
+  if (!list.length) return { ok: false, message: "No rules selected." };
+  await db.deleteRecurrings(list);
+  revalidateAll();
+  return { ok: true, message: `${count(list.length, "rule")} deleted.` };
+}
+
 // No auth actions here any more. Signing in and out is Cloudflare Access's job — the nav's
 // "Sign out" is a link to `/cdn-cgi/access/logout`, which the edge answers before a request
 // ever reaches this app.

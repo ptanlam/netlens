@@ -9,7 +9,7 @@ import {
   RECURRING_FREQ_LABELS, RULE_KIND_LABELS, TERM_UNITS, type InterestType, type RecurringRule, type RuleKind,
   type FundOption, type TermUnit,
 } from "@/lib/types";
-import { deleteRule, toggleRule, updateRule } from "@/app/actions";
+import { deleteRule, deleteRules, setRulesActive, toggleRule, updateRule } from "@/app/actions";
 import { fmtVND } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,7 @@ import {
 import { type InstrumentOption } from "@/components/tx-form";
 import { Amt } from "@/components/amt";
 import { depositOpen, occurrences, ruleMonthly, ruleTarget, type DepositOption } from "@/lib/recurring";
-import { DataTable } from "@/components/data-table";
+import { BulkButton, DataTable, useBulkAction, type RowSelection } from "@/components/data-table";
 import { parseCron } from "@/lib/cron";
 import { cn } from "@/lib/utils";
 
@@ -652,6 +652,40 @@ function ruleColumns(
   ];
 }
 
+/** The bulk bar: pause or resume only what would change, delete after a confirm. */
+function RuleBulkActions({ rows, clear }: { rows: RuleView[]; clear: () => void }) {
+  const { pending, run } = useBulkAction(clear);
+  const ids = (active: boolean) => rows.filter((r) => !!r.rule.active === active).map((r) => r.rule.id);
+  const running = ids(true);
+  const paused = ids(false);
+  return (
+    <>
+      {running.length > 0 && (
+        <BulkButton icon={Pause} label="Pause" disabled={pending} onClick={() => run(() => setRulesActive(running, false))} />
+      )}
+      {paused.length > 0 && (
+        <BulkButton icon={Play} label="Resume" disabled={pending} onClick={() => run(() => setRulesActive(paused, true))} />
+      )}
+      <BulkButton
+        icon={Trash2}
+        label="Delete"
+        variant="destructive"
+        disabled={pending}
+        onClick={() =>
+          confirm(`Delete ${rows.length === 1 ? "this rule" : `${rows.length} rules`}? What they already booked stays.`) &&
+          run(() => deleteRules(rows.map((r) => r.rule.id)))
+        }
+      />
+    </>
+  );
+}
+
+const SELECTION: RowSelection<RuleView> = {
+  getRowId: (r) => String(r.rule.id),
+  noun: "rule",
+  actions: (rows, clear) => <RuleBulkActions rows={rows} clear={clear} />,
+};
+
 /** Every rule, one row each: sortable, and the layout is saved per device like other tables. */
 export function RecurringManager({
   rules,
@@ -678,6 +712,7 @@ export function RecurringManager({
       emptyMessage="No recurring rules yet."
       pageSize={20}
       storageKey="recurring"
+      selection={SELECTION}
     />
   );
 }
