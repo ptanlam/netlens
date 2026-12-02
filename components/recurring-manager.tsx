@@ -1,14 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Pause, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ASSET_TYPES, CRON_FREQ, INTEREST_TYPES, METAL_UNIT, METAL_UNIT_HINT, METALS, RECURRING_FREQS,
   RECURRING_FREQ_LABELS, RULE_KIND_LABELS, TERM_UNITS, type InterestType, type RecurringRule, type RuleKind,
   type FundOption, type TermUnit,
 } from "@/lib/types";
-import { addRule, deleteRule, toggleRule, updateRule } from "@/app/actions";
+import { deleteRule, toggleRule, updateRule } from "@/app/actions";
 import { fmtVND } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,10 @@ import { Label } from "@/components/ui/label";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { type InstrumentOption } from "@/components/tx-form";
 import { Amt } from "@/components/amt";
-import { depositOpen, occurrences, ruleTarget, type DepositOption } from "@/lib/recurring";
+import { depositOpen, occurrences, ruleMonthly, ruleTarget, type DepositOption } from "@/lib/recurring";
+import { DataTable } from "@/components/data-table";
 import { parseCron } from "@/lib/cron";
 import { cn } from "@/lib/utils";
 
@@ -451,16 +452,56 @@ export function RuleForm({
   );
 }
 
-function RuleRow({
+type RuleView = { rule: RecurringRule; nextDue: string | null };
+
+/** Why a top-up rule stopped, if it did: it outlives its deposit only as a paused row. */
+function endedReason(rule: RecurringRule, deposits: DepositOption[]): string | null {
+  if (rule.kind !== "topup") return null;
+  const deposit = deposits.find((d) => d.id === rule.saving_id);
+  return !deposit ? "Deposit deleted"
+    : deposit.archived ? "Deposit archived"
+      : deposit.matures <= new Date().toLocaleDateString("sv-SE") ? `Matured ${deposit.matures}` : null;
+}
+
+function RuleCell({ rule, deposits }: { rule: RecurringRule; deposits: DepositOption[] }) {
+  const ended = endedReason(rule, deposits);
+  return (
+    <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-2 font-semibold">
+        {/* Armed or not, at a glance: an active rule's dot rings, a paused one's is still
+            and grey. Keyed on the state so resuming starts the ring from its first beat. */}
+        <span
+          key={rule.active ? "on" : "off"}
+          aria-hidden
+          className={cn(
+            "size-2 shrink-0 rounded-full",
+            rule.active ? "animate-live-ring bg-accent-brand" : "bg-disabled-foreground",
+          )}
+        />
+        {/* The name keeps its width; the badges beside it are what get clipped. */}
+        <span className="max-w-full shrink-0 truncate">{ruleTarget(rule, deposits)}</span>
+        <span className="flex min-w-0 gap-1 overflow-hidden">
+          {!rule.active && <Badge variant="secondary">paused</Badge>}
+          {ended && <Badge variant="warning">{ended}</Badge>}
+        </span>
+      </div>
+      <div className="truncate text-caption text-muted-foreground">
+        <span className="max-sm:hidden">{RULE_KIND_LABELS[rule.kind]}</span>
+        {/* The Per month column is dropped on a phone; its figure takes this line there. */}
+        <span className="sm:hidden"><Amt>{fmtVND(Math.round(ruleMonthly(rule)))}</Amt>/mo</span>
+      </div>
+    </div>
+  );
+}
+
+function RuleActions({
   rule,
-  nextDue,
   instruments,
   deposits,
   funds,
   kinds,
 }: {
   rule: RecurringRule;
-  nextDue: string | null;
   instruments: InstrumentOption[];
   deposits: DepositOption[];
   funds: FundOption[];
@@ -468,12 +509,6 @@ function RuleRow({
 }) {
   const [editOpen, setEditOpen] = React.useState(false);
   const target = ruleTarget(rule, deposits);
-  // A top-up rule outlives its deposit only as a paused row; say why it stopped.
-  const deposit = rule.kind === "topup" ? deposits.find((d) => d.id === rule.saving_id) : undefined;
-  const ended = rule.kind !== "topup" ? null
-    : !deposit ? "Deposit deleted"
-      : deposit.archived ? "Deposit archived"
-        : deposit.matures <= new Date().toLocaleDateString("sv-SE") ? `Matured ${deposit.matures}` : null;
   const [pending, startTransition] = React.useTransition();
 
   const run = (fn: () => Promise<ActionResult>) =>
@@ -484,123 +519,165 @@ function RuleRow({
     });
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-      <div className="min-w-40 flex-1">
-        {/* Wraps rather than shrinks: on a phone the badges drop to a line of their own,
-            where they used to squeeze the rule's name to nothing. */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
-          {/* The dot and the name are one unit, so only the badges wrap. */}
-          <span className="flex min-w-0 max-w-full items-center gap-2">
-            {/* Armed or not, at a glance: an active rule's dot rings, a paused one's is still
-                and grey. Keyed on the state so resuming starts the ring from its first beat. */}
-            <span
-              key={rule.active ? "on" : "off"}
-              aria-hidden
-              className={cn(
-                "size-2 shrink-0 rounded-full",
-                rule.active ? "animate-live-ring bg-accent-brand" : "bg-disabled-foreground",
-              )}
-            />
-            <span className="min-w-0 truncate">{target}</span>
-          </span>
-          {!rule.active && <Badge variant="secondary">paused</Badge>}
-          {ended && <Badge variant="warning">{ended}</Badge>}
-        </div>
-        <div className="text-body-sm text-muted-foreground">
-          {rule.quantity != null && `${rule.quantity} ${METAL_UNIT} ≈ `}
-          <Amt>{fmtVND(rule.amount)}</Amt> · {scheduleText(rule)} · since {rule.start_date}
-          {nextDue && ` · next ${nextDue}`}
-        </div>
-      </div>
-      <div className="flex gap-1">
-        <IconTooltip label={rule.active ? "Pause rule" : "Resume rule"}>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={rule.active ? "Pause rule" : "Resume rule"}
-            disabled={pending}
-            onClick={() => run(() => toggleRule(rule.id))}
+    <div className="flex justify-end gap-1">
+      <IconTooltip label={rule.active ? "Pause rule" : "Resume rule"}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={rule.active ? "Pause rule" : "Resume rule"}
+          disabled={pending}
+          onClick={() => run(() => toggleRule(rule.id))}
+        >
+          {rule.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+        </Button>
+      </IconTooltip>
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <IconTooltip label="Edit rule">
+          <DialogTrigger
+            render={<Button variant="ghost" size="icon-sm" aria-label="Edit rule" />}
           >
-            {rule.active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-          </Button>
+            <Pencil className="size-3.5" />
+          </DialogTrigger>
         </IconTooltip>
-        <Dialog open={editOpen} onOpenChange={setEditOpen}>
-          <IconTooltip label="Edit rule">
-            <DialogTrigger
-              render={<Button variant="ghost" size="icon-sm" aria-label="Edit rule" />}
-            >
-              <Pencil className="size-3.5" />
-            </DialogTrigger>
-          </IconTooltip>
-          <DialogContent className="sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle>Edit rule</DialogTitle>
-            </DialogHeader>
-            <RuleForm
-              action={(fd) => updateRule(rule.id, fd)}
-              instruments={instruments}
-              deposits={deposits}
-              funds={funds}
-              kinds={kinds}
-              rule={rule}
-              onDone={() => setEditOpen(false)}
-            />
-          </DialogContent>
-        </Dialog>
-        <IconTooltip label="Delete rule">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Delete rule"
-            disabled={pending}
-            onClick={() => {
-              if (!confirm(`Delete the rule "${target}" (${scheduleText(rule)})? ${rule.kind === "buy" ? "Already-created transactions stay." : "Deposits and top-ups it already booked stay."}`))
-                return;
-              run(() => deleteRule(rule.id));
-            }}
-          >
-            <Trash2 className="size-3.5 text-destructive" />
-          </Button>
-        </IconTooltip>
-      </div>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Edit rule</DialogTitle>
+          </DialogHeader>
+          <RuleForm
+            action={(fd) => updateRule(rule.id, fd)}
+            instruments={instruments}
+            deposits={deposits}
+            funds={funds}
+            kinds={kinds}
+            rule={rule}
+            onDone={() => setEditOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+      <IconTooltip label="Delete rule">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Delete rule"
+          disabled={pending}
+          onClick={() => {
+            if (!confirm(`Delete the rule "${target}" (${scheduleText(rule)})? ${rule.kind === "buy" ? "Already-created transactions stay." : "Deposits and top-ups it already booked stay."}`))
+              return;
+            run(() => deleteRule(rule.id));
+          }}
+        >
+          <Trash2 className="size-3.5 text-destructive" />
+        </Button>
+      </IconTooltip>
     </div>
   );
 }
 
+function ruleColumns(
+  instruments: InstrumentOption[],
+  deposits: DepositOption[],
+  funds: FundOption[],
+  kinds: readonly RuleKind[],
+): ColumnDef<RuleView>[] {
+  return [
+    {
+      id: "rule",
+      header: "Rule",
+      accessorFn: (r) => ruleTarget(r.rule, deposits),
+      size: 240,
+      // Phone: just this and the actions (~300px between them); per month rides in the cell.
+      meta: { phone: 180 },
+      cell: ({ row }) => <RuleCell rule={row.original.rule} deposits={deposits} />,
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      accessorFn: (r) => r.rule.amount,
+      size: 150,
+      meta: { align: "right", phone: false },
+      cell: ({ row }) => {
+        const { rule } = row.original;
+        return (
+          <span className="font-mono tabular-nums">
+            {rule.quantity != null && `${rule.quantity} ${METAL_UNIT} ≈ `}
+            <Amt>{fmtVND(rule.amount)}</Amt>
+          </span>
+        );
+      },
+    },
+    {
+      id: "schedule",
+      header: "Schedule",
+      accessorFn: (r) => scheduleText(r.rule),
+      size: 170,
+      meta: { phone: false },
+    },
+    {
+      id: "monthly",
+      header: "Per month",
+      accessorFn: (r) => ruleMonthly(r.rule),
+      size: 140,
+      meta: { align: "right", phone: false },
+      cell: ({ getValue }) => (
+        <span className="font-mono tabular-nums"><Amt>{fmtVND(Math.round(getValue() as number))}</Amt></span>
+      ),
+    },
+    {
+      id: "next",
+      header: "Next run",
+      // A paused or finished rule has no next run; it sorts after every dated one.
+      accessorFn: (r) => r.nextDue ?? "9999",
+      size: 130,
+      meta: { phone: false },
+      cell: ({ row }) => <span className="tabular-nums">{row.original.nextDue ?? "—"}</span>,
+    },
+    {
+      id: "since",
+      header: "Since",
+      accessorFn: (r) => r.rule.start_date,
+      size: 120,
+      meta: { phone: false },
+      cell: ({ getValue }) => <span className="tabular-nums">{getValue() as string}</span>,
+    },
+    {
+      id: "actions",
+      header: "",
+      enableSorting: false,
+      size: 124,
+      meta: { phone: 116 },
+      cell: ({ row }) => (
+        <RuleActions rule={row.original.rule} instruments={instruments} deposits={deposits} funds={funds} kinds={kinds} />
+      ),
+    },
+  ];
+}
+
+/** Every rule, one row each: sortable, and the layout is saved per device like other tables. */
 export function RecurringManager({
   rules,
   instruments,
   deposits = [],
   funds = [],
   kinds = ["buy"],
-  showAddForm = true,
 }: {
-  rules: { rule: RecurringRule; nextDue: string | null }[];
+  rules: RuleView[];
   instruments: InstrumentOption[];
   deposits?: DepositOption[];
   funds?: FundOption[];
   kinds?: readonly RuleKind[];
-  showAddForm?: boolean;
 }) {
+  const columns = React.useMemo(
+    () => ruleColumns(instruments, deposits, funds, kinds),
+    [instruments, deposits, funds, kinds],
+  );
   return (
-    <div className="flex flex-col gap-3">
-      {rules.length === 0 && (
-        <p className="text-body-sm text-muted-foreground">No recurring rules yet.</p>
-      )}
-      {rules.map(({ rule, nextDue }) => (
-        <RuleRow key={rule.id} rule={rule} nextDue={nextDue} instruments={instruments} deposits={deposits} funds={funds} kinds={kinds} />
-      ))}
-      {showAddForm && (
-        <>
-          <Separator className="my-2" />
-          <div>
-            <h3 className="mb-3 flex items-center gap-1.5 text-body-sm font-semibold">
-              <Plus className="size-3.5" /> New rule
-            </h3>
-            <RuleForm action={addRule} instruments={instruments} deposits={deposits} funds={funds} kinds={kinds} />
-          </div>
-        </>
-      )}
-    </div>
+    <DataTable
+      columns={columns}
+      data={rules}
+      initialSorting={[{ id: "next", desc: false }]}
+      emptyMessage="No recurring rules yet."
+      pageSize={20}
+      storageKey="recurring"
+    />
   );
 }

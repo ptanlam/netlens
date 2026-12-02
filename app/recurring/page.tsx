@@ -86,7 +86,7 @@ export default async function RecurringPage() {
         ]}
       />
       <div className="card-surface panel-body">
-        <RecurringManager rules={views} instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} showAddForm={false} />
+        <RecurringManager rules={views} instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} />
       </div>
     </div>
   );
