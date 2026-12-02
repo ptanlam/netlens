@@ -1243,6 +1243,17 @@ export async function refreshPrices() {
   };
 }
 
+/** Save one DataTable's layout for every device. No `revalidateAll`: nothing server-drawn
+ *  depends on it, and the table that sent it already shows it. */
+export async function saveTableConfig(key: string, config: unknown) {
+  const json = JSON.stringify(config ?? null);
+  if (!/^[a-z0-9-]{1,64}$/.test(String(key)) || !config || typeof config !== "object" || json.length > 16_000) {
+    return { ok: false };
+  }
+  await db.setTableConfig(key, json);
+  return { ok: true };
+}
+
 /**
  * Set how often the *server* re-quotes prices, for the whole account.
  *

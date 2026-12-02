@@ -1566,6 +1566,30 @@ export async function metaSet(key: string, value: string) {
   await q("INSERT OR REPLACE INTO meta(key, value) VALUES (?,?)").run(key, value);
 }
 
+// ---------- table layouts ----------
+// Each DataTable's sorting / column order / pinning / sizing / page size, as JSON under
+// `table:<storageKey>`, so a layout follows you from the laptop to the phone.
+
+const TABLE_PREFIX = "table:";
+
+/** Every table's saved layout, keyed by its `storageKey` — one query for the whole app. */
+export async function tableConfigs(): Promise<Record<string, unknown>> {
+  const rows = await q("SELECT key, value FROM meta WHERE key LIKE 'table:%'").all<{ key: string; value: string }>();
+  const out: Record<string, unknown> = {};
+  for (const r of rows) {
+    try {
+      out[r.key.slice(TABLE_PREFIX.length)] = JSON.parse(r.value);
+    } catch {
+      // A corrupt row reads as no layout; the next change overwrites it.
+    }
+  }
+  return out;
+}
+
+export async function setTableConfig(key: string, json: string) {
+  await metaSet(TABLE_PREFIX + key, json);
+}
+
 // ---------- dividends and splits ----------
 
 /** Yahoo's events per holding (`refreshCorporateEvents`) and the suggestions you dismissed,

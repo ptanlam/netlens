@@ -43,6 +43,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { useTableConfig } from "@/components/table-config";
 
 type Align = "left" | "right";
 
@@ -193,10 +194,11 @@ function reorder(order: string[], dragged: string, target: string): string[] {
 // (which never runs it) — sidesteps React's "useLayoutEffect does nothing on the server".
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
-const STORAGE_PREFIX = "netlens:table:";
+/** Where layouts lived before they moved to the server (`meta`), read once to migrate them. */
+const LEGACY_PREFIX = "netlens:table:";
 
-/** State we round-trip through localStorage. pageIndex is deliberately left out — a
- *  reload should land on the first page, not wherever you last paged to. */
+/** State saved per table on the server (`useTableConfig`). pageIndex is deliberately left
+ *  out — a reload should land on the first page, not wherever you last paged to. */
 type PersistedState = {
   sorting?: SortingState;
   columnOrder?: ColumnOrderState;
@@ -233,7 +235,8 @@ export function DataTable<TData, TValue>({
   initialSorting?: SortingState;
   pageSize?: number;
   emptyMessage?: string;
-  /** When set, sorting / order / pinning / sizing / page size persist to localStorage. */
+  /** When set, sorting / order / pinning / sizing / page size are saved on the server, per
+   *  key, for every device (`components/table-config.tsx`). */
   storageKey?: string;
   selection?: RowSelection<TData>;
 }) {
@@ -244,19 +247,58 @@ export function DataTable<TData, TValue>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [propColumns, !!selection],
   );
-  const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
-  const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>([]);
-  const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>({});
-  const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>({});
+  const columnIds = React.useMemo(() => columns.map(colId).filter(Boolean), [columns]);
+  const { saved, save } = useTableConfig(storageKey);
+  // Read from the server-rendered config, so the first paint is already the saved layout.
+  const [init] = React.useState(() => (saved ?? {}) as PersistedState);
+  const [sorting, setSorting] = React.useState<SortingState>(init.sorting ?? initialSorting);
+  const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>(() =>
+    Array.isArray(init.columnOrder) ? sanitizeOrder(init.columnOrder, columnIds) : [],
+  );
+  const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>(init.columnPinning ?? {});
+  const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>(init.columnSizing ?? {});
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
-    pageSize: pageSize ?? 10,
+    pageSize: typeof init.pageSize === "number" ? init.pageSize : pageSize ?? 10,
   });
-  // False until the saved state has been read; gates saving so the initial default
-  // render can't overwrite what's in storage before we've loaded it.
-  const [hydrated, setHydrated] = React.useState(false);
+  const persisted: PersistedState = {
+    sorting,
+    columnOrder,
+    columnPinning,
+    columnSizing,
+    pageSize: pagination.pageSize,
+  };
+  const persistedJson = JSON.stringify(persisted);
+  // The layout as last saved (or the defaults); a render that matches it writes nothing.
+  const lastSaved = React.useRef(persistedJson);
 
-  const columnIds = React.useMemo(() => columns.map(colId).filter(Boolean), [columns]);
+  // One-off: a layout this browser kept in localStorage before layouts moved to the server
+  // is taken up the first time the server has none for this table, then dropped.
+  React.useEffect(() => {
+    if (!storageKey) return;
+    try {
+      const raw = localStorage.getItem(LEGACY_PREFIX + storageKey);
+      localStorage.removeItem(LEGACY_PREFIX + storageKey);
+      if (!raw || saved) return;
+      const s = JSON.parse(raw) as PersistedState;
+      if (s.sorting) setSorting(s.sorting);
+      if (Array.isArray(s.columnOrder)) setColumnOrder(sanitizeOrder(s.columnOrder, columnIds));
+      if (s.columnPinning) setColumnPinning(s.columnPinning);
+      if (s.columnSizing) setColumnSizing(s.columnSizing);
+      if (typeof s.pageSize === "number") setPagination((p) => ({ ...p, pageSize: s.pageSize! }));
+    } catch {
+      // Corrupt or unavailable storage — nothing to migrate.
+    }
+    // Runs once per table; columnIds only sanitizes the result.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Save on change (debounced in `save`). pageIndex isn't in the payload, so paging never writes.
+  React.useEffect(() => {
+    if (!storageKey || persistedJson === lastSaved.current) return;
+    lastSaved.current = persistedJson;
+    save(JSON.parse(persistedJson));
+  }, [storageKey, persistedJson, save]);
 
   const phone = useIsPhone();
   // The phone layout is applied on top of the saved state rather than written into it:
@@ -271,47 +313,6 @@ export function DataTable<TData, TValue>({
     });
     return { shownColumns: shown, columnVisibility: visibility };
   }, [columns, phone]);
-
-  // Load once, after mount — never during the SSR/first render, so hydration matches.
-  React.useEffect(() => {
-    if (!storageKey) {
-      setHydrated(true);
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(STORAGE_PREFIX + storageKey);
-      if (raw) {
-        const s = JSON.parse(raw) as PersistedState;
-        if (s.sorting) setSorting(s.sorting);
-        if (Array.isArray(s.columnOrder)) setColumnOrder(sanitizeOrder(s.columnOrder, columnIds));
-        if (s.columnPinning) setColumnPinning(s.columnPinning);
-        if (s.columnSizing) setColumnSizing(s.columnSizing);
-        if (typeof s.pageSize === "number") setPagination((p) => ({ ...p, pageSize: s.pageSize! }));
-      }
-    } catch {
-      // Corrupt or unavailable storage — fall back to defaults.
-    }
-    setHydrated(true);
-    // Load is intentionally keyed on storageKey alone; columnIds only sanitizes the result.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey]);
-
-  // Persist on change. pageIndex is excluded from the deps so paging doesn't spam writes.
-  React.useEffect(() => {
-    if (!hydrated || !storageKey) return;
-    try {
-      const payload: PersistedState = {
-        sorting,
-        columnOrder,
-        columnPinning,
-        columnSizing,
-        pageSize: pagination.pageSize,
-      };
-      localStorage.setItem(STORAGE_PREFIX + storageKey, JSON.stringify(payload));
-    } catch {
-      // Storage full or unavailable — persistence is best-effort.
-    }
-  }, [hydrated, storageKey, sorting, columnOrder, columnPinning, columnSizing, pagination.pageSize]);
 
   // TanStack Table's useReactTable returns non-memoizable functions by design.
   // eslint-disable-next-line react-hooks/incompatible-library

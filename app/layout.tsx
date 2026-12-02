@@ -9,6 +9,9 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { SafeAreaDebug } from '@/components/safe-area-debug';
 import { NAV_PREF_SCRIPT } from '@/lib/nav-layout';
 import { MASK_PREF_SCRIPT } from '@/lib/mask';
+import { connection } from 'next/server';
+import { TableConfigProvider } from '@/components/table-config';
+import * as db from '@/lib/db';
 import './globals.css';
 
 // The Wise pairing: Inter for everything, figures included (with tabular numerals, see
@@ -60,11 +63,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Every table's saved layout, one `meta` read, so tables render in it from the first paint.
+  await connection();
+  const tableConfigs = await db.tableConfigs();
   return (
     <html
       lang='en'
@@ -81,31 +87,33 @@ export default function RootLayout({
       </head>
       <body className='min-h-full flex flex-col'>
         <ThemeProvider>
-          <TooltipProvider delay={200} closeDelay={0}>
-            {process.env.NODE_ENV !== 'production' && <SafeAreaDebug />}
-            {/* The blur "Hide amounts" puts on figures a chart draws in SVG (`app/globals.css`).
-                WebKit ignores `filter: blur()` on SVG text and only honours a reference to
-                an SVG filter, so the figures sat in the clear on every iPhone. Sized to zero
-                rather than `display: none`, which unhooks the reference in some engines. The
-                region is padded well past the label's box, or the blur is cut off square. */}
-            <svg aria-hidden width='0' height='0' className='absolute'>
-              <filter id='mask-blur' x='-50%' y='-150%' width='200%' height='400%'>
-                <feGaussianBlur stdDeviation='4' />
-              </filter>
-            </svg>
-            <Nav />
-            {/* Mounted here rather than in the nav: the gesture belongs to the page, and
-                this is the one place every route passes through. */}
-            <PullToRefresh />
-            <NavProgress />
-            {/* The design runs the page on the bare field — no artwork behind it. Depth is
-                the surface step from field to panel, so anything laid between the two would
-                only flatten it. */}
-            <main className='relative z-10 mx-auto w-full max-w-[1200px] flex-1 pt-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pt-6 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.625rem,env(safe-area-inset-left))] sm:pr-[max(1.625rem,env(safe-area-inset-right))] xl:max-w-[1400px] 2xl:max-w-[1640px]'>
-              {children}
-            </main>
-            <Toaster position='top-center' />
-          </TooltipProvider>
+          <TableConfigProvider configs={tableConfigs}>
+            <TooltipProvider delay={200} closeDelay={0}>
+              {process.env.NODE_ENV !== 'production' && <SafeAreaDebug />}
+              {/* The blur "Hide amounts" puts on figures a chart draws in SVG (`app/globals.css`).
+                  WebKit ignores `filter: blur()` on SVG text and only honours a reference to
+                  an SVG filter, so the figures sat in the clear on every iPhone. Sized to zero
+                  rather than `display: none`, which unhooks the reference in some engines. The
+                  region is padded well past the label's box, or the blur is cut off square. */}
+              <svg aria-hidden width='0' height='0' className='absolute'>
+                <filter id='mask-blur' x='-50%' y='-150%' width='200%' height='400%'>
+                  <feGaussianBlur stdDeviation='4' />
+                </filter>
+              </svg>
+              <Nav />
+              {/* Mounted here rather than in the nav: the gesture belongs to the page, and
+                  this is the one place every route passes through. */}
+              <PullToRefresh />
+              <NavProgress />
+              {/* The design runs the page on the bare field — no artwork behind it. Depth is
+                  the surface step from field to panel, so anything laid between the two would
+                  only flatten it. */}
+              <main className='relative z-10 mx-auto w-full max-w-[1200px] flex-1 pt-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pt-6 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.625rem,env(safe-area-inset-left))] sm:pr-[max(1.625rem,env(safe-area-inset-right))] xl:max-w-[1400px] 2xl:max-w-[1640px]'>
+                {children}
+              </main>
+              <Toaster position='top-center' />
+            </TooltipProvider>
+          </TableConfigProvider>
         </ThemeProvider>
       </body>
     </html>

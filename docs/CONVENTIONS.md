@@ -24,6 +24,12 @@
   `debts-manager.tsx` / `transactions-view.tsx` for column-def examples; even the
   editable holdings form renders through it (sorting disabled, input names keyed by a
   stable row index). Do not hand-roll `<table>` markup.
+  A `storageKey` saves that table's sorting / column order / pinning / sizing / page size
+  **on the server** (`meta` row `table:<storageKey>`, `saveTableConfig`, debounced), so the
+  layout follows you across devices. The root layout reads every table's row in one query
+  (`db.tableConfigs`) into `TableConfigProvider` (`components/table-config.tsx`), so the first
+  paint is already the saved layout. A layout an older build left in `localStorage` is moved up
+  once, then removed. Keys must match `[a-z0-9-]`.
 - Charts: **@tanstack/charts** — a `defineChart({...})` in a `useMemo`, rendered by
   `<Chart definition={} />`. The shared furniture lives in `components/ui/chart.tsx`:
   `CHART_THEME`, `CHART_HOST_STYLE`, `bareAxis()`, and **`CHART_MOTION`** (`svgAnimation:
