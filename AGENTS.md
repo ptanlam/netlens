@@ -178,7 +178,9 @@ A goal is a target on a metric (`lib/goals.ts`, `GOAL_METRICS`). Four metrics ar
 principal and top-ups (rollovers count only `freshPrincipal`), leaving out anything earmarked
 for a fund. A `monthly_plan` still overrides it. No history means "No pace", not a fallback to
 the rules. An investments goal is the same with buys alone (`actualMonthly`, earmarked holdings
-included, since they stay in Investments).
+included, since they stay in Investments). A **savings goal** (an emergency fund) paces on your active, un-earmarked
+"open a deposit" rules (`savingsRuleMonthly`, `paceSource` "rules"); top-up rules are left out
+because each stops when its deposit matures.
 
 ### An apartment you haven't priced yet
 

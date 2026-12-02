@@ -83,6 +83,9 @@ export interface GoalWorld {
   holdingBuys: Record<string, number>;
   /** ₫/month you've committed to, from active recurring rules. */
   plannedMonthly: number;
+  /** ₫/month your active "open a deposit" rules put into un-earmarked savings — what a
+   *  savings goal (an emergency fund) paces on. */
+  savingsRuleMonthly: number;
   /** ₫/month you've actually bought into investments over the trailing window. */
   actualMonthly: number;
   /** ₫/month of new money you actually put to work over the trailing window, as a net-worth
@@ -124,7 +127,7 @@ export type GoalLike = { metric: GoalMetric; id?: number };
 
 /** Where the projected pace came from — the UI says which, so the number is never a
  *  black box. `schedule` means the debt's own amortization is doing the work. */
-export type PaceSource = "goal" | "actual" | "schedule" | "none";
+export type PaceSource = "goal" | "actual" | "rules" | "schedule" | "none";
 
 export type GoalStatus = "hit" | "on_track" | "behind" | "open" | "stalled";
 
@@ -424,7 +427,10 @@ export function resolvePace(g: Goal, w: GoalWorld): { pace: number; paceSource: 
   if (g.monthly_plan != null && g.monthly_plan > 0)
     return { pace: g.monthly_plan, paceSource: "goal" };
   if (g.metric === "debts") return { pace: 0, paceSource: "schedule" };
-  if (g.metric === "savings") return { pace: 0, paceSource: "none" };
+  if (g.metric === "savings")
+    return w.savingsRuleMonthly > 0
+      ? { pace: w.savingsRuleMonthly, paceSource: "rules" }
+      : { pace: 0, paceSource: "none" };
   if (g.metric === "fund") {
     // A fund is fed by hand, so the global rules say nothing about it — but its own
     // ledger does. Withdrawals are excluded: taking money out isn't a slower pace, it's

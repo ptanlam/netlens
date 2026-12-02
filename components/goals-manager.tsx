@@ -43,6 +43,7 @@ const VISIBLE_CONTRIBUTIONS = 5;
 const PACE_SOURCE_NOTE: Record<string, string> = {
   goal: "your monthly plan",
   actual: "your 6-month average",
+  rules: "your deposit rules",
   schedule: "the repayment schedule",
   none: "nothing yet",
 };

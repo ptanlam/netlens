@@ -2037,6 +2037,16 @@ export async function fundsCashTotal(today = new Date()): Promise<number> {
 
 /** ₫/month you've committed to via active recurring rules — the *forward* contribution
  *  rate, which is what a projection actually wants (a trailing average only looks back). */
+/** ₫/month your active "open a deposit" rules put into savings that isn't earmarked — a
+ *  savings goal's pace. Top-up rules are left out: each stops when its deposit matures, so
+ *  projecting it forward would count money that won't arrive. */
+export async function savingsRuleMonthly(): Promise<number> {
+  const rules = await q(
+    "SELECT amount, freq, cron FROM recurring_rules WHERE active=1 AND kind='deposit' AND goal_id IS NULL",
+  ).all<{ amount: number; freq: string; cron: string | null }>();
+  return rules.reduce((a, r) => a + ruleMonthly(r), 0);
+}
+
 export async function plannedMonthly(): Promise<number> {
   const rules = await q("SELECT amount, freq, cron FROM recurring_rules WHERE active=1")
     .all<{ amount: number; freq: string; cron: string | null }>();
@@ -2142,7 +2152,7 @@ function addMonthsIso(iso: string, months: number): string {
 export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
   // Independent reads, so they go out together — eight sequential round trips to D1 would
   // otherwise be the slowest thing on the dashboard.
-  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, buys, fx, apartments, charges] = await Promise.all([
+  const [payments, contribs, funds, allSavings, debts, byGoal, held, planned, depositRules, buys, fx, apartments, charges] = await Promise.all([
     listDebtPayments(),
     listGoalContributions(),
     q("SELECT id FROM goals WHERE metric='fund'").all<{ id: number }>(),
@@ -2153,6 +2163,7 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     savingsByGoal(),
     holdingsByGoal(),
     plannedMonthly(),
+    savingsRuleMonthly(),
     // One read serves both your overall buying pace and each earmarked holding's share of it.
     recentBuys(),
     fxRates(),
@@ -2200,6 +2211,7 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
     holdingValues,
     holdingBuys,
     plannedMonthly: planned,
+    savingsRuleMonthly: depositRules,
     actualMonthly: monthlyOf(buys, FUND_PACE_WINDOW_MONTHS),
     netWorthMonthly: netWorthMonthly(buys, holdingBuys, allSavings, FUND_PACE_WINDOW_MONTHS),
     rates: fx.rate,
