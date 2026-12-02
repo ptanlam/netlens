@@ -328,10 +328,15 @@ function fundAt(w: GoalWorld, g: GoalLike, months: number): number {
 function earmarkedAt(w: GoalWorld, months: number): number {
   const at = dateAfter(w, months);
   const cash = w.funds.reduce((a, f) => a + fundCashAt(w.contributions[f.id] ?? [], at), 0);
-  const deposits = Object.values(w.savingsByGoal)
+  return cash + earmarkedDepositsAt(w, months) + heldFor(w);
+}
+
+/** Just the deposits earmarked for any sinking fund, `months` from now. */
+function earmarkedDepositsAt(w: GoalWorld, months: number): number {
+  const at = dateAfter(w, months);
+  return Object.values(w.savingsByGoal)
     .flat()
     .reduce((a, s) => a + currentValue(s, at), 0);
-  return cash + deposits + heldFor(w);
 }
 
 /**
@@ -375,7 +380,9 @@ export function valueAt(
     case "investments":
       return w.investments + pace * months;
     case "savings":
-      return savingsAt(w, months) + pace * months;
+      // A deposit earmarked for a sinking fund is spoken for, so it can't back a savings
+      // goal (an emergency fund) too — the same reason a net-worth goal leaves it out.
+      return savingsAt(w, months) - earmarkedDepositsAt(w, months) + pace * months;
     case "debts":
       return debtsAt(w, months, pace, paceRepaysDebt);
     case "fund":
