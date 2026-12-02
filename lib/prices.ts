@@ -7,6 +7,8 @@
  *  - daily history -> `refreshHistory` still uses the four built-in fetchers,
  *                    dispatched by each source's `history_strategy`.
  * Failures are collected, never thrown, so one bad ticker can't break a refresh.
+ * Every upstream request has a deadline (`upstream`), so one feed that never answers
+ * can't hold a refresh open either.
  */
 import {
   deletePriceHistory, isDormant, listInstruments, listPriceSources, listRecurring, markPricesRefreshed,
@@ -120,6 +122,42 @@ function toNumber(v: unknown): number | null {
   return null;
 }
 
+/** How long one live quote (a price source, the FX board) may take. A quote is a small
+ *  answer; a feed that hasn't produced one in this long isn't going to. */
+export const QUOTE_TIMEOUT_MS = 10_000;
+/** History answers can be years of daily bars, so they get longer. */
+export const HISTORY_TIMEOUT_MS = 20_000;
+
+/** A request that ran out of time, told apart so a refresh can stop asking that feed. */
+export class UpstreamTimeout extends Error {
+  constructor(ms: number) {
+    super(`timed out after ${Math.round(ms / 1000)}s`);
+    this.name = "UpstreamTimeout";
+  }
+}
+
+/**
+ * Every upstream request in this file goes through here: `fetch` with a deadline.
+ *
+ * Without one, a feed that accepts the connection and never answers held the whole refresh
+ * open with it — the cron run, and the header's Refresh button spinning until the browser
+ * gave up. The deadline covers reading the body too (`read` runs inside it), since a feed
+ * can send its headers promptly and then stall mid-answer.
+ */
+async function upstream<T>(
+  url: string, init: RequestInit, timeoutMs: number, read: (res: Response) => Promise<T>,
+): Promise<T> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await read(res);
+  } catch (e) {
+    if (signal.aborted) throw new UpstreamTimeout(timeoutMs);
+    throw e;
+  }
+}
+
 /** Issue a source's HTTP request, returning parsed JSON or raw HTML text. */
 async function callSource(src: PriceSource, vars: Record<string, string>): Promise<unknown> {
   const headers: Record<string, string> = { "User-Agent": UA };
@@ -130,9 +168,8 @@ async function callSource(src: PriceSource, vars: Record<string, string>): Promi
     headers["Accept"] = "application/json";
     init.body = interpolate(src.body ?? "", vars);
   }
-  const res = await fetch(interpolate(src.url, vars), init);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return src.kind === "html" ? res.text() : res.json();
+  return upstream(interpolate(src.url, vars), init, QUOTE_TIMEOUT_MS, (res) =>
+    src.kind === "html" ? res.text() : res.json());
 }
 
 /** The feed's number in whole VND — PNJ quotes thousands of ₫ per chỉ, for one. Rows written
@@ -297,9 +334,10 @@ export async function refreshFxRates(maxAgeMinutes = FX_MAX_AGE_MINUTES): Promis
   if (at && Date.now() - Date.parse(at + "Z") < maxAgeMinutes * 60_000) return [];
 
   try {
-    const res = await fetch(VCB_RATES_URL, { headers: { "User-Agent": UA, Accept: "application/json" } });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as { Data?: VcbRate[] };
+    const data = await upstream(
+      VCB_RATES_URL, { headers: { "User-Agent": UA, Accept: "application/json" } }, QUOTE_TIMEOUT_MS,
+      (res) => res.json() as Promise<{ Data?: VcbRate[] }>,
+    );
     const rate: Record<string, number> = {};
     for (const row of data.Data ?? []) {
       const ccy = String(row.currencyCode ?? "").toUpperCase();
@@ -367,7 +405,7 @@ export async function refreshAll(): Promise<[number, string[]]> {
           else errors.push(`${r.name}: no ${src.label} price for '${lookup}'`);
         }
       } else {
-        for (const r of rows) {
+        for (const [i, r] of rows.entries()) {
           try {
             const data = await callSource(src, { symbol: encodeURIComponent(r.symbol ?? "") });
             const price = extractSingle(src, data);
@@ -377,7 +415,16 @@ export async function refreshAll(): Promise<[number, string[]]> {
               updated += 1;
             }
             else errors.push(`${r.name}: no ${src.label} price`);
-          } catch (e) { errors.push(`${r.name}: ${(e as Error).message}`); }
+          } catch (e) {
+            errors.push(`${r.name}: ${(e as Error).message}`);
+            // One request per holding, one after another: a feed that has stopped answering
+            // would otherwise cost the full timeout once for every holding it quotes. A plain
+            // error (an unknown symbol) is that holding's own problem, so only a timeout stops it.
+            if (e instanceof UpstreamTimeout && i < rows.length - 1) {
+              errors.push(`${src.label}: skipped ${rows.length - 1 - i} more holding(s) after a timeout`);
+              break;
+            }
+          }
         }
       }
     } catch (e) { errors.push(`${src.label}: ${(e as Error).message}`); }
@@ -478,20 +525,17 @@ export async function testPriceSource(src: PriceSource, symbol: string): Promise
 // ---------- daily price history (for the P&L-over-time chart) ----------
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { headers: { "User-Agent": UA }, cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
+  return upstream(url, { headers: { "User-Agent": UA }, cache: "no-store" }, HISTORY_TIMEOUT_MS,
+    (res) => res.json() as Promise<T>);
 }
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
+  return upstream(url, {
     method: "POST",
     headers: { "User-Agent": UA, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json() as Promise<T>;
+  }, HISTORY_TIMEOUT_MS, (res) => res.json() as Promise<T>);
 }
 
 interface FmarketRow { id: number; shortName: string }

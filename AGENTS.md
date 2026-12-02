@@ -105,6 +105,13 @@ browser are both deliberate acts — the header's Refresh button and the pull-to
 gesture. **Don't re-add an open-time or interval fetch here**: that made every visit spend a
 round of upstream API calls, and put the schedule in whichever tab happened to be open.
 
+**Every upstream request in `lib/prices.ts` has a deadline**: `upstream()` wraps `fetch` with
+`AbortSignal.timeout`, 10s for a quote (`QUOTE_TIMEOUT_MS`, price sources and the FX board)
+and 20s for history (`HISTORY_TIMEOUT_MS`), covering the body read too. A timeout is an
+ordinary per-source error in the refresh's list. A per-holding source that times out isn't
+asked for its remaining holdings that round (`UpstreamTimeout`), so a dead feed costs one
+timeout, not one per holding. Don't add a bare `fetch` to that file.
+
 ## Recurring rules
 
 A rule buys a fixed amount (or, for a metal, a fixed weight) on a schedule: a fixed step
