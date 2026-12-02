@@ -250,6 +250,9 @@ export interface Saving {
   /** The matured deposit this one was rolled over from, if any. Only the principal above
    *  that deposit's payout counts toward the streak. */
   rolled_from: number | null;
+  /** 1 = renews itself at maturity: principal + interest roll into a new deposit on the same
+   *  terms (`materializeRollovers`), and this one is archived that day. */
+  auto_rollover: number;
   /** Top-ups (+) and withdrawals (−), oldest first. Not a column: `listSavings` attaches them. */
   movements: SavingMovement[];
 }

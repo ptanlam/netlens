@@ -185,6 +185,7 @@ type ParsedSaving = {
   /** Earmarked for a sinking fund, or null for an ordinary deposit. */
   goal_id: number | null;
   note: string | null;
+  auto_rollover: boolean;
 };
 
 function parseSaving(fd: FormData): { ok: true; value: ParsedSaving } | { ok: false; message: string } {
@@ -211,6 +212,7 @@ function parseSaving(fd: FormData): { ok: true; value: ParsedSaving } | { ok: fa
       // "" (the None option) means the deposit isn't earmarked for anything.
       goal_id: num(fd.get("goal_id")),
       note: str(fd.get("note")) || null,
+      auto_rollover: fd.get("auto_rollover") === "on",
     },
   };
 }
@@ -219,7 +221,7 @@ export async function addSaving(fd: FormData) {
   const p = parseSaving(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const s = p.value;
-  await db.addSaving(s.bank, s.principal, s.rate, s.start_date, s.term_months, s.term_unit, s.interest_type, s.goal_id, s.note, s.rolled_from);
+  await db.addSaving(s.bank, s.principal, s.rate, s.start_date, s.term_months, s.term_unit, s.interest_type, s.goal_id, s.note, s.rolled_from, s.auto_rollover);
   await archiveRolledOver(s);
   revalidateAll();
   return { ok: true, message: "Deposit saved." };
@@ -231,7 +233,7 @@ export async function updateSaving(id: number, fd: FormData) {
   if (!p.ok) return { ok: false, message: p.message };
   const s = p.value;
   if (s.rolled_from === id) return { ok: false, message: "A deposit can't roll over from itself." };
-  await db.updateSaving(id, s.bank, s.principal, s.rate, s.start_date, s.term_months, s.term_unit, s.interest_type, s.goal_id, s.note, s.rolled_from);
+  await db.updateSaving(id, s.bank, s.principal, s.rate, s.start_date, s.term_months, s.term_unit, s.interest_type, s.goal_id, s.note, s.rolled_from, s.auto_rollover);
   await archiveRolledOver(s);
   revalidateAll();
   return { ok: true, message: "Deposit updated." };

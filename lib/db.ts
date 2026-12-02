@@ -21,7 +21,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import type { CardCharge, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
 import { COMMITMENT_MODES, DEFAULT_PRICE_SCHEDULE, MANUAL_SOURCE, DEFAULT_STREAK_COMMITMENT, goalIdOfProperty, goalPropertyKey, normalizePriceRefreshMs } from "./types";
 import { FUND_PACE_WINDOW_MONTHS, fundCashAt, type ApartmentEstimate, type GoalWorld } from "./goals";
-import { currentValue, freshPrincipal, maturityDate, type Payment } from "./savings";
+import { currentValue, freshPrincipal, maturityDate, rolloverOf, type Payment } from "./savings";
 import { estimate, hasPrediction, type PredictedHolding } from "./realestate";
 import { instrumentLogo } from "./logos";
 import { missedActions, type CorpEvents, type MissedAction } from "./corporate-actions";
@@ -285,21 +285,58 @@ export async function getSaving(id: number): Promise<Saving | undefined> {
 export async function addSaving(
   bank: string | null, principal: number, rate: number, startDate: string,
   term: number, termUnit: string, interestType: string, goalId: number | null = null,
-  note: string | null = null, rolledFrom: number | null = null,
+  note: string | null = null, rolledFrom: number | null = null, autoRollover = false,
 ) {
   await q(
-    "INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, goal_id, note, rolled_from) VALUES (?,?,?,?,?,?,?,?,?,?)",
-  ).run(bank, Math.round(principal), rate, startDate, Math.round(term), termUnit, interestType, goalId, note, rolledFrom);
+    "INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, goal_id, note, rolled_from, auto_rollover) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+  ).run(bank, Math.round(principal), rate, startDate, Math.round(term), termUnit, interestType, goalId, note, rolledFrom, autoRollover ? 1 : 0);
 }
 
 export async function updateSaving(
   id: number, bank: string | null, principal: number, rate: number, startDate: string,
   term: number, termUnit: string, interestType: string, goalId: number | null, note: string | null,
-  rolledFrom: number | null,
+  rolledFrom: number | null, autoRollover: boolean,
 ) {
   await q(
-    "UPDATE savings SET bank=?, principal=?, rate=?, start_date=?, term_months=?, term_unit=?, interest_type=?, goal_id=?, note=?, rolled_from=? WHERE id=?",
-  ).run(bank, Math.round(principal), rate, startDate, Math.round(term), termUnit, interestType, goalId, note, rolledFrom, id);
+    "UPDATE savings SET bank=?, principal=?, rate=?, start_date=?, term_months=?, term_unit=?, interest_type=?, goal_id=?, note=?, rolled_from=?, auto_rollover=? WHERE id=?",
+  ).run(bank, Math.round(principal), rate, startDate, Math.round(term), termUnit, interestType, goalId, note, rolledFrom, autoRollover ? 1 : 0, id);
+}
+
+/**
+ * Renew every matured deposit set to auto-rollover: a new deposit of its whole payout on the
+ * same terms, dated the day it matured, and the old one archived that day — what the deposit
+ * form does for a manual rollover, so the streak and net worth read it the same way.
+ *
+ * Each statement pair is guarded on the old deposit still being open, and a batch is atomic,
+ * so two page loads racing here roll a deposit once. A deposit left matured for several terms
+ * renews once per pass; the passes are capped, and the next load carries on from there.
+ */
+export async function materializeRollovers(): Promise<number> {
+  const today = todayIso();
+  let rolled = 0;
+  for (let pass = 0; pass < 24; pass++) {
+    const due = (await q("SELECT * FROM savings WHERE auto_rollover=1 AND archived_date IS NULL")
+      .all<Omit<Saving, "movements">>()).filter((s) => maturityDate(s) <= today);
+    if (!due.length) break;
+    const moves = await q(
+      `SELECT * FROM saving_movements WHERE saving_id IN (${due.map(() => "?").join(",")}) ORDER BY date, id`,
+    ).all<SavingMovement>(...due.map((s) => s.id));
+    const open = q(
+      `INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, goal_id, note, rolled_from, auto_rollover)
+       SELECT ?,?,?,?,?,?,?,?,?,?,1 WHERE EXISTS (SELECT 1 FROM savings WHERE id=? AND archived_date IS NULL)`,
+    );
+    const close = q("UPDATE savings SET archived_date=? WHERE id=? AND archived_date IS NULL");
+    await db().batch(withMovements(due, moves).flatMap((s) => {
+      const next = rolloverOf(s);
+      return [
+        open.bound(s.bank, next.principal, s.rate, next.start_date, s.term_months, s.term_unit,
+          s.interest_type, s.goal_id, s.note, s.id, s.id),
+        close.bound(next.start_date, s.id),
+      ];
+    }));
+    rolled += due.length;
+  }
+  return rolled;
 }
 
 export async function deleteSaving(id: number) {
@@ -1000,6 +1037,8 @@ export async function sellPriceOf(instrument: string): Promise<number | null> {
 /** Insert due transactions (and deposits, for savings rules) for active rules. Idempotent;
  *  called on page load. */
 export async function materializeRecurring(): Promise<number> {
+  // Every page that books rule runs should also show deposits that renewed themselves.
+  await materializeRollovers();
   const today = dateOf(todayIso());
   let inserted = 0;
   const rules = await q("SELECT * FROM recurring_rules WHERE active=1").all<RecurringRule>();

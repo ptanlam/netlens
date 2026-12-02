@@ -88,6 +88,12 @@ export function maturityValue(s: Accruing): number {
   return accrue(s.principal, s.rate, termYears(s), s.interest_type);
 }
 
+/** The deposit an auto-rollover opens when `s` matures: everything it pays out, starting the
+ *  day it matures. Bank, rate, term and earmark carry over; the caller copies those. */
+export function rolloverOf(s: Accruing): { principal: number; start_date: string } {
+  return { principal: Math.round(maturityValue(s)), start_date: maturityDate(s) };
+}
+
 /** Estimated value today. Fixed-term items accrue up to maturity then stay flat;
  *  revolving items keep accruing indefinitely.
  *

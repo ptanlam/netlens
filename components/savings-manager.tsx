@@ -24,6 +24,7 @@ import {
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -71,6 +72,7 @@ function SavingForm({
 }) {
   const [pending, startTransition] = React.useTransition();
   const [goalId, setGoalId] = React.useState(String(saving?.goal_id ?? NO_GOAL));
+  const [autoRollover, setAutoRollover] = React.useState(saving?.auto_rollover === 1);
   const today = new Date().toLocaleDateString("sv-SE");
   // The term, its unit and the start decide the maturity date, and picking a maturity date
   // writes the term back (`termFor`), so all four stay controlled. Only the term and unit are
@@ -225,6 +227,19 @@ function SavingForm({
           )}
         </div>
       )}
+      <div className="grid gap-1 sm:col-span-2">
+        <label className="flex items-center gap-2 text-body-sm">
+          <Checkbox checked={autoRollover} onCheckedChange={setAutoRollover} />
+          Roll over at maturity
+        </label>
+        <input type="hidden" name="auto_rollover" value={autoRollover ? "on" : ""} />
+        {autoRollover && (
+          <p className="text-caption text-muted-foreground">
+            On the day it matures, principal and interest go into a new deposit on these same
+            terms, and this one is archived. Edit the new one if the bank&apos;s rate changed.
+          </p>
+        )}
+      </div>
       <div className="grid gap-2 sm:col-span-2">
         <Label htmlFor="s-note">Note (optional)</Label>
         <Input id="s-note" name="note" defaultValue={saving?.note ?? undefined} />
@@ -460,6 +475,7 @@ function DepositCell({ row, funds }: { row: SavingRow; funds: FundOption[] }) {
             {!archived && matured && <Badge variant="warning">Matured</Badge>}
             {earmarked && <Badge variant="tag">For {earmarked.name}</Badge>}
             {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
+            {!archived && saving.auto_rollover === 1 && <Badge variant="tag">Auto-renews</Badge>}
             {/* A recurring rule with no rate opens its deposits at 0% for you to fill in. */}
             {!archived && saving.rate === 0 && <Badge variant="warning">Rate not set</Badge>}
           </span>
