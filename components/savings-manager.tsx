@@ -507,7 +507,7 @@ function earmarkColumn(funds: FundOption[]): ColumnDef<SavingRow> {
     meta: { phone: false },
     cell: ({ getValue }) => {
       const name = getValue() as string;
-      return name ? <Badge variant="tag">{name}</Badge> : <span className="text-muted-foreground">—</span>;
+      return name ? <span className="truncate">{name}</span> : <span className="text-muted-foreground">—</span>;
     },
   };
 }
