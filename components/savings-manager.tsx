@@ -780,7 +780,7 @@ export function SavingsManager({
         title="Savings"
         actions={
           <>
-            <AddRecurringDialog instruments={[]} deposits={deposits} kinds={SAVINGS_RULE_KINDS} />
+            <AddRecurringDialog instruments={[]} deposits={deposits} funds={funds} kinds={SAVINGS_RULE_KINDS} />
             <AddDepositDialog funds={funds} all={savings} />
           </>
         }

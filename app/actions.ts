@@ -1481,7 +1481,7 @@ async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }
     start_date: str(fd.get("start_date")) || db.todayIso(),
     note: str(fd.get("note")) || null,
     instrument: "", asset_type: SAVINGS_RULE_TYPE, quantity: null,
-    saving_id: null, bank: null, rate: null, term: null, term_unit: null, interest_type: null,
+    saving_id: null, bank: null, rate: null, term: null, term_unit: null, interest_type: null, goal_id: null,
   } satisfies Omit<db.RuleWrite, "amount">;
 
   if (kind === "buy") {
@@ -1517,6 +1517,7 @@ async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }
     rate, term,
     term_unit: TERM_UNITS.find((u) => u === fd.get("term_unit")) ?? "month",
     interest_type: fd.get("interest_type") === "compound" ? "compound" : "simple",
+    goal_id: num(fd.get("goal_id")),
   };
 }
 

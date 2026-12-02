@@ -225,6 +225,8 @@ export interface RecurringRule {
   term: number | null;
   term_unit: TermUnit | null;
   interest_type: InterestType | null;
+  /** "deposit": the sinking fund each new deposit is earmarked for. */
+  goal_id: number | null;
 }
 
 export interface Saving {

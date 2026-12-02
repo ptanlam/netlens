@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Repeat } from "lucide-react";
 import { addRule } from "@/app/actions";
-import type { RuleKind } from "@/lib/types";
+import type { FundOption, RuleKind } from "@/lib/types";
 import type { DepositOption } from "@/lib/recurring";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +17,12 @@ import { type InstrumentOption } from "@/components/tx-form";
 export function AddRecurringDialog({
   instruments,
   deposits,
+  funds,
   kinds = ["buy"],
 }: {
   instruments: InstrumentOption[];
   deposits?: DepositOption[];
+  funds?: FundOption[];
   kinds?: readonly RuleKind[];
 }) {
   const [open, setOpen] = React.useState(false);
@@ -48,6 +50,7 @@ export function AddRecurringDialog({
           action={addRule}
           instruments={instruments}
           deposits={deposits}
+          funds={funds}
           kinds={kinds}
           onDone={() => setOpen(false)}
         />

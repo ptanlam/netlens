@@ -13,9 +13,11 @@ export default async function RecurringPage() {
   await connection();
   // First, so a top-up rule whose deposit has matured shows as paused on this very load.
   await db.materializeRecurring();
-  const [rules, instruments, savings] = await Promise.all([
-    db.listRecurring(), db.listInstruments(), db.listSavings(true),
+  const [rules, instruments, savings, goals] = await Promise.all([
+    db.listRecurring(), db.listInstruments(), db.listSavings(true), db.listGoals(),
   ]);
+  // Sinking funds an "open a deposit" rule can earmark for — the Savings page's list.
+  const funds = goals.filter((g) => g.metric === "fund").map((g) => ({ id: g.id, name: g.name }));
   const deposits = depositOptions(savings);
   const today = db.todayIso();
   // Same as /transactions: a new rule against an archived holding is almost always a mistake.
@@ -48,7 +50,7 @@ export default async function RecurringPage() {
     <div className="flex flex-col gap-3 sm:gap-4">
       <PageHeader
         title="Recurring"
-        actions={<AddRecurringDialog instruments={options} deposits={deposits} kinds={RULE_KINDS} />}
+        actions={<AddRecurringDialog instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} />}
       >
         Fixed amounts invested into a holding or put into savings on a schedule. Due runs are
         booked automatically, and missed dates are backfilled.
@@ -84,7 +86,7 @@ export default async function RecurringPage() {
         ]}
       />
       <div className="card-surface panel-body">
-        <RecurringManager rules={views} instruments={options} deposits={deposits} kinds={RULE_KINDS} showAddForm={false} />
+        <RecurringManager rules={views} instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} showAddForm={false} />
       </div>
     </div>
   );

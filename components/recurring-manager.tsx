@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   ASSET_TYPES, CRON_FREQ, INTEREST_TYPES, METAL_UNIT, METAL_UNIT_HINT, METALS, RECURRING_FREQS,
   RECURRING_FREQ_LABELS, RULE_KIND_LABELS, TERM_UNITS, type InterestType, type RecurringRule, type RuleKind,
-  type TermUnit,
+  type FundOption, type TermUnit,
 } from "@/lib/types";
 import { addRule, deleteRule, toggleRule, updateRule } from "@/app/actions";
 import { fmtVND } from "@/lib/format";
@@ -104,6 +104,7 @@ export function RuleForm({
   action,
   instruments: all,
   deposits = [],
+  funds = [],
   kinds = ["buy"],
   rule,
   onDone,
@@ -112,6 +113,8 @@ export function RuleForm({
   instruments: InstrumentOption[];
   /** Every deposit, for a top-up rule's picker. */
   deposits?: DepositOption[];
+  /** Sinking funds a new deposit can be earmarked for. */
+  funds?: FundOption[];
   /** What the form offers, first one picked. Pages about investments offer only "buy". */
   kinds?: readonly RuleKind[];
   rule?: RecurringRule;
@@ -144,6 +147,9 @@ export function RuleForm({
   const topupChoices = deposits.filter((d) => depositOpen(d, today) || d.id === rule?.saving_id);
   const [savingId, setSavingId] = React.useState(String(rule?.saving_id ?? topupChoices[0]?.id ?? ""));
   const [termUnit, setTermUnit] = React.useState<TermUnit>(rule?.term_unit ?? "month");
+  // "" = not earmarked: FormData can't carry null, and the action reads "" as none.
+  const [goalId, setGoalId] = React.useState(String(rule?.goal_id ?? ""));
+  const goalLabel = funds.find((f) => String(f.id) === goalId)?.name ?? "Not earmarked";
   const picked = topupChoices.find((d) => String(d.id) === savingId);
   const blocked = kind === "buy" ? noHoldings || !instrument : kind === "topup" ? !picked : false;
 
@@ -334,6 +340,22 @@ export function RuleForm({
               </SelectContent>
             </Select>
           </div>
+          {funds.length > 0 && (
+            <div className="grid gap-2">
+              <Label htmlFor="r-goal">Earmark for (optional)</Label>
+              <Select name="goal_id" value={goalId} onValueChange={(v) => setGoalId(v ?? "")}>
+                <SelectTrigger id="r-goal" className="w-full">
+                  <SelectValue>{goalLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Not earmarked</SelectItem>
+                  {funds.map((f) => (
+                    <SelectItem key={f.id} value={String(f.id)}>{f.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <p className="text-caption text-muted-foreground sm:col-span-2">
             Each run opens a new deposit on these terms, dated the day it runs. When the bank
             changes its rate, edit the rule — deposits already opened keep theirs. Leave the
@@ -434,12 +456,14 @@ function RuleRow({
   nextDue,
   instruments,
   deposits,
+  funds,
   kinds,
 }: {
   rule: RecurringRule;
   nextDue: string | null;
   instruments: InstrumentOption[];
   deposits: DepositOption[];
+  funds: FundOption[];
   kinds: readonly RuleKind[];
 }) {
   const [editOpen, setEditOpen] = React.useState(false);
@@ -516,6 +540,7 @@ function RuleRow({
               action={(fd) => updateRule(rule.id, fd)}
               instruments={instruments}
               deposits={deposits}
+              funds={funds}
               kinds={kinds}
               rule={rule}
               onDone={() => setEditOpen(false)}
@@ -546,12 +571,14 @@ export function RecurringManager({
   rules,
   instruments,
   deposits = [],
+  funds = [],
   kinds = ["buy"],
   showAddForm = true,
 }: {
   rules: { rule: RecurringRule; nextDue: string | null }[];
   instruments: InstrumentOption[];
   deposits?: DepositOption[];
+  funds?: FundOption[];
   kinds?: readonly RuleKind[];
   showAddForm?: boolean;
 }) {
@@ -561,7 +588,7 @@ export function RecurringManager({
         <p className="text-body-sm text-muted-foreground">No recurring rules yet.</p>
       )}
       {rules.map(({ rule, nextDue }) => (
-        <RuleRow key={rule.id} rule={rule} nextDue={nextDue} instruments={instruments} deposits={deposits} kinds={kinds} />
+        <RuleRow key={rule.id} rule={rule} nextDue={nextDue} instruments={instruments} deposits={deposits} funds={funds} kinds={kinds} />
       ))}
       {showAddForm && (
         <>
@@ -570,7 +597,7 @@ export function RecurringManager({
             <h3 className="mb-3 flex items-center gap-1.5 text-body-sm font-semibold">
               <Plus className="size-3.5" /> New rule
             </h3>
-            <RuleForm action={addRule} instruments={instruments} deposits={deposits} kinds={kinds} />
+            <RuleForm action={addRule} instruments={instruments} deposits={deposits} funds={funds} kinds={kinds} />
           </div>
         </>
       )}

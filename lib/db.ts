@@ -926,12 +926,12 @@ export async function setInstrumentLogo(name: string, data: string | null) {
 export type RuleWrite = Pick<
   RecurringRule,
   | "kind" | "instrument" | "asset_type" | "amount" | "quantity" | "freq" | "cron" | "start_date" | "note"
-  | "saving_id" | "bank" | "rate" | "term" | "term_unit" | "interest_type"
+  | "saving_id" | "bank" | "rate" | "term" | "term_unit" | "interest_type" | "goal_id"
 >;
 
 const RULE_COLUMNS = [
   "kind", "instrument", "asset_type", "amount", "quantity", "freq", "cron", "start_date", "note",
-  "saving_id", "bank", "rate", "term", "term_unit", "interest_type",
+  "saving_id", "bank", "rate", "term", "term_unit", "interest_type", "goal_id",
 ] as const;
 
 function ruleArgs(r: RuleWrite): Bind[] {
@@ -1048,12 +1048,12 @@ async function materializeSavingsRule(rule: RecurringRule, due: string[]): Promi
 
   if (rule.kind === "deposit") {
     const stmt = q(
-      `INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, note)
-       SELECT ?,?,?,?,?,?,?,? WHERE ${unchanged}`,
+      `INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, goal_id, note)
+       SELECT ?,?,?,?,?,?,?,?,? WHERE ${unchanged}`,
     );
     insert = (date) => stmt.bound(
       rule.bank, Math.round(rule.amount), rule.rate ?? 0, date, rule.term ?? 1,
-      rule.term_unit ?? "month", rule.interest_type ?? "simple", note, ...guard,
+      rule.term_unit ?? "month", rule.interest_type ?? "simple", rule.goal_id, note, ...guard,
     );
   } else {
     const deposit = rule.saving_id != null ? await getSaving(rule.saving_id) : undefined;
@@ -1934,6 +1934,7 @@ export async function deleteGoal(id: number) {
     // Un-earmark, don't delete: the deposits and holdings are real money and outlive the goal.
     q("UPDATE savings SET goal_id=NULL WHERE goal_id=?").bound(id),
     q("UPDATE instruments SET goal_id=NULL WHERE goal_id=?").bound(id),
+    q("UPDATE recurring_rules SET goal_id=NULL WHERE goal_id=?").bound(id),
     q("DELETE FROM goals WHERE id=?").bound(id),
     // An apartment goal's location and evidence are its own, so they go with it.
     q("DELETE FROM properties WHERE instrument=?").bound(goalPropertyKey(id)),
@@ -1944,7 +1945,11 @@ export async function deleteGoal(id: number) {
 
 /** Release every deposit earmarked for a goal, leaving the deposits themselves untouched. */
 export async function unlinkGoalSavings(goalId: number) {
-  await q("UPDATE savings SET goal_id=NULL WHERE goal_id=?").run(goalId);
+  // A bought goal needs no more money: rules stop earmarking the deposits they open for it.
+  await db().batch([
+    q("UPDATE savings SET goal_id=NULL WHERE goal_id=?").bound(goalId),
+    q("UPDATE recurring_rules SET goal_id=NULL WHERE goal_id=?").bound(goalId),
+  ]);
 }
 
 /** Release every holding earmarked for a goal. The holdings themselves are untouched — selling
