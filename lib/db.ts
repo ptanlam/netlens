@@ -18,7 +18,7 @@
  * The schema lives in `migrations/`, not in a string here — see `migrations/0001_init.sql`.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { CardCharge, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
+import type { CardCharge, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, RuleKind, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
 import { COMMITMENT_MODES, DEFAULT_PRICE_SCHEDULE, MANUAL_SOURCE, DEFAULT_STREAK_COMMITMENT, goalIdOfProperty, goalPropertyKey, normalizePriceRefreshMs } from "./types";
 import { FUND_PACE_WINDOW_MONTHS, fundCashAt, type ApartmentEstimate, type GoalWorld } from "./goals";
 import { currentValue, freshPrincipal, maturityDate, rolloverOf, type Payment } from "./savings";
@@ -2092,10 +2092,11 @@ export async function fundsCashTotal(today = new Date()): Promise<number> {
 }
 
 /** ₫/month you've committed to via active recurring rules — the *forward* contribution
- *  rate, which is what a projection actually wants (a trailing average only looks back). */
-export async function plannedMonthly(): Promise<number> {
-  const rules = await q("SELECT amount, freq, cron FROM recurring_rules WHERE active=1")
-    .all<{ amount: number; freq: string; cron: string | null }>();
+ *  rate, which is what a projection actually wants (a trailing average only looks back).
+ *  `kind` narrows it to one kind of rule: the streak's bar counts only "buy". */
+export async function plannedMonthly(kind?: RuleKind): Promise<number> {
+  const rules = await q(`SELECT amount, freq, cron FROM recurring_rules WHERE active=1${kind ? " AND kind=?" : ""}`)
+    .all<{ amount: number; freq: string; cron: string | null }>(...(kind ? [kind] : []));
   return rules.reduce((a, r) => a + ruleMonthly(r), 0);
 }
 

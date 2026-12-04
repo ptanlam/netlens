@@ -1,6 +1,6 @@
 // Self-check for deposit movements in lib/savings.ts. Run: node scripts/check-savings.mjs
 import assert from "node:assert/strict";
-import { currentValue, freshPrincipal, maturityDate, maturityValue, keptPrincipal, netPrincipal, rolloverOf, summarize, termFor } from "../lib/savings.ts";
+import { currentValue, freshPrincipal, maturityDate, maturityValue, netPrincipal, rolloverOf, summarize, termFor } from "../lib/savings.ts";
 
 const at = (d) => new Date(`${d}T00:00:00Z`);
 const near = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -44,11 +44,6 @@ const next = { ...base, start_date: "2027-01-01" };
 near(freshPrincipal({ ...next, principal: payout + 5_000_000 }, base), 5_000_000);
 near(freshPrincipal({ ...next, principal: 50_000_000 }, base), 0);
 near(freshPrincipal({ ...next, principal: 50_000_000 }), 50_000_000);
-
-// A withdrawal comes off the deposit's opening month, never below zero.
-assert.equal(keptPrincipal(w), 60_000_000);
-assert.equal(keptPrincipal({ ...base, movements: [{ date: "2026-03-01", amount: -150_000_000 }] }), 0);
-assert.equal(keptPrincipal({ ...base, movements: [{ date: "2026-03-01", amount: 20_000_000 }] }), 100_000_000);
 
 // Picking a maturity date: whole months when it lands on one, else days; always round-trips.
 assert.deepEqual(termFor("2026-01-15", "2026-07-15"), { term: 6, unit: "month" });

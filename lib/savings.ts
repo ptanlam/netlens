@@ -134,14 +134,6 @@ export function freshPrincipal(s: Accruing, from?: Accruing): number {
   return Math.max(0, s.principal - Math.round(currentValue(from, new Date(s.start_date + "T00:00:00Z"))));
 }
 
-/** What a deposit adds to the streak in the month it opened: its new money, less whatever
- *  you later withdrew from it, never below zero. A withdrawal undoes the saving where it
- *  happened, not in the month you took it out. */
-export function keptPrincipal(s: Accruing, from?: Accruing): number {
-  const out = (s.movements ?? []).reduce((a, m) => a + (m.amount < 0 ? -m.amount : 0), 0);
-  return Math.max(0, freshPrincipal(s, from) - out);
-}
-
 export function isMatured(s: Pick<Accruing, "start_date" | "term_months" | "term_unit">, today = new Date()): boolean {
   if (isRevolving(s)) return false;
   return today.getTime() >= Date.parse(maturityDate(s) + "T00:00:00Z");

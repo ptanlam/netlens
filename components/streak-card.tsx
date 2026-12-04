@@ -34,14 +34,9 @@ const PLOT = 116;
  *  doesn't touch the top of the plot and read as the maximum possible. */
 const HEADROOM = 1.15;
 
-/**
- * Two levers, two colours from the fixed palette: ink for money put into investments, as in
- * the design's "Invested per month" bars, and Wise Green for new deposits. A column says
- * where the month's money went before you read a single label.
- */
+/** Ink for money put into investments, as in the design's "Invested per month" bars. */
 const LEVER_COLOR: Record<Lever, string> = {
   invest: "var(--chart-1)",
-  deposit: "var(--chart-2)",
 };
 
 /** The actual average. Blue from the fixed palette, dotted where the commitment is dashed, so the
@@ -234,12 +229,10 @@ export function StreakCard({ streak }: { streak: Streak | null }) {
         title="Streak"
         info={
           <>
-            Consecutive months you put in at least your monthly commitment. Two things count:
-            what you bought into investments, and principal you put into a new term deposit.
-            A withdrawal from savings comes off that month&apos;s deposits. Money from a sale, or a
-            withdrawal beyond the month&apos;s deposits, that you put back to work the same month is
-            not counted again; kept as cash, it is not subtracted. Market movement is excluded —
-            so a good month for prices is not a month you saved. A short month still counts if
+            Consecutive months you invested at least your monthly commitment. Only what you
+            bought into investments counts; sales aren&apos;t subtracted, and deposits don&apos;t
+            count. Market movement is excluded — so a good month for prices is not a month you
+            invested. A short month still counts if
             the 3-month average clears the bar.
           </>
         }

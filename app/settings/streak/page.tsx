@@ -5,7 +5,7 @@ import { StreakSettings } from "@/components/streak-settings";
 export default async function StreakSettingsPage() {
   await connection();
   const [setting, planned, goals] = await Promise.all([
-    db.getStreakCommitment(), db.plannedMonthly(), db.listGoals(),
+    db.getStreakCommitment(), db.plannedMonthly("buy"), db.listGoals(),
   ]);
   // What each source comes to today, so every option says what picking it would mean.
   // The same sum `commitment()` takes over the goals the dashboard hands it.

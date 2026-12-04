@@ -81,7 +81,7 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 
 ## Money & interest
 
-`lib/savings.ts` holds the shared interest maths over an `Accruing` shape (`{principal, rate, start_date, term_months, interest_type}`). Savings deposits and debts both use `currentValue` / `maturityValue` / `summarize` / `isMatured`. A debt with `term_months <= 0` is **revolving** (credit card): open-ended, never matures. An **archived** deposit (`savings.archived_date`, set when you've withdrawn it) is out of net worth, goals and the forecast because `listSavings()` hides it by default; the Savings page and the streak pass `true`, since its history still happened. **Top-ups and withdrawals** are dated rows in `saving_movements` (signed, + in / − out), attached to each `Saving` by `listSavings`/`getSaving` as `movements`. `currentValue` treats each as its own tranche at the deposit's rate up to maturity, so every caller of it values them without knowing; measure interest against `netPrincipal`, not `principal` (self-check: `node scripts/check-savings.mjs`). A top-up counts toward the streak in its own month; a withdrawal comes off the month the deposit **opened** (`keptPrincipal`, never below zero), not the month you took it out; an archived deposit's payout subtracts nothing (self-check: `node scripts/check-streak.mjs`). A **rollover** (`savings.rolled_from`, set from the deposit form, which archives the old deposit) counts only the principal above the old deposit's payout (`freshPrincipal`), so the same money doesn't count twice. A deposit with **auto-rollover** (`savings.auto_rollover`, migration `0027`) does that by itself: `materializeRollovers` (run by `materializeRecurring`) opens a new deposit of its whole payout (`rolloverOf`) on the same terms, rate and earmark, dated the maturity day, and archives the old one; a deposit left for several terms catches up one renewal per pass. The dashboard **Net worth = investments + savings + fund cash − debts** (`components/net-worth.tsx`).
+`lib/savings.ts` holds the shared interest maths over an `Accruing` shape (`{principal, rate, start_date, term_months, interest_type}`). Savings deposits and debts both use `currentValue` / `maturityValue` / `summarize` / `isMatured`. A debt with `term_months <= 0` is **revolving** (credit card): open-ended, never matures. An **archived** deposit (`savings.archived_date`, set when you've withdrawn it) is out of net worth, goals and the forecast because `listSavings()` hides it by default; the Savings page passes `true`, since its history still happened. **Top-ups and withdrawals** are dated rows in `saving_movements` (signed, + in / − out), attached to each `Saving` by `listSavings`/`getSaving` as `movements`. `currentValue` treats each as its own tranche at the deposit's rate up to maturity, so every caller of it values them without knowing; measure interest against `netPrincipal`, not `principal` (self-check: `node scripts/check-savings.mjs`). Deposits don't count toward the streak, which counts only investment buys. A **rollover** (`savings.rolled_from`, set from the deposit form, which archives the old deposit) counts only the principal above the old deposit's payout (`freshPrincipal`), so the same money doesn't count twice. A deposit with **auto-rollover** (`savings.auto_rollover`, migration `0027`) does that by itself: `materializeRollovers` (run by `materializeRecurring`) opens a new deposit of its whole payout (`rolloverOf`) on the same terms, rate and earmark, dated the maturity day, and archives the old one; a deposit left for several terms catches up one renewal per pass. The dashboard **Net worth = investments + savings + fund cash − debts** (`components/net-worth.tsx`).
 
 ## Prices refresh on the server, on one clock
 
@@ -272,24 +272,19 @@ whole design — see `plans/points-and-streaks.md` for the reasoning:
 - **Market movement is excluded**, exactly as `lib/goals.ts` assumes zero return. A bull market
   must not hand you a streak and a crash must not break one.
 
-Two levers: what you **bought** into investments (`transactions`, purchases only — sells are not
-subtracted) and **new deposit principal** (`savings`). Neither can be negative, so no month can be.
+One lever: what you **bought** into investments (`transactions`, purchases only). It can't be
+negative, so no month can be. Three deliberate narrowings, each with a cost:
 
-Both of those are deliberate narrowings, and both cost something:
+- **Nothing coming out is subtracted.** Sales once netted off — first every sale, then only what
+  went back in the same month. Each version made columns smaller than what you could see you put
+  in, for reasons the card couldn't explain. The cost: selling and rebuying counts again.
+- **Deposits don't count.** New deposit principal, top-ups and withdrawals used to be a second
+  lever, with its own netting rules (rollovers, withdrawals against the opening month). The streak
+  is now only about investing, so all of that is gone.
+- **Fund cash and debt repayments are out too**: a repayment is mostly a promise being kept, and
+  fund cash is money moved between your own pockets.
 
-- **Nothing coming out is subtracted.** Sales and savings withdrawals once netted off — first
-  every sale, then only what went back in the same month. Each version made columns smaller
-  than what you could see you put in, for reasons the card couldn't explain. Now a column is
-  exactly buys plus new deposit principal; the cost is that recycled money (sell, then rebuy)
-  counts again. Rollovers still count only `freshPrincipal`, or every renewal would count the
-  whole deposit. One exception: a withdrawal from a deposit comes off the month that deposit
-  **opened** (`keptPrincipal`), since that is where the saving it undoes was counted.
-- **Fund cash and debt repayments used to be levers too.** They are out: a repayment is mostly a
-  promise being kept rather than a decision to save, and fund cash is money moved between your own
-  pockets. What is left is the two acts that put money to work — which is also what the recurring
-  rules setting the bar are made of, so the bar and the levers now measure the same thing.
-
-The bar is `commitment()`: by default your recurring rules, else your goals' `monthly_plan`, else none —
+The bar is `commitment()`: by default your active **buy** recurring rules (`plannedMonthly("buy")`; savings rules aren't what's counted), else your goals' `monthly_plan`, else none —
 only things you declared on purpose. **Settings → Saving streak** (`meta.streak_commitment`,
 `StreakCommitment`) can pin one of those sources or set a fixed ₫/month amount instead. That is configuration, so
 "nothing is stored" still holds for the streak itself. A pinned source never falls back to another one, and the

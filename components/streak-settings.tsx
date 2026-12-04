@@ -86,7 +86,7 @@ export function StreakSettings({
       <div className="text-body-lg font-semibold tracking-[-0.01em]">Monthly commitment</div>
       <div className="mt-1 max-w-[760px] text-body-sm text-muted-foreground">
         The bar each month of your streak is measured against: what you bought into investments
-        plus new deposit principal has to reach it. Changing it re-judges past months too —
+        has to reach it. Changing it re-judges past months too —
         the streak is worked out from your records each time, never stored.
       </div>
 

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
 import { DashboardCharts } from "@/components/dashboard-charts";
-import { summarize, debtOwed, keptPrincipal, type Payment } from "@/lib/savings";
+import { summarize, debtOwed, type Payment } from "@/lib/savings";
 import { commitment, streak } from "@/lib/score";
 import type { InstrumentOption } from "@/components/tx-form";
 import type { DashboardAlert } from "@/components/dashboard-charts";
@@ -53,9 +53,9 @@ export default async function Dashboard() {
       db.realEstatePredictions(),
     ]);
   // Not in the fan-out above only because its type list is already eleven long.
-  const [missed, jobs, commitmentSetting, missingUnits, cardCharges] = await Promise.all([
+  const [missed, jobs, commitmentSetting, missingUnits, cardCharges, plannedBuys] = await Promise.all([
     db.missedCorporateActions(), db.jobStatuses(), db.getStreakCommitment(), db.missingUnitsTxs(),
-    db.listCardCharges(),
+    db.listCardCharges(), db.plannedMonthly("buy"),
   ]);
 
   // Live holdings only, as on /transactions: a new buy against an archived holding is
@@ -92,17 +92,8 @@ export default async function Dashboard() {
   const streakView = streak({
     today: world.today,
     investedByMonth: trades.bought,
-    // A top-up is new deposit money too.
-    savings: [
-      // A rollover counts only what you added on top of the old deposit's payout, and a
-      // withdrawal comes off the month the deposit opened.
-      ...savings.map((s) => ({
-        start_date: s.start_date,
-        principal: keptPrincipal(s, savings.find((f) => f.id === s.rolled_from)),
-      })),
-      ...savings.flatMap((s) => s.movements.filter((m) => m.amount > 0).map((m) => ({ start_date: m.date, principal: m.amount }))),
-    ],
-    ...commitment(world.plannedMonthly, goalRows, commitmentSetting),
+    // Only buy rules: the streak counts only what you invest.
+    ...commitment(plannedBuys, goalRows, commitmentSetting),
   });
 
   const alerts: DashboardAlert[] = [];

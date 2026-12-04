@@ -24,7 +24,7 @@
  */
 
 import { MONTHS } from "./format";
-import { DEFAULT_STREAK_COMMITMENT, type Goal, type Saving, type StreakCommitment } from "./types";
+import { DEFAULT_STREAK_COMMITMENT, type Goal, type StreakCommitment } from "./types";
 
 /** How many months back the trailing average may reach to rescue a short month. */
 const GRACE_WINDOW = 3;
@@ -33,24 +33,19 @@ const GRACE_WINDOW = 3;
 export type MonthKey = string;
 
 /**
- * The two ways a month counts: money you put into investments, and principal you put into a
- * new term deposit. Neither can be negative, and nothing coming back out is subtracted: a
- * column is exactly what you put in that month. The price of that is that money recycled
- * (a sale's proceeds or a withdrawal put straight back in) counts again; it was simpler to
- * read than the same-month netting that used to stop it.
+ * The one thing a month counts: money you bought into investments. Never negative, and
+ * nothing coming back out is subtracted, so a column is exactly what you bought that month.
  *
- * Fund cash and debt repayments used to be levers here too. They are deliberately out: a
- * repayment is mostly a promise being kept rather than a decision to save, and fund cash is
- * money moved between your own pockets. What is left is the two acts that put money to work,
- * which is also what the recurring rules setting the bar are made of — so the bar and the
- * levers are now measured in the same thing.
+ * Deposits, fund cash and debt repayments used to count too. They are deliberately out: the
+ * streak is about putting money to work in the market, and a recurring rule that buys is
+ * what sets its bar (`db.plannedMonthly("buy")`), so the bar and the column measure the same
+ * thing. Kept as a one-item list so the card's per-lever drawing needn't change.
  */
-export const LEVERS = ["invest", "deposit"] as const;
+export const LEVERS = ["invest"] as const;
 export type Lever = (typeof LEVERS)[number];
 
 export const LEVER_LABELS: Record<Lever, string> = {
   invest: "Invested",
-  deposit: "Deposited",
 };
 
 /** Where the monthly bar came from. Named rather than inferred, so the card can say it —
@@ -75,15 +70,13 @@ export interface StreakWorld {
    * (`db.tradesByMonth`). Sales aren't subtracted.
    */
   investedByMonth: Record<MonthKey, number>;
-  /** New deposits, by the month they started — the principal is the money you committed. */
-  savings: Pick<Saving, "start_date" | "principal">[];
   bar: number;
   barSource: BarSource;
 }
 
 export interface StreakMonth {
   month: MonthKey;
-  /** What the two levers came to. Neither can be negative, so nor can this. */
+  /** What was bought that month. Never negative. */
   total: number;
   levers: Record<Lever, number>;
   status: MonthStatus;
@@ -182,7 +175,7 @@ export function commitment(
 // ---------- the walk ----------
 
 function emptyLevers(): Record<Lever, number> {
-  return { invest: 0, deposit: 0 };
+  return { invest: 0 };
 }
 
 /**
@@ -202,7 +195,6 @@ export function streak(w: StreakWorld): Streak | null {
   };
 
   for (const [month, amount] of Object.entries(w.investedByMonth)) bump(month, "invest", amount);
-  for (const s of w.savings) bump(monthOf(s.start_date), "deposit", s.principal);
 
   const keys = [...byMonth.keys()].sort();
   if (keys.length === 0) return null;
@@ -210,7 +202,7 @@ export function streak(w: StreakWorld): Streak | null {
   const nowKey = monthOf(w.today);
   const from = monthIndex(keys[0]);
   const to = monthIndex(nowKey);
-  // A row dated into the future (a deposit booked ahead) would otherwise run the walk
+  // A row dated into the future (a buy booked ahead) would otherwise run the walk
   // backwards. The current month is always the last one shown.
   if (to < from) return null;
 
