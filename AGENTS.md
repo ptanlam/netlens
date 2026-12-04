@@ -258,7 +258,7 @@ low end" books the low end, deliberately and conservatively. Nothing derived is 
 
 ## Streak
 
-The saving streak (`lib/score.ts`, `components/streak-card.tsx`) **opens the dashboard's analysis
+The investing streak (`lib/score.ts`, `components/streak-card.tsx`) **opens the dashboard's analysis
 column**, above the portfolio chart — the deliberate order being that the chart is what the market
 did to you and the streak is what you did yourself, and only one of those you can act on. It counts
 consecutive **months** you cleared your own monthly commitment. Three rules, and they are the
@@ -285,7 +285,7 @@ negative, so no month can be. Three deliberate narrowings, each with a cost:
   fund cash is money moved between your own pockets.
 
 The bar is `commitment()`: by default your active **buy** recurring rules (`plannedMonthly("buy")`; savings rules aren't what's counted), else your goals' `monthly_plan`, else none —
-only things you declared on purpose. **Settings → Saving streak** (`meta.streak_commitment`,
+only things you declared on purpose. **Settings → Investing streak** (`meta.streak_commitment`,
 `StreakCommitment`) can pin one of those sources or set a fixed ₫/month amount instead. That is configuration, so
 "nothing is stored" still holds for the streak itself. A pinned source never falls back to another one, and the
 Forecast's fallback pace reads the same setting. A trailing average of your own past would be a treadmill. **No

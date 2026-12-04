@@ -147,8 +147,8 @@ export interface Instrument {
 }
 
 /**
- * Where the saving streak's monthly bar comes from (`meta.streak_commitment`, set in
- * Settings → Saving streak). `auto` is the original rule: your recurring rules, else your
+ * Where the investing streak's monthly bar comes from (`meta.streak_commitment`, set in
+ * Settings → Investing streak). `auto` is the original rule: your recurring rules, else your
  * goals' monthly plans. The rest pin one of those, or a figure you type (`custom`).
  * Configuration, not a derived figure — the streak itself is still never stored.
  */

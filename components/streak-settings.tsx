@@ -14,7 +14,7 @@ import { Amt } from "@/components/amt";
 import { cn } from "@/lib/utils";
 
 /**
- * Settings → Saving streak: where the monthly bar comes from. Every option quotes what it
+ * Settings → Investing streak: where the monthly bar comes from. Every option quotes what it
  * comes to today, so picking one is never a guess about what the streak will be judged on.
  */
 export function StreakSettings({
@@ -46,19 +46,19 @@ export function StreakSettings({
       detail: auto.bar > 0 ? (
         <>
           <Amt>{fmtVND(auto.bar)}</Amt>/month now, from your{" "}
-          {auto.barSource === "recurring" ? "recurring rules" : "goals' monthly plans"}. Your
-          recurring rules, or your goals&apos; plans when you have no rules.
+          {auto.barSource === "recurring" ? "buy rules" : "goals' monthly plans"}. Your recurring
+          buy rules, or your goals&apos; plans when you have none.
         </>
       ) : (
-        "Your recurring rules, or your goals' plans when you have no rules. Neither is set yet."
+        "Your recurring buy rules, or your goals' plans when you have none. Neither is set yet."
       ),
     },
     {
       mode: "recurring",
-      label: "Recurring rules",
+      label: "Recurring buy rules",
       detail: recurring > 0
-        ? <><Amt>{fmtVND(recurring)}</Amt>/month across your active rules.</>
-        : <>No active rules — <Link href="/recurring" className="underline hover:text-foreground">add one</Link>.</>,
+        ? <><Amt>{fmtVND(recurring)}</Amt>/month across your active rules that buy investments.</>
+        : <>No active buy rules — <Link href="/recurring" className="underline hover:text-foreground">add one</Link>.</>,
     },
     {
       mode: "goals",
@@ -85,9 +85,9 @@ export function StreakSettings({
     <div className="card-surface panel-body">
       <div className="text-body-lg font-semibold tracking-[-0.01em]">Monthly commitment</div>
       <div className="mt-1 max-w-[760px] text-body-sm text-muted-foreground">
-        The bar each month of your streak is measured against: what you bought into investments
-        has to reach it. Changing it re-judges past months too —
-        the streak is worked out from your records each time, never stored.
+        How much you aim to invest each month. A month extends your streak when what you bought
+        into investments reaches it. Changing it re-judges past months too — the streak is
+        worked out from your records each time, never stored.
       </div>
 
       <div role="radiogroup" aria-label="Commitment source" className="mt-5 grid max-w-[620px] gap-2">

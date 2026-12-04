@@ -11,8 +11,8 @@ export const SETTINGS_SECTIONS = [
   },
   {
     href: "/settings/streak",
-    label: "Saving streak",
-    hint: "The monthly commitment your streak counts against",
+    label: "Investing streak",
+    hint: "How much you aim to invest each month",
   },
   {
     href: "/settings/price-refresh",

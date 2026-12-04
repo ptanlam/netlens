@@ -159,7 +159,7 @@ const BAR_SOURCE_LABEL: Record<BarSource, string> = {
 };
 
 /**
- * The saving streak: how many consecutive months you cleared your own monthly commitment,
+ * The investing streak: how many consecutive months you cleared your own monthly commitment,
  * a year of them as stacked columns, and what this month still needs.
  *
  * Read-only and derived — see `lib/score.ts` for why none of it is stored.

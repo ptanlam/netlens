@@ -1,5 +1,5 @@
 /**
- * The saving streak: which calendar months you moved your own money forward under your own
+ * The investing streak: which calendar months you moved your own money forward under your own
  * steam, and how many of them ran back to back.
  *
  * Pure (no Node deps), like `lib/goals.ts` — the server page computes it, the card renders it.

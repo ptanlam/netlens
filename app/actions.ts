@@ -1295,7 +1295,7 @@ export async function savePriceSchedule(input: PriceRefreshSchedule) {
   return { ok: true, message: enabled ? "Prices now refresh on your cron schedule." : "Schedule saved, off." };
 }
 
-/** Settings → Saving streak: where the streak's monthly bar comes from. A typed amount is
+/** Settings → Investing streak: where the streak's monthly bar comes from. A typed amount is
  *  kept whichever mode is picked, so switching back to it restores the figure. */
 export async function saveStreakCommitment(input: { mode: string; amount: number | null }) {
   const mode = COMMITMENT_MODES.find((m) => m === input.mode);
