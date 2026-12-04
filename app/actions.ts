@@ -1484,6 +1484,7 @@ async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }
     note: str(fd.get("note")) || null,
     instrument: "", asset_type: SAVINGS_RULE_TYPE, quantity: null,
     saving_id: null, bank: null, rate: null, term: null, term_unit: null, interest_type: null, goal_id: null,
+    add_units: 0,
   } satisfies Omit<db.RuleWrite, "amount">;
 
   if (kind === "buy") {
@@ -1492,6 +1493,8 @@ async function ruleWrite(fd: FormData): Promise<db.RuleWrite | { error: string }
     return {
       ...base, ...fields,
       instrument: str(fd.get("instrument")), asset_type: str(fd.get("asset_type")) || "Funds",
+      // A metal rule books its weight already; this is for rules bought by amount.
+      add_units: fields.quantity == null && fd.get("add_units") === "on" ? 1 : 0,
     };
   }
 

@@ -18,6 +18,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 import { CurrencyInput } from "@/components/ui/currency-input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -150,6 +151,7 @@ export function RuleForm({
   const [termUnit, setTermUnit] = React.useState<TermUnit>(rule?.term_unit ?? "month");
   // "" = not earmarked: FormData can't carry null, and the action reads "" as none.
   const [goalId, setGoalId] = React.useState(String(rule?.goal_id ?? ""));
+  const [addUnits, setAddUnits] = React.useState(rule?.add_units === 1);
   const goalLabel = funds.find((f) => String(f.id) === goalId)?.name ?? "Not earmarked";
   const picked = topupChoices.find((d) => String(d.id) === savingId);
   const blocked = kind === "buy" ? noHoldings || !instrument : kind === "topup" ? !picked : false;
@@ -169,6 +171,7 @@ export function RuleForm({
               setPreset("weekly");
               setCron("");
               setStart(today);
+              setAddUnits(false);
             }
             onDone?.();
           } else toast.error(res.message);
@@ -256,6 +259,22 @@ export function RuleForm({
               placeholder="5.000.000"
               required
             />
+          </div>
+        )}
+        {!metal && (
+          <div className="grid gap-1 sm:col-span-2">
+            <label className="flex items-center gap-2 text-body-sm">
+              <Checkbox checked={addUnits} onCheckedChange={setAddUnits} />
+              Always add to holding
+            </label>
+            <input type="hidden" name="add_units" value={addUnits ? "on" : ""} />
+            {addUnits && (
+              <p className="text-caption text-muted-foreground">
+                Each run books its units at the holding&apos;s latest price and adds them to the
+                holding, instead of waiting for you to confirm them. Edit the transaction if the
+                fill differs.
+              </p>
+            )}
           </div>
         )}
         </>

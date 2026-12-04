@@ -227,6 +227,9 @@ export interface RecurringRule {
   interest_type: InterestType | null;
   /** "deposit": the sinking fund each new deposit is earmarked for. */
   goal_id: number | null;
+  /** "buy" by amount: 1 = each run books its units (amount ÷ the holding's latest price)
+   *  into the holding at once, instead of awaiting units. */
+  add_units: number;
 }
 
 export interface Saving {
