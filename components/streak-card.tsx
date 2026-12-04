@@ -149,16 +149,6 @@ function MonthColumn({
               {LEVER_LABELS[l]} <Amt>{fmtVND(m.levers[l])}</Amt>
             </span>
           ))}
-          {Math.round(m.withdrawn) !== 0 && (
-            <span className="mt-0.5 block font-mono text-caption tabular-nums opacity-70">
-              Less withdrawn from savings <Amt>{fmtVND(m.withdrawn)}</Amt>
-            </span>
-          )}
-          {Math.round(m.reused) !== 0 && (
-            <span className="mt-0.5 block font-mono text-caption tabular-nums opacity-70">
-              Not counted · reinvested from a sale or withdrawal <Amt>{fmtVND(m.reused)}</Amt>
-            </span>
-          )}
         </span>
       </TooltipContent>
     </Tooltip>

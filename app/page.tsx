@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
 import { DashboardCharts } from "@/components/dashboard-charts";
-import { summarize, debtOwed, freshPrincipal, releasedFrom, type Payment } from "@/lib/savings";
+import { summarize, debtOwed, freshPrincipal, type Payment } from "@/lib/savings";
 import { commitment, streak } from "@/lib/score";
 import type { InstrumentOption } from "@/components/tx-form";
 import type { DashboardAlert } from "@/components/dashboard-charts";
@@ -92,7 +92,7 @@ export default async function Dashboard() {
   const streakView = streak({
     today: world.today,
     investedByMonth: trades.bought,
-    // A top-up is new deposit money too; a withdrawal comes off the month's deposits.
+    // A top-up is new deposit money too.
     savings: [
       // A rollover counts only what you added on top of the old deposit's payout.
       ...savings.map((s) => ({
@@ -100,14 +100,6 @@ export default async function Dashboard() {
         principal: freshPrincipal(s, savings.find((f) => f.id === s.rolled_from)),
       })),
       ...savings.flatMap((s) => s.movements.filter((m) => m.amount > 0).map((m) => ({ start_date: m.date, principal: m.amount }))),
-    ],
-    // Money back out of a deposit or a sale, so putting it to work the same month isn't new
-    // money. Sales are already bucketed by month, which is all `released` reads of a date.
-    released: [
-      ...savings.flatMap((s) =>
-        releasedFrom(s, savings.find((r) => r.rolled_from === s.id)).map((r) => ({ ...r, from: "deposit" as const })),
-      ),
-      ...Object.entries(trades.sold).map(([month, amount]) => ({ date: `${month}-01`, amount, from: "sale" as const })),
     ],
     ...commitment(world.plannedMonthly, goalRows, commitmentSetting),
   });

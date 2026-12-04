@@ -81,7 +81,7 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 
 ## Money & interest
 
-`lib/savings.ts` holds the shared interest maths over an `Accruing` shape (`{principal, rate, start_date, term_months, interest_type}`). Savings deposits and debts both use `currentValue` / `maturityValue` / `summarize` / `isMatured`. A debt with `term_months <= 0` is **revolving** (credit card): open-ended, never matures. An **archived** deposit (`savings.archived_date`, set when you've withdrawn it) is out of net worth, goals and the forecast because `listSavings()` hides it by default; the Savings page and the streak pass `true`, since its history still happened. **Top-ups and withdrawals** are dated rows in `saving_movements` (signed, + in / − out), attached to each `Saving` by `listSavings`/`getSaving` as `movements`. `currentValue` treats each as its own tranche at the deposit's rate up to maturity, so every caller of it values them without knowing; measure interest against `netPrincipal`, not `principal` (self-check: `node scripts/check-savings.mjs`). A top-up counts toward the streak. A withdrawal or an archived deposit's payout (`releasedFrom`) comes off that month's **Deposited** first (`StreakMonth.withdrawn`, never below zero); what's left of it cancels out money put back to work **the same month** (shares bought with it), since it counted when it first went in, and otherwise isn't subtracted (self-check: `node scripts/check-streak.mjs`). A **rollover** (`savings.rolled_from`, set from the deposit form, which archives the old deposit) counts only the principal above the old deposit's payout (`freshPrincipal`), so the same money doesn't count twice. A deposit with **auto-rollover** (`savings.auto_rollover`, migration `0027`) does that by itself: `materializeRollovers` (run by `materializeRecurring`) opens a new deposit of its whole payout (`rolloverOf`) on the same terms, rate and earmark, dated the maturity day, and archives the old one; a deposit left for several terms catches up one renewal per pass. The dashboard **Net worth = investments + savings + fund cash − debts** (`components/net-worth.tsx`).
+`lib/savings.ts` holds the shared interest maths over an `Accruing` shape (`{principal, rate, start_date, term_months, interest_type}`). Savings deposits and debts both use `currentValue` / `maturityValue` / `summarize` / `isMatured`. A debt with `term_months <= 0` is **revolving** (credit card): open-ended, never matures. An **archived** deposit (`savings.archived_date`, set when you've withdrawn it) is out of net worth, goals and the forecast because `listSavings()` hides it by default; the Savings page and the streak pass `true`, since its history still happened. **Top-ups and withdrawals** are dated rows in `saving_movements` (signed, + in / − out), attached to each `Saving` by `listSavings`/`getSaving` as `movements`. `currentValue` treats each as its own tranche at the deposit's rate up to maturity, so every caller of it values them without knowing; measure interest against `netPrincipal`, not `principal` (self-check: `node scripts/check-savings.mjs`). A top-up counts toward the streak; a withdrawal or an archived deposit's payout subtracts nothing from it (self-check: `node scripts/check-streak.mjs`). A **rollover** (`savings.rolled_from`, set from the deposit form, which archives the old deposit) counts only the principal above the old deposit's payout (`freshPrincipal`), so the same money doesn't count twice. A deposit with **auto-rollover** (`savings.auto_rollover`, migration `0027`) does that by itself: `materializeRollovers` (run by `materializeRecurring`) opens a new deposit of its whole payout (`rolloverOf`) on the same terms, rate and earmark, dated the maturity day, and archives the old one; a deposit left for several terms catches up one renewal per pass. The dashboard **Net worth = investments + savings + fund cash − debts** (`components/net-worth.tsx`).
 
 ## Prices refresh on the server, on one clock
 
@@ -277,12 +277,12 @@ subtracted) and **new deposit principal** (`savings`). Neither can be negative, 
 
 Both of those are deliberate narrowings, and both cost something:
 
-- **Sells used to net off.** That stopped a sale being counted twice when its proceeds landed on
-  something else the app tracks, but it also read a sale you simply held in cash as dissaving —
-  which the app cannot tell apart, having no cash account. Now a sale's proceeds (`tradesByMonth`
-  `sold`) go into `StreakWorld.released` with withdrawn deposits: they cancel what was bought or
-  deposited **the same month**, never below zero, and kept as cash they subtract nothing.
-  Selling investments to repay a debt still counts on both sides.
+- **Nothing coming out is subtracted.** Sales and savings withdrawals once netted off — first
+  every sale, then only what went back in the same month. Each version made columns smaller
+  than what you could see you put in, for reasons the card couldn't explain. Now a column is
+  exactly buys plus new deposit principal; the cost is that recycled money (sell, then rebuy)
+  counts again. Rollovers still count only `freshPrincipal`, or every renewal would count the
+  whole deposit.
 - **Fund cash and debt repayments used to be levers too.** They are out: a repayment is mostly a
   promise being kept rather than a decision to save, and fund cash is money moved between your own
   pockets. What is left is the two acts that put money to work — which is also what the recurring
