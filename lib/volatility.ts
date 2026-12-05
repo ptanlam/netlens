@@ -153,7 +153,9 @@ export function simulateBand(
   }
 
   return points.map((point, i) => {
-    const invested = byMonth[i].map((v) => v + point.savings + point.fundCash - point.debts).sort((a, b) => a - b);
+    // Everything that isn't the investment pocket rides along unsimulated.
+    const rest = point.net - point.investments - point.contributed;
+    const invested = byMonth[i].map((v) => v + rest).sort((a, b) => a - b);
     return {
       ...point,
       p10: percentile(invested, 0.1),

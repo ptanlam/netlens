@@ -19,8 +19,10 @@
  *    can no more draw you a nicer future than it can hand you a streak (`lib/score.ts`).
  *  - **Deposits accrue and debts amortise on their own terms** — the contracted half, which
  *    happens whether or not you do anything.
- *  - **Money you add lands somewhere you own.** Which pocket it goes in doesn't change the
- *    total, so the pace is added to the net figure rather than to a particular line.
+ *  - **Money you add lands where you put it.** The pace (your buying) goes to investments;
+ *    your "open a deposit" rules go to savings (`deposited`), at no interest — the rule's
+ *    rate is left out, as every pace here is held flat. Deposits you open by hand, with no
+ *    rule behind them, aren't projected.
  *
  * So each month has two heights: `floor`, what you'd hold having added nothing more from
  * today, and `net`, the floor plus your monthly pace. The gap between them is the
@@ -54,11 +56,13 @@ export interface ForecastPoint {
   fundCash: number;
   /** Still owed, as a positive number. */
   debts: number;
-  /** What the pace has added by this month, at no return — `pace × i`. */
+  /** What the pace has added to investments by this month, at no return — `pace × i`. */
   contributed: number;
+  /** What your deposit rules have put into new deposits by this month — `savingsPace × i`. */
+  deposited: number;
   /** What you'd hold having added nothing from today — the contracted line. */
   floor: number;
-  /** `floor + contributed`. */
+  /** `floor + contributed + deposited`. */
   net: number;
 }
 
@@ -77,7 +81,8 @@ export type ForecastPaceSource = "average" | BarSource;
  * With no buying in the window there is nothing to average, and the pace falls back to the
  * bar the streak judges you against (`commitment` in `lib/score.ts`): your recurring rules,
  * else your goals' monthly plans, else none. That is what gives a rule you set up yesterday
- * a forecast before it has run once.
+ * a forecast before it has run once. Only buy rules count there, as for the streak: deposit
+ * rules are the separate savings pace (`forecast`'s `savingsPace`).
  *
  * Debt goals are dropped from that fallback. Repaying a loan moves money from one side of
  * net worth to the other and leaves the total where it was, so counting a repayment plan as
@@ -92,7 +97,7 @@ export function forecastPace(
   if (w.actualMonthly > 0) return { pace: w.actualMonthly, source: "average" };
   // The same commitment the streak is measured against, so the two never disagree about it.
   const { bar, barSource } = commitment(
-    w.plannedMonthly,
+    w.rulePace.investments,
     goals.filter((g) => g.metric !== "debts"),
     setting,
   );
@@ -114,8 +119,9 @@ function instantAt(w: GoalWorld, iso: string): Date {
   );
 }
 
-/** The net-worth walk, one point per calendar month including today's. */
-export function forecast(w: GoalWorld, pace: number, months: number): ForecastPoint[] {
+/** The net-worth walk, one point per calendar month including today's. `savingsPace` is
+ *  ₫/month your active "open a deposit" rules put into new deposits. */
+export function forecast(w: GoalWorld, pace: number, months: number, savingsPace = 0): ForecastPoint[] {
   const out: ForecastPoint[] = [];
   for (let i = 0; i <= months; i += 1) {
     const date = addMonths(w.today, i);
@@ -126,6 +132,7 @@ export function forecast(w: GoalWorld, pace: number, months: number): ForecastPo
     const fundCash = w.funds.reduce((a, f) => a + fundCashAt(w.contributions[f.id] ?? [], at), 0);
     const debts = w.debts.reduce((a, d) => a + projectedOwed(w, d, i), 0);
     const contributed = pace * i;
+    const deposited = savingsPace * i;
     const floor = w.investments + savings + fundCash - debts;
     out.push({
       i,
@@ -136,8 +143,9 @@ export function forecast(w: GoalWorld, pace: number, months: number): ForecastPo
       fundCash,
       debts,
       contributed,
+      deposited,
       floor,
-      net: floor + contributed,
+      net: floor + contributed + deposited,
     });
   }
   return out;

@@ -85,4 +85,15 @@ assert.equal(project(nw, world({ netWorthMonthly: 12_000_000 })).scenarios.histo
 // A debt goal has none: its schedule is the forecast.
 assert.equal(project({ ...nw, metric: "debts", target: 0, baseline: 100 }, world()).scenarios, null);
 
+// Forecast: buying goes to investments, deposit rules to savings, and both reach net worth.
+const { forecast, forecastPace } = await import("../lib/forecast.ts");
+const fw = world({ funds: [], contributions: {} });
+const pt = forecast(fw, 10_000_000, 12, 4_000_000)[12];
+assert.equal(pt.contributed, 120_000_000);
+assert.equal(pt.deposited, 48_000_000);
+assert.equal(pt.net, pt.floor + 168_000_000);
+// With no buying history the pace falls back to buy rules only; deposit rules are the savings pace.
+const fb = forecastPace(world({ actualMonthly: 0, plannedMonthly: 9_000_000, rulePace: rp({ investments: 5_000_000 }).rulePace }), []);
+assert.deepEqual(fb, { pace: 5_000_000, source: "recurring" });
+
 console.log("goals: ok");

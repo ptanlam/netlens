@@ -60,6 +60,10 @@ const KIND_COLOR: Record<ForecastEventKind, string> = {
   renewal: "var(--color-hue-amber)",
 };
 
+/** What the chart draws: the whole net worth, or one pocket of it. */
+type Scope = "net" | "investments" | "savings";
+const SCOPE_LABEL: Record<Scope, string> = { net: "Net worth", investments: "Investments", savings: "Savings" };
+
 /** "2027-03-14" → "Mar 2027". */
 function fmtMonth(iso: string): string {
   return `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
@@ -80,13 +84,20 @@ interface Point extends GrownPoint {
   p90?: number;
 }
 
-function tip(datum: unknown) {
+/** A point's `floor`/`net`/`grown` (and band) here are the scope's, not always net worth's. */
+function tip(datum: unknown, scope: Scope) {
   const p = datum as Point | undefined;
   if (!p || typeof p.net !== "number") return { rows: [] };
   const rows = [
-    { label: "Net worth", value: fmtVND(p.grown), color: "var(--chart-ink)" },
+    { label: SCOPE_LABEL[scope], value: fmtVND(p.grown), color: "var(--chart-ink)" },
     { label: "Locked in", value: fmtVND(p.floor), color: "var(--chart-gold)" },
   ];
+  if (scope === "savings") {
+    if (p.deposited > 0)
+      rows.push({ label: "New deposits", value: fmtVND(p.deposited), color: "var(--chart-positive)" });
+    return { title: p.label, rows };
+  }
+  const add = scope === "net" ? p.contributed + p.deposited : p.contributed;
   // Named by where a path landed, not "best/worst case": a tenth of paths still fell outside.
   if (p.p10 !== undefined && p.p50 !== undefined && p.p90 !== undefined)
     rows.push(
@@ -94,8 +105,8 @@ function tip(datum: unknown) {
       { label: "Median path", value: fmtVND(p.p50), color: "var(--color-hue-violet)" },
       { label: "Bottom 10% of paths", value: fmtVND(p.p10), color: "var(--color-hue-violet)" },
     );
-  if (p.contributed > 0)
-    rows.push({ label: "You add", value: fmtVND(p.contributed), color: "var(--chart-positive)" });
+  if (add > 0)
+    rows.push({ label: "You add", value: fmtVND(add), color: "var(--chart-positive)" });
   // Named "assumed", never "growth" or "gains": it is the only row here that isn't derived
   // from something already written down.
   if (p.growth !== 0)
@@ -104,7 +115,8 @@ function tip(datum: unknown) {
       value: `${p.growth < 0 ? "−" : "+"}${fmtVND(Math.abs(p.growth))}`,
       color: p.growth < 0 ? "var(--chart-negative)" : "var(--chart-positive)",
     });
-  rows.push({ label: "Savings", value: fmtVND(p.savings), color: "var(--color-hue-green)" });
+  if (scope === "investments") return { title: p.label, rows };
+  rows.push({ label: "Savings", value: fmtVND(p.savings + p.deposited), color: "var(--color-hue-green)" });
   if (p.debts > 0)
     rows.push({ label: "Owed", value: `−${fmtVND(p.debts)}`, color: "var(--chart-negative)" });
   return { title: p.label, rows };
@@ -127,6 +139,7 @@ export function ForecastView({
   points,
   events,
   pace,
+  savingsPace,
   paceSource,
   today,
   portfolioReturns,
@@ -136,6 +149,8 @@ export function ForecastView({
   points: ForecastPoint[];
   events: ForecastEvent[];
   pace: number;
+  /** ₫/month your "open a deposit" rules put into savings. */
+  savingsPace: number;
   paceSource: ForecastPaceSource;
   today: string;
   portfolioReturns: PortfolioReturns;
@@ -149,6 +164,10 @@ export function ForecastView({
   const canBand = portfolioReturns.coverage > 0;
   const historical = mode === "historical" && canBand;
   const effectiveRate = historical ? 0 : rate;
+  const [scope, setScope] = React.useState<Scope>("net");
+  // Deposits earn their own contracted rates, so neither assumption reaches the savings view.
+  const drawBand = historical && scope !== "savings";
+  const drawRate = effectiveRate !== 0 && scope !== "savings";
 
   const shown = React.useMemo(
     () => applyGrowth(points.slice(0, horizon + 1), pace, effectiveRate),
@@ -160,13 +179,26 @@ export function ForecastView({
   );
   const pts = React.useMemo<Point[]>(
     () =>
-      shown.map((p, i) => ({
-        ...p,
-        at: new Date(Date.parse(p.date + "T00:00:00Z")),
-        label: fmtMonth(p.date),
-        ...(band ? { p10: band[i].p10, p50: band[i].p50, p90: band[i].p90 } : {}),
-      })),
-    [shown, band],
+      shown.map((p, i) => {
+        // One pocket's lines, under the same names, so the marks below draw any scope.
+        const inv = p.investments + p.contributed;
+        const view =
+          scope === "investments" ? { floor: p.investments, net: inv, grown: inv + p.growth }
+          : scope === "savings" ? { floor: p.savings, net: p.savings + p.deposited, grown: p.savings + p.deposited, growth: 0 }
+          : {};
+        // The band is of net worth; take off what isn't investments to read it as theirs.
+        const rest = scope === "investments" ? p.net - inv : 0;
+        return {
+          ...p,
+          ...view,
+          at: new Date(Date.parse(p.date + "T00:00:00Z")),
+          label: fmtMonth(p.date),
+          ...(band && scope !== "savings"
+            ? { p10: band[i].p10 - rest, p50: band[i].p50 - rest, p90: band[i].p90 - rest }
+            : {}),
+        };
+      }),
+    [shown, band, scope],
   );
 
   const now = points[0];
@@ -235,7 +267,7 @@ export function ForecastView({
           // The historical range: where 80% of bootstrapped paths landed, and the median.
           // Violet is this page's own nav tint — it isn't a gain or a loss, so it borrows
           // neither of those colours.
-          ...(historical
+          ...(drawBand
             ? [
                 areaY(pts, {
                   x: "at",
@@ -253,7 +285,7 @@ export function ForecastView({
                 }),
               ]
             : []),
-          ...(effectiveRate !== 0
+          ...(drawRate
             ? [
                 differenceY(pts, {
                   x: "at",
@@ -284,9 +316,9 @@ export function ForecastView({
         svgAnimation: CHART_MOTION,
         focus: "nearest-x",
         maxFocusDistance: Number.POSITIVE_INFINITY,
-        tooltip: { use: tooltip, content: (focused) => tip(focused[0]?.datum) },
+        tooltip: { use: tooltip, content: (focused) => tip(focused[0]?.datum, scope) },
       }),
-    [pts, effectiveRate, historical],
+    [pts, drawRate, drawBand, scope],
   );
 
   if (!now || !end) return null;
@@ -350,13 +382,15 @@ export function ForecastView({
           },
           {
             label: assumed ? "Assumed return" : "You add",
-            value: assumed ? fmtVND(end.growth) : pace > 0 ? fmtVND(added) : "—",
+            value: assumed ? fmtVND(end.growth) : pace + savingsPace > 0 ? fmtVND(added) : "—",
             sub: assumed
               ? `On what you hold and what you add, at ${rate}%/yr`
-              : pace > 0
-                ? `${fmtVND(pace)}/month · ${PACE_LABEL[paceSource]}`
-                : PACE_LABEL.none,
-            subAmount: !assumed && pace > 0,
+              : savingsPace > 0
+                ? `${fmtVND(pace)}/month invested · ${fmtVND(savingsPace)}/month into deposits`
+                : pace > 0
+                  ? `${fmtVND(pace)}/month · ${PACE_LABEL[paceSource]}`
+                  : PACE_LABEL.none,
+            subAmount: !assumed && pace + savingsPace > 0,
             tone: assumed ? (end.growth >= 0 ? "gain" : "loss") : undefined,
           },
         ]}
@@ -364,9 +398,13 @@ export function ForecastView({
 
       <div className="card-surface panel-body">
         <PanelHead
-          title="Net worth, projected"
+          title={`${SCOPE_LABEL[scope]}, projected`}
           info={
-            historical
+            scope === "savings"
+              ? "Two lines: your deposits, each at its own rate until it matures (dashed), and the same plus what your \"open a deposit\" rules add each month, at no interest (solid). Deposits you open by hand aren't projected."
+              : scope === "investments"
+              ? "What you hold today, held flat (dashed), and the same plus your monthly buying (solid). A rate or the historical range, if you pick one, applies here."
+              : historical
               ? `Two lines as usual — what you hold adding nothing more (dashed gold), and the same plus your monthly pace (solid) — plus a violet band: ${PATHS.toLocaleString("en-US")} simulated paths, each month drawing a return at random from what each holding actually did in a past month, weighted by today's mix. The band holds the middle 80% of paths; the dashed violet line is the median. Holdings move independently in the simulation, so it understates how much they fall together in a crash.`
               : assumed
               ? `Three bands: what you hold adding nothing more (dashed gold), the same plus your monthly pace (solid), and on top of that ${rate}%/yr assumed on investments. Only the top band is an assumption — read one line down to see the figure without it.`
@@ -396,6 +434,27 @@ export function ForecastView({
             beside the horizon: the horizon only chooses how much of a computed walk to show,
             while this one changes what the walk claims. Two controls of such different
             weight shouldn't sit side by side looking alike. */}
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-caption text-muted-foreground">Show</span>
+          <div className="flex gap-0.5 rounded-full bg-pane p-1">
+            {(Object.keys(SCOPE_LABEL) as Scope[]).map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => setScope(s)}
+                className={cn(
+                  "cursor-pointer rounded-full border-0 px-3 py-1.5 text-body-sm font-semibold transition-colors",
+                  scope === s
+                    ? "bg-card text-foreground shadow-[0_1px_3px_rgb(14_15_12/0.14)] dark:bg-pane-2"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {SCOPE_LABEL[s]}
+              </button>
+            ))}
+          </div>
+        </div>
+        {scope !== "savings" && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-caption text-muted-foreground">Investments</span>
           <div className="flex gap-0.5 rounded-full bg-pane p-1">
@@ -456,6 +515,7 @@ export function ForecastView({
                 : "Nothing is assumed. The rest of the app reads 0% too."}
           </span>
         </div>
+        )}
 
         <div className="mt-3">
           <Chart
@@ -464,10 +524,10 @@ export function ForecastView({
             initialWidth={1000}
             className="w-full"
             style={CHART_HOST_STYLE}
-            ariaLabel="Net worth projected forward"
+            ariaLabel={`${SCOPE_LABEL[scope]} projected forward`}
           />
         </div>
-        {historical && portfolioReturns.excluded.length > 0 && (
+        {drawBand && portfolioReturns.excluded.length > 0 && (
           <p className="mt-2 text-caption text-faint">
             Held flat in the range, with under {MIN_MONTHS} months of price history to sample
             from: {portfolioReturns.excluded.map((e) => e.name).join(", ")} (
@@ -493,7 +553,7 @@ export function ForecastView({
             { label: "Savings", now: now.savings, then: end.savings },
             { label: "Set aside", now: now.fundCash, then: end.fundCash },
             { label: "Owed", now: -now.debts, then: -end.debts },
-            { label: "You add", now: 0, then: end.contributed },
+            { label: "You add", now: 0, then: end.contributed + end.deposited },
             ...(assumed ? [{ label: `Assumed at ${rate}%`, now: 0, then: end.growth }] : []),
           ].map((row) => (
             <div key={row.label}>
@@ -514,7 +574,7 @@ export function ForecastView({
         </div>
       </div>
 
-      {pace === 0 && (
+      {pace === 0 && savingsPace === 0 && (
         <div className="rounded-xl border border-warning-border bg-warning-bg px-5 py-4 text-body-sm">
           <span className="font-semibold">No pace, so nothing is projected.</span>{" "}
           <span className="text-muted-foreground">

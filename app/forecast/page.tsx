@@ -16,13 +16,14 @@ export default async function ForecastPage() {
   // everything else is independent. The deposits and debts are the same rows the world
   // carries, fetched alongside it rather than out of it — the world narrows them to the
   // accruing shape, and an event needs the bank's and the lender's names.
-  const [payload, goals, subscriptions, deposits, debts, commitmentSetting] = await Promise.all([
+  const [payload, goals, subscriptions, deposits, debts, commitmentSetting, savingsPace] = await Promise.all([
     db.buildPayload(),
     db.listGoals(),
     db.listSubscriptions(),
     db.listSavings(),
     db.listDebts(),
     db.getStreakCommitment(),
+    db.plannedMonthly("deposit"),
   ]);
   // The current month is left out: its "close" is mid-month and would read as a short month.
   const monthStart = `${db.todayIso().slice(0, 7)}-01`;
@@ -41,7 +42,7 @@ export default async function ForecastPage() {
 
   // The whole twenty years, computed once and sliced by the picker on the client. The walk is
   // pure and the payload is sixty rows either way, so a horizon change costs no round trip.
-  const points = forecast(world, pace, MAX_HORIZON_MONTHS);
+  const points = forecast(world, pace, MAX_HORIZON_MONTHS, savingsPace);
   const events = forecastEvents({
     world, deposits, debts, goals, subscriptions, months: MAX_HORIZON_MONTHS,
   });
@@ -51,6 +52,7 @@ export default async function ForecastPage() {
       points={points}
       events={events}
       pace={pace}
+      savingsPace={savingsPace}
       paceSource={source}
       today={world.today}
       portfolioReturns={portfolioReturns}
