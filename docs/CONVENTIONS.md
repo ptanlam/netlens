@@ -68,8 +68,10 @@
   trim the margin, letterbox it into a 96px transparent square, and add the line to
   `LOGOS`. An unknown holding keeps the letter, so a missing logo is never a bug.
 - Every "over time" panel takes its window from `<DateRange from to min max onChange>`
-  (`components/date-range.tsx`) — 1M/3M/YTD/All plus the two dates spelled out. `max` is the
+  (`components/date-range.tsx`) — 1M/3M/YTD/1Y/All plus the two dates spelled out. `max` is the
   anchor the presets count back from, so pass the newest point you actually hold, not today.
+  Seed the window with `defaultWindow(min, max)`: every panel opens on **YTD**, and the YTD pill
+  stays lit even when the data starts this year and the window is also "All".
   Three panels had hand-rolled this and the copies had already drifted.
 - **Chips are `<Badge>`, and the variant is a matter of meaning, not taste.** `variant="tag"`
   is a *kind* — "Funds", "Credit", "Sinking fund", an asset type. It's the 7px corner on
