@@ -286,11 +286,13 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
             comparisonStrokeWidth: 1,
           }),
         ],
-        x: { scale: scaleUtc, axis: bareAxis<Date>() },
-        y: {
-          scale: scaleLinear().domain([-mag, mag]),
-          grid: true,
-          axis: bareAxis<number>({ format: fmtMil }),
+        scales: {
+          x: { scale: scaleUtc, axis: bareAxis<Date>() },
+          y: {
+            scale: scaleLinear().domain([-mag, mag]),
+            grid: true,
+            axis: bareAxis<number>({ format: fmtMil }),
+          },
         },
         theme: CHART_THEME,
         svgAnimation: CHART_MOTION,
@@ -330,12 +332,14 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
             })
           : lineY(pts, { x: "at", y: "v", stroke: ink, strokeWidth: 2 }),
       ],
-      x: { scale: scaleUtc, axis: bareAxis<Date>() },
-      y: {
-        scale: scaleLinear,
-        nice: true,
-        grid: true,
-        axis: bareAxis<number>({ format: fmtMil }),
+      scales: {
+        x: { scale: scaleUtc, axis: bareAxis<Date>() },
+        y: {
+          scale: scaleLinear,
+          nice: true,
+          grid: true,
+          axis: bareAxis<number>({ format: fmtMil }),
+        },
       },
       theme: CHART_THEME,
       svgAnimation: CHART_MOTION,

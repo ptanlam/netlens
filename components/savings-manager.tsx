@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
 import { Archive, ArchiveRestore, ArrowDownUp, Pencil, Plus, Target, Trash2 } from "lucide-react";
 import { toast } from "sonner";

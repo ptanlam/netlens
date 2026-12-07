@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {

@@ -235,12 +235,14 @@ function ContribChart({ rows }: { rows: { name: string; pnl: number }[] }) {
         ],
         // An instance, not a factory: the domain is the encoding here, not something to be
         // inferred from the shares that happen to be on screen.
-        x: { scale: scaleLinear([-1.04, 1], [0, 1]), axis: false },
-        y: {
-          scale: scaleBand<string>().domain(data.map((r) => r.name)).padding(0.34),
-          // Every row is a holding, and a bar with no name is useless, so the rows keep their
-          // labels at the row pitch rather than the page-wide 16px gap meant for dates.
-          axis: bareAxis<string>({ format: shortName, minGap: 2 }),
+        scales: {
+          x: { scale: scaleLinear([-1.04, 1], [0, 1]), axis: false },
+          y: {
+            scale: scaleBand<string>().domain(data.map((r) => r.name)).padding(0.34),
+            // Every row is a holding, and a bar with no name is useless, so the rows keep their
+            // labels at the row pitch rather than the page-wide 16px gap meant for dates.
+            axis: bareAxis<string>({ format: shortName, minGap: 2 }),
+          },
         },
         theme: CHART_THEME,
         focusRing: false,
@@ -530,7 +532,8 @@ export function PnlCalendar({
         states: [
           {
             when: { focus: "primary" },
-            style: { stroke: "var(--foreground)", strokeOpacity: 0.5, strokeWidth: 1.5 },
+            // Half ink as a colour: a rect's state style takes no strokeOpacity.
+            style: { stroke: "color-mix(in srgb, var(--foreground) 50%, transparent)", strokeWidth: 1.5 },
           },
         ],
       });
@@ -612,29 +615,31 @@ export function PnlCalendar({
           }),
         ),
       ],
-      x: {
-        // An instance, not a factory: the domain is the calendar's own shape, and only a
-        // configured scale keeps a column a month never landed on.
-        // Outer padding is deliberately half the inner, which is the one ratio that puts a
-        // band's centre on an equal division of the plot: the step is
-        // `range / (n - inner + 2·outer)`, so it comes to `range / n` exactly when
-        // `2·outer = inner`, and the columns then land where a plain 7-track grid would put
-        // them. That is what lets the hand-rolled weekday header above sit on the same
-        // centres. `padding(0.11)` — setting both — drifts the end columns by ~4px.
-        scale: scaleBand<string>()
-          .domain(isYear ? YEAR_COLS : WEEKDAYS)
-          .paddingInner(CELL_PADDING)
-          .paddingOuter(CELL_PADDING / 2),
-        // No printed axis in either view. The year grid's four columns are arbitrary slots
-        // and never had one; the weekday names are a *header*, and the library's cartesian
-        // axis only renders below the plot. A calendar you read weekday-first with "Mon" set
-        // underneath the last row is the wrong shape, so that one row stays hand-rolled —
-        // see `<WeekdayHead>`.
-        axis: false,
-      },
-      y: {
-        scale: scaleBand<string>().domain(rowKeys).padding(CELL_PADDING),
-        axis: false,
+      scales: {
+        x: {
+          // An instance, not a factory: the domain is the calendar's own shape, and only a
+          // configured scale keeps a column a month never landed on.
+          // Outer padding is deliberately half the inner, which is the one ratio that puts a
+          // band's centre on an equal division of the plot: the step is
+          // `range / (n - inner + 2·outer)`, so it comes to `range / n` exactly when
+          // `2·outer = inner`, and the columns then land where a plain 7-track grid would put
+          // them. That is what lets the hand-rolled weekday header above sit on the same
+          // centres. `padding(0.11)` — setting both — drifts the end columns by ~4px.
+          scale: scaleBand<string>()
+            .domain(isYear ? YEAR_COLS : WEEKDAYS)
+            .paddingInner(CELL_PADDING)
+            .paddingOuter(CELL_PADDING / 2),
+          // No printed axis in either view. The year grid's four columns are arbitrary slots
+          // and never had one; the weekday names are a *header*, and the library's cartesian
+          // axis only renders below the plot. A calendar you read weekday-first with "Mon" set
+          // underneath the last row is the wrong shape, so that one row stays hand-rolled —
+          // see `<WeekdayHead>`.
+          axis: false,
+        },
+        y: {
+          scale: scaleBand<string>().domain(rowKeys).padding(CELL_PADDING),
+          axis: false,
+        },
       },
       color: {
         scale: ramp,

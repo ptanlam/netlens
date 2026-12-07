@@ -76,12 +76,14 @@ export function NetValueChart({
             ],
           },
         ],
-        x: { scale: scalePoint<string>, axis: bareAxis<string>({ minGap: 32 }) },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: true,
-          axis: bareAxis<number>({ format: fmtMil }),
+        scales: {
+          x: { scale: scalePoint<string>, axis: bareAxis<string>({ minGap: 32 }) },
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: bareAxis<number>({ format: fmtMil }),
+          },
         },
         theme: CHART_THEME,
         focus: "nearest-x",

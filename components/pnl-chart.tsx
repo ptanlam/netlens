@@ -112,12 +112,14 @@ export function PnlChart({
             ],
           },
         ],
-        x: { scale: scalePoint<string>, axis: bareAxis<string>({ minGap: 32 }) },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: true,
-          axis: bareAxis<number>({ format: fmtMil }),
+        scales: {
+          x: { scale: scalePoint<string>, axis: bareAxis<string>({ minGap: 32 }) },
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: bareAxis<number>({ format: fmtMil }),
+          },
         },
         theme: CHART_THEME,
         // A date is the thing you point at on a time series; the vertical distance to the

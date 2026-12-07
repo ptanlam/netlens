@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { ChevronLeft, ExternalLink, MapPin } from "lucide-react";
 import {
   LAND_USE_LABELS, ROAD_ACCESS_LABELS,

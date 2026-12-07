@@ -2,19 +2,29 @@
 
 import * as React from "react";
 import {
-  type Column,
-  type ColumnDef,
+  type Column as CoreColumn,
+  type ColumnDef as CoreColumnDef,
   type ColumnOrderState,
   type ColumnPinningState,
   type ColumnSizingState,
   type PaginationState,
+  type RowData,
   type RowSelectionState,
   type SortingState,
+  columnOrderingFeature,
+  columnPinningFeature,
+  columnResizingFeature,
+  columnSizingFeature,
+  columnVisibilityFeature,
+  createPaginatedRowModel,
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getPaginationRowModel,
-  getSortedRowModel,
-  useReactTable,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable,
 } from "@tanstack/react-table";
 import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
 import { toast } from "sonner";
@@ -46,6 +56,32 @@ import { cn } from "@/lib/utils";
 import { useTableConfig } from "@/components/table-config";
 
 type Align = "left" | "right";
+
+/** Every table feature `DataTable` uses. Table v9 exposes only the APIs registered here. */
+const features = tableFeatures({
+  columnOrderingFeature,
+  columnPinningFeature,
+  columnSizingFeature,
+  columnResizingFeature,
+  columnVisibilityFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  rowPaginationFeature,
+  sortedRowModel: createSortedRowModel(),
+  paginatedRowModel: createPaginatedRowModel(),
+  // Every built-in, so a column's "auto" sort still finds the right one.
+  sortFns,
+});
+
+/** A column for `DataTable`: TanStack's ColumnDef, bound to the features above. */
+export type ColumnDef<TData extends RowData, TValue = unknown> = CoreColumnDef<typeof features, TData, TValue>;
+type Column<TData extends RowData> = CoreColumn<typeof features, TData>;
+
+/** Layouts saved before Table v9 name the pinned sides left/right; v9 calls them start/end. */
+function logicalPinning(saved: unknown): ColumnPinningState {
+  const s = (saved ?? {}) as ColumnPinningState & { left?: string[]; right?: string[] };
+  return { start: s.start ?? s.left ?? [], end: s.end ?? s.right ?? [] };
+}
 
 /**
  * Per-column `meta`. `phone` is how the column behaves below `sm`: `false` drops it, a number
@@ -139,7 +175,7 @@ export function useBulkAction(clear: () => void) {
   return { pending, run };
 }
 
-function selectColumn<TData>(): ColumnDef<TData, unknown> {
+function selectColumn<TData extends RowData>(): ColumnDef<TData, unknown> {
   return {
     id: SELECT_COL,
     size: 44,
@@ -169,13 +205,13 @@ function selectColumn<TData>(): ColumnDef<TData, unknown> {
 }
 
 /** Sticky offsets + edge shadow for a pinned column, keyed off TanStack's measured sizes. */
-function pinStyles<TData>(column: Column<TData>): React.CSSProperties {
+function pinStyles<TData extends RowData>(column: Column<TData>): React.CSSProperties {
   const pinned = column.getIsPinned();
   if (!pinned) return {};
   return {
     position: "sticky",
-    left: pinned === "left" ? column.getStart("left") : undefined,
-    right: pinned === "right" ? column.getAfter("right") : undefined,
+    insetInlineStart: pinned === "start" ? column.getStart("start") : undefined,
+    insetInlineEnd: pinned === "end" ? column.getAfter("end") : undefined,
     zIndex: 2,
   };
 }
@@ -221,7 +257,7 @@ function sanitizeOrder(stored: string[], ids: string[]): string[] {
  * horizontally — pagination controls live outside the scroll region. Pass `pageSize`
  * to paginate (with a page-size picker and first/last jumps).
  */
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   columns: propColumns,
   data,
   initialSorting = [],
@@ -230,7 +266,7 @@ export function DataTable<TData, TValue>({
   storageKey,
   selection,
 }: {
-  columns: ColumnDef<TData, TValue>[];
+  columns: ColumnDef<TData>[];
   data: TData[];
   initialSorting?: SortingState;
   pageSize?: number;
@@ -241,11 +277,11 @@ export function DataTable<TData, TValue>({
   selection?: RowSelection<TData>;
 }) {
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
-  const columns = React.useMemo<ColumnDef<TData, TValue>[]>(
-    () => (selection ? [selectColumn<TData>() as ColumnDef<TData, TValue>, ...propColumns] : propColumns),
-    // Only whether selection is on matters here, not the object's identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [propColumns, !!selection],
+  // Only whether selection is on matters here, not the object's identity.
+  const hasSelection = !!selection;
+  const columns = React.useMemo<ColumnDef<TData>[]>(
+    () => (hasSelection ? [selectColumn<TData>(), ...propColumns] : propColumns),
+    [propColumns, hasSelection],
   );
   const columnIds = React.useMemo(() => columns.map(colId).filter(Boolean), [columns]);
   const { saved, save } = useTableConfig(storageKey);
@@ -255,7 +291,7 @@ export function DataTable<TData, TValue>({
   const [columnOrder, setColumnOrder] = React.useState<ColumnOrderState>(() =>
     Array.isArray(init.columnOrder) ? sanitizeOrder(init.columnOrder, columnIds) : [],
   );
-  const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>(init.columnPinning ?? {});
+  const [columnPinning, setColumnPinning] = React.useState<ColumnPinningState>(() => logicalPinning(init.columnPinning));
   const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>(init.columnSizing ?? {});
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
@@ -281,9 +317,11 @@ export function DataTable<TData, TValue>({
       localStorage.removeItem(LEGACY_PREFIX + storageKey);
       if (!raw || saved) return;
       const s = JSON.parse(raw) as PersistedState;
+      // localStorage exists only after hydration, so this one-off read has to be an effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       if (s.sorting) setSorting(s.sorting);
       if (Array.isArray(s.columnOrder)) setColumnOrder(sanitizeOrder(s.columnOrder, columnIds));
-      if (s.columnPinning) setColumnPinning(s.columnPinning);
+      if (s.columnPinning) setColumnPinning(logicalPinning(s.columnPinning));
       if (s.columnSizing) setColumnSizing(s.columnSizing);
       if (typeof s.pageSize === "number") setPagination((p) => ({ ...p, pageSize: s.pageSize! }));
     } catch {
@@ -314,20 +352,22 @@ export function DataTable<TData, TValue>({
     return { shownColumns: shown, columnVisibility: visibility };
   }, [columns, phone]);
 
-  // TanStack Table's useReactTable returns non-memoizable functions by design.
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const table = useReactTable({
+  // The checkbox column stays first, whatever order was saved or dragged.
+  const shownOrder = selection && columnOrder.length
+    ? [SELECT_COL, ...columnOrder.filter((id) => id !== SELECT_COL)]
+    : columnOrder;
+
+  // A new object every render (options change), so nothing compiled below reads a stale table.
+  const table = useTable({
+    features,
     data,
     columns: shownColumns,
     state: {
       sorting,
-      // The checkbox column stays first, whatever order was saved or dragged.
-      columnOrder: selection && columnOrder.length
-        ? [SELECT_COL, ...columnOrder.filter((id) => id !== SELECT_COL)]
-        : columnOrder,
-      // Pinning a column left would otherwise carry it in front of the checkboxes.
-      columnPinning: selection && columnPinning.left?.length
-        ? { ...columnPinning, left: [SELECT_COL, ...columnPinning.left.filter((id) => id !== SELECT_COL)] }
+      columnOrder: shownOrder,
+      // Pinning a column to the start would otherwise carry it in front of the checkboxes.
+      columnPinning: selection && columnPinning.start?.length
+        ? { ...columnPinning, start: [SELECT_COL, ...columnPinning.start.filter((id) => id !== SELECT_COL)] }
         : columnPinning,
       columnSizing: phone ? {} : columnSizing,
       columnVisibility,
@@ -345,9 +385,8 @@ export function DataTable<TData, TValue>({
     columnResizeMode: "onChange",
     enableColumnResizing: true,
     defaultColumn: { minSize: 56, size: 150 },
-    getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    ...(pageSize ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+    // Without a page size the table is one page: every row, never sliced.
+    manualPagination: !pageSize,
   });
 
   const rows = table.getRowModel().rows;
@@ -413,9 +452,7 @@ export function DataTable<TData, TValue>({
     lastOverRef.current = overId;
     if (overId === dragged) return;
     captureColumnRects();
-    const base = table.getState().columnOrder.length
-      ? table.getState().columnOrder
-      : table.getAllLeafColumns().map((c) => c.id);
+    const base = shownOrder.length ? shownOrder : table.getAllLeafColumns().map((c) => c.id);
     setColumnOrder(reorder(base, dragged, overId));
   };
 
@@ -539,8 +576,8 @@ export function DataTable<TData, TValue>({
                       "group/th relative transition-opacity",
                       pinned && "bg-pane",
                       draggingId === column.id && "opacity-40",
-                      pinned === "left" && column.getIsLastColumn("left") && "shadow-[inset_-1px_0_0_var(--border)]",
-                      pinned === "right" && column.getIsFirstColumn("right") && "shadow-[inset_1px_0_0_var(--border)]",
+                      pinned === "start" && column.getIsLastColumn("start") && "shadow-[inset_-1px_0_0_var(--border)]",
+                      pinned === "end" && column.getIsFirstColumn("end") && "shadow-[inset_1px_0_0_var(--border)]",
                     )}
                   >
                     <div className={cn("flex items-center gap-1", align === "right" && "flex-row-reverse")}>
@@ -574,7 +611,7 @@ export function DataTable<TData, TValue>({
                         )}
                       </div>
 
-                      <ColumnMenu column={column} canSort={canSort} align={align} />
+                      <ColumnMenu column={column} pinned={pinned} canSort={canSort} align={align} />
                     </div>
 
                     {column.getCanResize() && (
@@ -626,8 +663,8 @@ export function DataTable<TData, TValue>({
                         draggingId === column.id && "opacity-40",
                         // Pinned cells need to mask the rows scrolling under them.
                         pinned && "pinned-mask group-hover/row:bg-muted/50 group-data-[state=selected]/row:bg-accent",
-                        pinned === "left" && column.getIsLastColumn("left") && "shadow-[inset_-1px_0_0_var(--border)]",
-                        pinned === "right" && column.getIsFirstColumn("right") && "shadow-[inset_1px_0_0_var(--border)]",
+                        pinned === "start" && column.getIsLastColumn("start") && "shadow-[inset_-1px_0_0_var(--border)]",
+                        pinned === "end" && column.getIsFirstColumn("end") && "shadow-[inset_1px_0_0_var(--border)]",
                       )}
                     >
                       {flexRender(column.columnDef.cell, cell.getContext())}
@@ -645,7 +682,7 @@ export function DataTable<TData, TValue>({
           <div className="flex items-center gap-2">
             <span className="whitespace-nowrap">Rows per page</span>
             <Select
-              value={String(table.getState().pagination.pageSize)}
+              value={String(pagination.pageSize)}
               onValueChange={(v) => v != null && table.setPageSize(Number(v))}
             >
               <SelectTrigger size="sm" className="w-[4.75rem]">
@@ -660,7 +697,7 @@ export function DataTable<TData, TValue>({
           </div>
 
           <span className="tabular-nums">
-            Page {table.getState().pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())} ·{" "}
+            Page {pagination.pageIndex + 1} of {Math.max(1, table.getPageCount())} ·{" "}
             {table.getRowCount()} rows
           </span>
 
@@ -697,16 +734,19 @@ export function DataTable<TData, TValue>({
 }
 
 /** Per-column header menu: sort direction + pin left/right/unpin. */
-function ColumnMenu<TData>({
+function ColumnMenu<TData extends RowData>({
   column,
+  pinned,
   canSort,
   align,
 }: {
   column: Column<TData>;
+  /** Passed in, not read here: `column` can keep its identity while its pin changes, and a
+   *  compiler-memoised menu would then show the old side. */
+  pinned: ReturnType<Column<TData>["getIsPinned"]>;
   canSort: boolean;
   align?: Align;
 }) {
-  const pinned = column.getIsPinned();
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -747,15 +787,15 @@ function ColumnMenu<TData>({
             )}
             <Menu.Item
               className={MENU_ITEM}
-              disabled={pinned === "left"}
-              onClick={() => column.pin("left")}
+              disabled={pinned === "start"}
+              onClick={() => column.pin("start")}
             >
               <PinIcon /> Pin left
             </Menu.Item>
             <Menu.Item
               className={MENU_ITEM}
-              disabled={pinned === "right"}
-              onClick={() => column.pin("right")}
+              disabled={pinned === "end"}
+              onClick={() => column.pin("end")}
             >
               <PinIcon className="scale-x-[-1]" /> Pin right
             </Menu.Item>

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { areaY, defineChart, lineY, rect, ruleY } from "@tanstack/charts";
 import { crosshair } from "@tanstack/charts/crosshair";
 import { controlledSignal } from "@tanstack/charts/interaction/signal";
@@ -602,16 +602,18 @@ function CumulativeChart({
         ],
         // Fixed to the window, not to the transactions: an empty stretch at either end is
         // information — it is when you weren't buying.
-        x: {
-          scale: scaleUtc().domain([new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`)]),
-          axis: bareAxis<Date>(),
-        },
-        // `milVND` renders zero as an em dash, which is right in a table cell reading "no
-        // spend this month" and wrong on an axis, where the baseline has to name itself.
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          axis: bareAxis<number>({ format: (v) => (v === 0 ? "₫0" : milVND(v)) }),
+        scales: {
+          x: {
+            scale: scaleUtc().domain([new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`)]),
+            axis: bareAxis<Date>(),
+          },
+          // `milVND` renders zero as an em dash, which is right in a table cell reading "no
+          // spend this month" and wrong on an axis, where the baseline has to name itself.
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            axis: bareAxis<number>({ format: (v) => (v === 0 ? "₫0" : milVND(v)) }),
+          },
         },
         theme: CHART_THEME,
         // For a curve redrawn over the same periods — a transaction added or edited. The
@@ -941,20 +943,22 @@ function DeployedByMonth({
             fillOpacity: 0.5,
           }),
         ],
-        x: {
-          // An instance, not a factory: the domain is ours — every month in the window,
-          // including the ones that deployed nothing — and only a configured scale keeps its
-          // own.
-          scale: scaleBand<string>().domain(monthKeys).padding(0.26),
-          axis: bareAxis<string>({ format: (m) => MONTHS[Number(m.slice(5, 7)) - 1] }),
-        },
-        // `milVND` renders zero as an em dash, which is right in a table cell reading "no
-        // spend this month" and wrong on an axis, where the baseline has to name itself.
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: true,
-          axis: bareAxis<number>({ format: (v) => (v === 0 ? "₫0" : milVND(v)) }),
+        scales: {
+          x: {
+            // An instance, not a factory: the domain is ours — every month in the window,
+            // including the ones that deployed nothing — and only a configured scale keeps its
+            // own.
+            scale: scaleBand<string>().domain(monthKeys).padding(0.26),
+            axis: bareAxis<string>({ format: (m) => MONTHS[Number(m.slice(5, 7)) - 1] }),
+          },
+          // `milVND` renders zero as an em dash, which is right in a table cell reading "no
+          // spend this month" and wrong on an axis, where the baseline has to name itself.
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: bareAxis<number>({ format: (v) => (v === 0 ? "₫0" : milVND(v)) }),
+          },
         },
         color: {
           // The full domain either way, so isolating a holding doesn't drop the others out of

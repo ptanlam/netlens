@@ -340,8 +340,10 @@ function ChartSvg({
         // A real time scale, so the ticks land on months and years the reader recognises
         // instead of on every Nth sample — which is what an index-shaped axis gives you
         // when the sampling step is 3 days.
-        x: { scale: scaleUtc, axis: bareAxis<Date>() },
-        y: { scale: scaleLinear, nice: true, grid: true, axis: bareAxis<number>({ format: fmtTick }) },
+        scales: {
+          x: { scale: scaleUtc, axis: bareAxis<Date>() },
+          y: { scale: scaleLinear, nice: true, grid: true, axis: bareAxis<number>({ format: fmtTick }) },
+        },
         theme: CHART_THEME,
         // For the figures moving, not for the window changing. Edit a deposit's rate or add
         // one and the balance is redrawn over the same days, so the curve walks to its new

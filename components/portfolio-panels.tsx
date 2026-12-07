@@ -184,12 +184,12 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
                   : s.color,
             }),
           ],
+          scales: { angle: null, radius: null },
         }),
       ],
       // A donut has no cartesian axes to draw and no scales to draw them from.
       guides: false,
-      x: null,
-      y: null,
+      scales: { x: null, y: null },
       theme: CHART_THEME,
       // Arcs sweep to their new angles instead of jumping, which is the whole reason a
       // price tick is worth watching here: the ring is the one panel where you can see a

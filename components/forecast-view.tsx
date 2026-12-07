@@ -305,12 +305,14 @@ export function ForecastView({
               ]
             : []),
         ],
-        x: { scale: scaleUtc, axis: bareAxis<Date>() },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: true,
-          axis: bareAxis<number>({ format: fmtMil }),
+        scales: {
+          x: { scale: scaleUtc, axis: bareAxis<Date>() },
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: bareAxis<number>({ format: fmtMil }),
+          },
         },
         theme: CHART_THEME,
         svgAnimation: CHART_MOTION,

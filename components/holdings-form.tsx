@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { toast } from "sonner";
 import { ASSET_TYPES, type Instrument } from "@/lib/types";
 import { saveHoldings } from "@/app/actions";

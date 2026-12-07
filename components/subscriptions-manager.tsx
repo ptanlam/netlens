@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@/components/data-table";
 import { Ban, CalendarClock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { defineChart, rect } from "@tanstack/charts";
 import { crosshair } from "@tanstack/charts/crosshair";
@@ -566,17 +566,19 @@ function ForecastPanel({
             inset: 0,
           }),
         ],
-        x: {
-          // An instance, not a factory: the domain is ours (all twelve months), and only a
-          // configured scale keeps its own.
-          scale: scaleBand<string>().domain(months).padding(0.26),
-          axis: bareAxis<string>({ format: (m) => MONTHS[Number(m.slice(5, 7)) - 1] }),
-        },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: true,
-          axis: bareAxis<number>({ format: fmtMil }),
+        scales: {
+          x: {
+            // An instance, not a factory: the domain is ours (all twelve months), and only a
+            // configured scale keeps its own.
+            scale: scaleBand<string>().domain(months).padding(0.26),
+            axis: bareAxis<string>({ format: (m) => MONTHS[Number(m.slice(5, 7)) - 1] }),
+          },
+          y: {
+            scale: scaleLinear,
+            nice: true,
+            grid: true,
+            axis: bareAxis<number>({ format: fmtMil }),
+          },
         },
         color: {
           // The full domain either way, so isolating a plan doesn't drop the others out of
