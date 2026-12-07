@@ -76,6 +76,7 @@ the browser login, so it gets an Access **service token**, scoped to that one pa
      curl -s -o /dev/null -w "$p %{http_code}\n" -X POST https://netlens.lamphan.com/api/$p
    done
    ```
+
 3. In the Apps Script project, Project Settings → Script Properties: `CF_ACCESS_CLIENT_ID`
    and `CF_ACCESS_CLIENT_SECRET`. Never put them in the script's source.
 
