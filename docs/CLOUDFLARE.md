@@ -67,6 +67,15 @@ the browser login, so it gets an Access **service token**, scoped to that one pa
    Add a second destination to the same application, path `api/crypto-buys`, for the
    Binance receipts below. Without it, Access sends the script's crypto posts to the login
    page and the run stops with a 302.
+
+   Check both paths without a token. Each should answer **403** (the Service Auth app).
+   A **302** to `…cloudflareaccess.com/…/login` means that path fell through to the main app:
+
+   ```bash
+   for p in fund-units crypto-buys; do
+     curl -s -o /dev/null -w "$p %{http_code}\n" -X POST https://netlens.lamphan.com/api/$p
+   done
+   ```
 3. In the Apps Script project, Project Settings → Script Properties: `CF_ACCESS_CLIENT_ID`
    and `CF_ACCESS_CLIENT_SECRET`. Never put them in the script's source.
 
