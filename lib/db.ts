@@ -1173,6 +1173,105 @@ export async function pendingFundUnits(days = AWAITING_DAYS): Promise<Tx[]> {
   ).all<Tx>(awaitingCutoff(days));
 }
 
+// ---------- buys read from a broker's receipt ----------
+
+/** The day an instant falls on in the app's calendar. A Binance receipt is stamped in UTC,
+ *  and a buy at 20:00 UTC is the next morning here. */
+export function dayOfInstant(at: Date): string {
+  return dayFormatter.format(at);
+}
+
+/**
+ * The crypto holdings a receipt's ticker ("BTC") could mean, unarchived first. A holding
+ * is named however you like and priced by a CoinGecko id ("bitcoin"), so the ticker is
+ * matched against its name ("BTC", "Bitcoin (BTC)"), its symbol ("BTC", Yahoo's "BTC-USD")
+ * and the ticker the symbol catalog gives that symbol (`symbol_catalog.detail` is
+ * "BTC · #1" for CoinGecko). More than one hit is for the caller to refuse, not to guess.
+ */
+export async function cryptoHoldingsFor(ticker: string): Promise<Instrument[]> {
+  const t = ticker.trim().toUpperCase();
+  if (!t) return [];
+  return q(
+    `SELECT * FROM instruments i
+      WHERE i.asset_type = 'Crypto' AND (
+            UPPER(i.name) = ? OR UPPER(i.name) LIKE '%(' || ? || ')%'
+         OR UPPER(i.symbol) = ? OR UPPER(i.symbol) LIKE ? || '-%'
+         OR i.symbol IN (SELECT c.symbol FROM symbol_catalog c
+                          WHERE c.source = i.price_source AND (c.detail = ? OR c.detail LIKE ? || ' ·%')))
+      ORDER BY i.archived, i.name`,
+  ).all<Instrument>(t, t, t, t, t, t);
+}
+
+export type ReceiptBuy = {
+  /** `<source>:<the broker's transaction id>`, stored as `transactions.source_ref`. */
+  ref: string;
+  instrument: string;
+  assetType: string;
+  date: string;
+  amount: number;
+  quantity: number;
+  note: string;
+};
+
+function shiftDay(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * Book a buy read from a receipt, once, whichever way it is already known:
+ *
+ * - **duplicate**: a transaction already carries this `ref` — the same email read again.
+ * - **matched**: a buy of this holding for exactly this amount, within a day of the receipt
+ *   and not tied to a receipt yet, is already there: a recurring rule's run (with no units,
+ *   or units priced at the latest close) or a buy you typed in. It takes the receipt's units
+ *   and date, and the holding moves by the difference. Booking a second row instead would
+ *   count the same 2,000,000 ₫ twice.
+ * - **added**: otherwise, a new buy.
+ *
+ * The unique index on `source_ref` is the real guard: a second writer with the same ref
+ * fails, and reads back as a duplicate.
+ */
+export async function bookReceiptBuy(b: ReceiptBuy): Promise<{ status: "duplicate" | "matched" | "added"; tx: Tx }> {
+  const byRef = () => q("SELECT * FROM transactions WHERE source_ref=?").get<Tx>(b.ref);
+  const amount = Math.round(b.amount);
+  const quantity = roundUnits(b.quantity)!;
+  const seen = await byRef();
+  if (seen) return { status: "duplicate", tx: seen };
+
+  try {
+    const match = await q(
+      `SELECT * FROM transactions
+        WHERE instrument = ? AND amount = ? AND source_ref IS NULL AND date BETWEEN ? AND ?
+        ORDER BY ABS(julianday(date) - julianday(?)), id
+        LIMIT 1`,
+    ).get<Tx>(b.instrument, amount, shiftDay(b.date, -1), shiftDay(b.date, 1), b.date);
+    if (match) {
+      const { changes } = await q(
+        "UPDATE transactions SET date=?, quantity=?, source_ref=? WHERE id=? AND source_ref IS NULL",
+      ).run(b.date, quantity, b.ref, match.id);
+      if (changes) {
+        await adjustHoldingQuantity(b.instrument, quantity - (match.quantity ?? 0));
+        await bumpHistory();
+        return { status: "matched", tx: { ...match, date: b.date, quantity, source_ref: b.ref } };
+      }
+    }
+    const [ins] = await db().batch([
+      q("INSERT INTO transactions(date, asset_type, instrument, amount, quantity, note, source_ref) VALUES (?,?,?,?,?,?,?)")
+        .bound(b.date, b.assetType, b.instrument, amount, quantity, b.note, b.ref),
+      q(`UPDATE instruments SET quantity = ROUND(COALESCE(quantity, 0) + ?, ${UNIT_DP}), updated_at=? WHERE name=?`)
+        .bound(quantity, nowIso(), b.instrument),
+    ]);
+    await bumpHistory();
+    return { status: "added", tx: (await getTransaction(Number(ins.meta.last_row_id)))! };
+  } catch (e) {
+    // Lost a race on the unique index: the other writer booked this very receipt.
+    const won = await byRef();
+    if (won) return { status: "duplicate", tx: won };
+    throw e;
+  }
+}
+
 /** A transaction with money and no unit count, carrying the close it is being priced at. */
 export type MissingUnitsTx = Tx & { px_at: number | null };
 

@@ -64,6 +64,9 @@ the browser login, so it gets an Access **service token**, scoped to that one pa
    include **Service Token = netlens-gmail**. The action has to be Service Auth. With Allow, Access
    ignores the token headers and redirects the script to the login page (a 302). The most specific path wins, so this app
    (not the main one) guards that path, and the token opens that path and nothing else.
+   Add a second destination to the same application, path `api/crypto-buys`, for the
+   Binance receipts below. Without it, Access sends the script's crypto posts to the login
+   page and the run stops with a 302.
 3. In the Apps Script project, Project Settings → Script Properties: `CF_ACCESS_CLIENT_ID`
    and `CF_ACCESS_CLIENT_SECRET`. Never put them in the script's source.
 
@@ -80,9 +83,36 @@ when the last run met emails it couldn't read. The backup reports the same way
 that has never reported raises no warning, so the script's warnings start once its
 updated copy is pasted into Apps Script.
 
-A leaked token can, at worst, set units on buys still awaiting them. It can't browse
-your data, and it can't overwrite units that are already set (`setTransactionQuantity` only
+A leaked token can, at worst, set units on buys still awaiting them and book crypto buys
+into holdings that already exist. It can't browse your data or change or delete a row it
+didn't book, and it can't overwrite units that are already set (`setTransactionQuantity` only
 fills a NULL). To revoke it, delete the token.
+
+### Binance receipts
+
+The same script books Binance's "Binance Purchase Success" emails through
+`POST /api/crypto-buys` (`app/api/crypto-buys/route.ts`). Each receipt gives the Transaction
+ID, the UTC time, the ₫ paid and the coins received. The buy is dated on that instant's day in
+`APP_TIMEZONE`, so a buy at 20:00 UTC lands the next morning.
+
+- **Which holding.** The ticker ("BTC") is matched against Crypto holdings by name ("BTC",
+  "Bitcoin (BTC)"), by symbol, and by the ticker `symbol_catalog` gives a CoinGecko id
+  (`db.cryptoHoldingsFor`). If no holding matches, or more than one does, the answer is a
+  404/409 and the email is retried. Add the holding, or map the ticker in the script's
+  `CONFIG.cryptoHoldings`.
+- **Booked once.** The id is stored as `transactions.source_ref` (`binance:<id>`, unique,
+  migration `0029`), so a receipt sent again reads back as a duplicate.
+- **No double count with a rule.** A buy already there for the same holding and amount, within
+  a day and not yet tied to a receipt, takes the receipt's units and date instead of a second
+  row being booked (`db.bookReceiptBuy`). That buy is usually a recurring rule's run with no
+  units (or units estimated at the latest close). The holding moves by the difference.
+- **₫ only.** A buy paid in USDT is refused with a 400 and not retried. Money here is whole
+  ₫, and the receipt gives no ₫ rate for it.
+- **Older receipts.** Run `dryRunBackfill`, then `backfillBinance`, once from the script
+  editor. That covers the last ~13 months and is safe to repeat. One run stops after 6
+  minutes. It labels each thread as it goes, so run it again to carry on.
+
+The parser shares the self-check: `node scripts/check-gmail-fund-units.mjs`.
 
 ## Bringing your data across
 

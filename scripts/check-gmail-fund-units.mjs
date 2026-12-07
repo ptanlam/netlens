@@ -55,6 +55,34 @@ assert.strictEqual(read('x@dragoncapital.com.vn', dc.replace('2610160000000', '2
 // The balance rows and the address (which has its own "/" and " - ") are not orders.
 assert.strictEqual(read('x@dragoncapital.com.vn', dc.replace(/<p>19\/10\/2026<\/p>/, '')).length, 0);
 
+// Binance's receipt: the "Binance Purchase Success" email, with its labels in <strong>.
+const bn = `<div style="background:#1e2026;text-align:center;"><img alt="Binance" src="logo.png"></div>
+<h1>Binance Purchase Success</h1>
+<p>Hello, Your purchase of 0.00155013 BTC is successful. Please be aware that the payment cannot be cancelled, recalled, or refunded.</p>
+<p><strong>Transaction details:</strong><br>Name: NGUYEN VAN A<br>Transaction ID: N01826319170571632640120734<br>Date &amp; Time: 2026-12-07 06:07:17 (UTC+0)</p>
+<p><strong>You paid:</strong><br>Amount: 2000000VND<br>Exchange Rate: 1BTC&asymp;1290214369.1174288VND<br>Fee: 0.00000000VND</p>
+<p><strong>You received:</strong><br>Final Amount: 0.00155013BTC</p>
+<p>Don&rsquo;t recognize this activity? Please <a href="#">reset your password</a> and contact <a href="#">customer support</a> immediately.</p>`;
+const binance = 'Binance <do-not-reply@ses.binance.com>';
+const btc = {
+  source: 'binance', ref: 'N01826319170571632640120734', asset: 'BTC',
+  time: '2026-12-07T06:07:17+00:00', amount: 2000000, currency: 'VND', quantity: 0.00155013,
+};
+assert.deepStrictEqual(read(binance, bn), [btc]);
+// A stated offset is kept; thousands separators are read.
+assert.deepStrictEqual(read(binance, bn.replace('(UTC+0)', '(UTC+7)').replace('2000000VND', '2,000,000 VND')),
+  [{ ...btc, time: '2026-12-07T06:07:17+07:00' }]);
+// Paid in another currency: sent as it is, for Netlens to refuse.
+assert.strictEqual(read(binance, bn.replace('2000000VND', '25.5USDT'))[0].currency, 'USDT');
+// The mapped holding goes along.
+vm.runInContext("CONFIG.cryptoHoldings.BTC = 'Bitcoin'", ctx);
+assert.strictEqual(read(binance, bn)[0].instrument, 'Bitcoin');
+vm.runInContext('delete CONFIG.cryptoHoldings.BTC', ctx);
+// Not a success, or not Binance's own domain: nothing.
+assert.strictEqual(read(binance, bn.replace('is successful', 'has failed')).length, 0);
+assert.strictEqual(read('Binance <do-not-reply@binance.com.evil.io>', bn).length, 0);
+assert.strictEqual(read(binance, bn.replace(/Transaction ID: \w+/, '')).length, 0);
+
 assert.strictEqual(read('someone@else.com', vp).length, 0);
 assert.strictEqual(ctx.htmlToText('a&#7871;&#x1EBF;&amp;<b>b</b>\r\n\tc'), 'aếế& b c');
 console.log('ok');

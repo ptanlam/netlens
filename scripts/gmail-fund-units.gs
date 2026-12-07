@@ -1,8 +1,14 @@
 /**
- * Google Apps Script: read fund-purchase confirmation emails and confirm their units in
- * Netlens (POST /api/fund-units). Paste into script.google.com, set the two Script
- * Properties below, run `installTrigger` once. Reads VPBankS and Dragon Capital emails; for
- * another distributor, add a branch to `parse()` and its sender to `CONFIG.query`.
+ * Google Apps Script: read purchase confirmation emails and book them in Netlens. Paste into
+ * script.google.com, set the two Script Properties below, run `installTrigger` once.
+ *
+ * - Fund buys (VPBankS, Dragon Capital): confirm the units of a buy already in Netlens
+ *   (POST /api/fund-units).
+ * - Crypto buys (Binance "Purchase Success"): book the buy, or give its exact coins to the
+ *   recurring rule's run already there (POST /api/crypto-buys). Run `backfillBinance` once to
+ *   book the receipts from before the script was installed.
+ *
+ * For another sender, add a branch to `parse()` and its sender to `CONFIG.senders`.
  *
  * Script Properties (Project Settings → Script Properties) — never in this file:
  *   CF_ACCESS_CLIENT_ID      the Access service token's Client ID
@@ -11,22 +17,50 @@
  */
 const CONFIG = {
   url: 'https://netlens.lamphan.com/api/fund-units',
-  // Only the confirmations: both senders mail other things too, and anything this matches
+  cryptoUrl: 'https://netlens.lamphan.com/api/crypto-buys',
+  // Only the confirmations: every sender mails other things too, and anything this matches
   // that `parse()` can't read is retried (and logged) every run for the whole 14 days.
-  query:
-    'newer_than:14d -label:netlens-done {' +
-    '(from:no-reply@vpbanks.com.vn "Khối lượng CCQ đã khớp") ' +
-    '(from:no_reply_t@mkt.dragoncapital.com.vn subject:"Confirmation Of Subscription")}',
+  window: 'newer_than:14d',
+  binance: '(from:binance.com subject:"Binance Purchase Success")',
+  senders: [
+    '(from:no-reply@vpbanks.com.vn "Khối lượng CCQ đã khớp")',
+    '(from:no_reply_t@mkt.dragoncapital.com.vn subject:"Confirmation Of Subscription")',
+  ],
+  // Ticker → Netlens holding name, only for a ticker Netlens can't place by itself: it matches
+  // a Crypto holding by its name ("BTC", "Bitcoin (BTC)") or its CoinGecko id ("bitcoin").
+  cryptoHoldings: {
+    // BTC: 'Bitcoin',
+  },
   doneLabel: 'netlens-done',
 };
 
 function run() {
+  // Tells Netlens this run happened, so its dashboard can warn when runs stop.
+  post({ heartbeat: true, unread: sendAll(runQuery()) });
+}
+
+/** Run once by hand: books every Binance receipt of the last ~13 months. Safe to repeat,
+ *  since Netlens books each Binance transaction id once. Check `dryRunBackfill` first. */
+function backfillBinance() {
+  sendAll(backfillQuery());
+}
+
+function runQuery() {
+  return CONFIG.window + ' -label:' + CONFIG.doneLabel + ' {' + CONFIG.senders.concat(CONFIG.binance).join(' ') + '}';
+}
+
+function backfillQuery() {
+  return 'newer_than:400d -label:' + CONFIG.doneLabel + ' ' + CONFIG.binance;
+}
+
+/** Send every order in the threads `query` finds; returns how many emails it couldn't read. */
+function sendAll(query) {
   const props = PropertiesService.getScriptProperties();
   const label = GmailApp.getUserLabelByName(CONFIG.doneLabel) || GmailApp.createLabel(CONFIG.doneLabel);
   let unread = 0;
   // Oldest first (search gives newest first): an order without a date pairs with the oldest
   // awaiting buy, so the emails must be handled in the order the buys were made.
-  for (const thread of GmailApp.search(CONFIG.query).reverse()) {
+  for (const thread of GmailApp.search(query).reverse()) {
     let allDone = true;
     for (const message of thread.getMessages()) {
       const orders = parse(message.getFrom(), htmlToText(message.getBody()));
@@ -45,8 +79,7 @@ function run() {
     // A buy not found yet (not entered in Netlens, or its email came early) is retried next run.
     if (allDone) thread.addLabel(label);
   }
-  // Tells Netlens this run happened, so its dashboard can warn when runs stop.
-  post({ heartbeat: true, unread: unread });
+  return unread;
 }
 
 /**
@@ -65,10 +98,39 @@ function htmlToText(html) {
     .replace(/\s+/g, ' ');
 }
 
-/** One email's text (see `htmlToText`) → the orders it confirms: [{ instrument, quantity, amount?, date? }]. */
+/** One email's text (see `htmlToText`) → the orders it confirms: fund units as
+ *  [{ instrument, quantity, amount?, date? }], a crypto buy as [{ source, ref, asset, … }]. */
 function parse(from, body) {
   // NFC so the accented labels below match however the mail encoded them.
   body = body.normalize('NFC');
+
+  // The domain itself or a subdomain (ses., post., mgmt.), never "binance.com.evil.io".
+  if (/[@.]binance\.com>?\s*$/i.test(from)) {
+    // "Your purchase of 0.00155013 BTC is successful … Transaction ID: N0182… Date & Time:
+    // 2026-12-07 06:07:17 (UTC+0) You paid: Amount: 2000000VND Exchange Rate: … Fee: 0VND
+    // You received: Final Amount: 0.00155013BTC". "You paid" is what left your account, fee
+    // and all, so it's the cost; the coins are what arrived. A buy paid in anything but ₫ is
+    // sent anyway and refused by Netlens, which books ₫ only.
+    if (!/Purchase Success/i.test(body) || !/is successful/i.test(body)) return [];
+    const ref = (body.match(/Transaction ID\s*:\s*([A-Za-z0-9]+)/i) || [])[1];
+    const when = body.match(/Date & Time\s*:\s*(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)\s*\(UTC\s*(?:([+-])(\d{1,2})(?::?(\d{2}))?)?\)/i);
+    const paid = body.match(/You paid\s*:\s*Amount\s*:\s*([\d,]+(?:\.\d+)?)\s*([A-Z]{3,5})\b/i);
+    const got = body.match(/You received\s*:\s*Final Amount\s*:\s*([\d,]+(?:\.\d+)?)\s*([A-Z0-9]{2,15})\b/i);
+    if (!ref || !when || !paid || !got) return [];
+    const offset = when[3] ? when[3] + ('0' + when[4]).slice(-2) + ':' + (when[5] || '00') : '+00:00';
+    const asset = got[2].toUpperCase();
+    const order = {
+      source: 'binance',
+      ref: ref,
+      asset: asset,
+      time: when[1] + 'T' + (when[2].length === 5 ? when[2] + ':00' : when[2]) + offset,
+      amount: enNumber(paid[1]),
+      currency: paid[2].toUpperCase(),
+      quantity: enNumber(got[1]),
+    };
+    if (CONFIG.cryptoHoldings[asset]) order.instrument = CONFIG.cryptoHoldings[asset];
+    return [order];
+  }
 
   if (/vpbanks\.com\.vn/i.test(from)) {
     // "…cho kỳ mua ngày 16/10/2026" is the buy's own date, the one Netlens has, so the order
@@ -121,20 +183,27 @@ function isoDate(dmy) {
 
 /** True when the order is settled: confirmed now, or nothing left to do for it. */
 function confirm(order) {
+  if (order.source) {
+    // A crypto buy: 404/409 mean no holding (or two) fits its ticker yet, which you can fix,
+    // so it's retried. 400 is a bad parse or a non-₫ buy; the same email won't read better.
+    const status = post(order, CONFIG.cryptoUrl);
+    return !(status === 404 || status === 409 || status >= 500);
+  }
   const code = post(order);
   if (code === 200) return true;
   if (code === 404) return false;
   return true; // 400/409: a bad parse or already confirmed; retrying the same email won't help.
 }
 
-/** POST `body` to the API and return the status code. Throws when Access turns the token
- *  away, which stops the run, and Apps Script then emails you that the trigger failed. */
-function post(body) {
+/** POST `body` to the API (`url`, else the fund-units one) and return the status code.
+ *  Throws when Access turns the token away, which stops the run, and Apps Script then
+ *  emails you that the trigger failed. */
+function post(body, url) {
   const props = PropertiesService.getScriptProperties();
   const id = (props.getProperty('CF_ACCESS_CLIENT_ID') || '').trim();
   const secret = (props.getProperty('CF_ACCESS_CLIENT_SECRET') || '').trim();
   if (!id || !secret) throw new Error('Set the CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET Script Properties.');
-  const res = UrlFetchApp.fetch(CONFIG.url, {
+  const res = UrlFetchApp.fetch(url || CONFIG.url, {
     method: 'post',
     contentType: 'application/json',
     payload: JSON.stringify(body),
@@ -158,8 +227,8 @@ function post(body) {
 
 /** Test: log what `run` would send from your real inbox, without sending or labelling. An
  *  email it can't read logs the start of its text, the text `parse` has to match. */
-function dryRun() {
-  for (const thread of GmailApp.search(CONFIG.query).reverse()) {
+function dryRun(query) {
+  for (const thread of GmailApp.search(typeof query === 'string' ? query : runQuery()).reverse()) {
     for (const message of thread.getMessages()) {
       const body = htmlToText(message.getBody());
       const orders = parse(message.getFrom(), body);
@@ -167,6 +236,11 @@ function dryRun() {
         (orders.length ? JSON.stringify(orders) : 'NO ORDER, text:\n' + body.slice(0, 2000)));
     }
   }
+}
+
+/** `dryRun` for what `backfillBinance` would send. */
+function dryRunBackfill() {
+  dryRun(backfillQuery());
 }
 
 /** Run once: checks the inbox every 15 minutes. */

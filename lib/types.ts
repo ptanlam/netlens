@@ -102,6 +102,9 @@ export interface Tx {
   quantity: number | null;
   note: string | null;
   created_at: string;
+  /** The broker's id for it when it was booked from a receipt (`binance:<Transaction ID>`),
+   *  else null. What makes a receipt read twice the same buy. Migration `0029`. */
+  source_ref?: string | null;
 }
 
 /**

@@ -330,6 +330,16 @@ request, `masp` as the symbol (`SJC` bars, `N24K` 9999 rings), `giamua` × `pric
 IPs and so not the Worker. The board has no history, so its strategy is `daily`: the live price
 is kept as each day's close (`CONTINUOUS_STRATEGIES`), from the first refresh on.
 
+## Crypto buys from Binance receipts
+
+The Gmail script (`scripts/gmail-fund-units.gs`) also reads Binance's "Purchase Success"
+emails and posts each one to `POST /api/crypto-buys`, which books it with
+`db.bookReceiptBuy`. **A receipt is booked once.** Its id is `transactions.source_ref`
+(migration `0029`, unique). A buy already there for the same holding and amount, within a day
+and with no ref yet (a recurring rule's run), takes the receipt's exact units instead of a
+second row being booked. The ticker finds the holding through `db.cryptoHoldingsFor`. Only
+₫ buys are booked. Details: [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md#binance-receipts).
+
 ## Holding symbols are searched, not remembered
 
 The holding form's Symbol field is an autocomplete (`components/symbol-autocomplete.tsx`):
