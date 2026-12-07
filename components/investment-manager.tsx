@@ -377,6 +377,14 @@ export function InvestmentManager({
                   </span>
                 </div>
                 <div className="flex shrink-0 items-baseline gap-3 font-mono whitespace-nowrap tabular-nums max-sm:flex-col max-sm:items-end max-sm:gap-0.5">
+                  {/* What went in, beside what it's worth now. Only while it's real money in:
+                      a type sold out at a profit has a negative net cost, which isn't one. On a
+                      phone it drops under the P&L so the value still leads the stack. */}
+                  {group.cost > 0 && (
+                    <span className="text-caption text-faint max-sm:order-last">
+                      Cost <Amt>{fmtVND(group.cost)}</Amt>
+                    </span>
+                  )}
                   <span data-amount className="text-body-sm">{fmtVND(group.value)}</span>
                   <span className={cn("text-caption", group.pnl >= 0 ? "text-accent-brand" : "text-destructive")}>
                     <Amt>{group.pnl >= 0 ? "+" : ""}{fmtVND(group.pnl)}</Amt>
