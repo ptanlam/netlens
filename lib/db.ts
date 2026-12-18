@@ -1321,9 +1321,10 @@ export function expectedUnitsWindow(purchaseDate: string): [string, string] {
   return [isoOf(addBusinessDays(purchaseDate, 1)), isoOf(addBusinessDays(purchaseDate, 2))];
 }
 
-export async function setTransactionQuantity(
-  id: number, quantity: number, addToHoldings: boolean,
-): Promise<boolean> {
+/** Give a transaction the units it was saved without, and add them to its holding: a
+ *  holding's quantity only moves through a transaction, so these were never in it. A holding
+ *  with no quantity of its own is left as it is (there is no running total to add to). */
+export async function setTransactionQuantity(id: number, quantity: number): Promise<boolean> {
   const tx = await getTransaction(id);
   if (!tx) return false;
   // Units are typed unsigned; a sale's leave the holding, so they're stored negative, the
@@ -1333,12 +1334,10 @@ export async function setTransactionQuantity(
   // script, a double-clicked Save) must not add its units to the holding twice.
   const { changes } = await q("UPDATE transactions SET quantity=? WHERE id=? AND quantity IS NULL").run(quantity, id);
   if (!changes) return false;
-  if (addToHoldings) {
-    const inst = await getInstrument(tx.instrument);
-    if (inst && inst.quantity != null)
-      await q(`UPDATE instruments SET quantity = ROUND(quantity + ?, ${UNIT_DP}), updated_at=? WHERE name=?`)
-        .run(quantity, nowIso(), tx.instrument);
-  }
+  const inst = await getInstrument(tx.instrument);
+  if (inst && inst.quantity != null)
+    await q(`UPDATE instruments SET quantity = ROUND(quantity + ?, ${UNIT_DP}), updated_at=? WHERE name=?`)
+      .run(quantity, nowIso(), tx.instrument);
   // Units, not amount — but `buildDaily` prices a holding by its units, so every day from
   // this transaction on is repriced.
   await bumpHistory();

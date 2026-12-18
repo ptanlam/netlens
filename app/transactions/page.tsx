@@ -61,22 +61,12 @@ export default async function TransactionsPage({
       tx,
       window: db.expectedUnitsWindow(tx.date),
       estUnits: inst?.last_price ? Number((tx.amount / inst.last_price).toFixed(2)) : null,
-      hasHoldingQty: inst?.quantity != null,
-      addByDefault: inst?.quantity != null,
     };
   });
 
   // Any buy or sell of a priced, non-fund holding saved without units (a stock or coin
   // typed as an amount only). Same panel, same Save.
-  // Whether its units are already in the holding's quantity can't be known for sure: they
-  // are not if that quantity is exactly the sum of the units the transactions do carry,
-  // which is what "only a transaction moves it" leaves behind. Otherwise it was set by
-  // hand at some point, likely with these units in it, so adding them is left unticked.
-  const knownUnits = new Map<string, number>();
-  for (const t of txs)
-    if (t.quantity != null) knownUnits.set(t.instrument, (knownUnits.get(t.instrument) ?? 0) + t.quantity);
   const missing: PendingRow[] = missingTxs.map((tx) => {
-    const inst = instrumentByName.get(tx.instrument);
     // The close it's being priced at now, so "est." is what the app already assumes. Not
     // for a metal: that close is the buy-back price, which would invent metal.
     const est = tx.asset_type !== METALS && tx.px_at ? Math.abs(tx.amount) / tx.px_at : null;
@@ -84,9 +74,6 @@ export default async function TransactionsPage({
       tx,
       window: null,
       estUnits: est == null ? null : Number(est.toPrecision(6)),
-      hasHoldingQty: inst?.quantity != null,
-      addByDefault:
-        inst?.quantity != null && Math.abs(inst.quantity - (knownUnits.get(tx.instrument) ?? 0)) < 1e-6,
     };
   });
 

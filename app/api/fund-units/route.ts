@@ -60,8 +60,7 @@ export async function POST(request: Request) {
   if (!tx)
     return NextResponse.json({ error: `No buy of ${instrument} is awaiting units.` }, { status: 404 });
 
-  // Always into the holding, as the panel's confirmations are.
-  const res = await setTxQty(tx.id, quantity, true);
+  const res = await setTxQty(tx.id, quantity);
   if (!res.ok) return NextResponse.json({ error: res.message }, { status: 409 });
 
   return NextResponse.json({

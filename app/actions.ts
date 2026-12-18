@@ -140,9 +140,9 @@ export async function deleteTxs(ids: number[]) {
   return { ok: true, message: `${count(n, "transaction")} deleted.` };
 }
 
-export async function setTxQty(id: number, quantity: number, addToHoldings: boolean) {
+export async function setTxQty(id: number, quantity: number) {
   if (!Number.isFinite(quantity) || quantity <= 0) return { ok: false, message: "Enter a positive number of units." };
-  const ok = await db.setTransactionQuantity(id, quantity, addToHoldings);
+  const ok = await db.setTransactionQuantity(id, quantity);
   revalidateAll();
   return { ok, message: ok ? "Units saved." : "Not found, or already confirmed." };
 }
