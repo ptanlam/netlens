@@ -963,13 +963,15 @@ export async function setInstrumentLogo(name: string, data: string | null) {
 export type RuleWrite = Pick<
   RecurringRule,
   | "kind" | "instrument" | "asset_type" | "amount" | "quantity" | "freq" | "cron" | "start_date" | "note"
-  | "saving_id" | "bank" | "rate" | "term" | "term_unit" | "interest_type" | "goal_id" | "add_units"
+  | "saving_id" | "bank" | "rate" | "term" | "term_unit" | "interest_type" | "goal_id"
 >;
 
 const RULE_COLUMNS = [
   "kind", "instrument", "asset_type", "amount", "quantity", "freq", "cron", "start_date", "note",
-  "saving_id", "bank", "rate", "term", "term_unit", "interest_type", "goal_id", "add_units",
+  "saving_id", "bank", "rate", "term", "term_unit", "interest_type", "goal_id",
 ] as const;
+// `recurring_rules.add_units` (migration 0028) is left in place, unused: a rule booking its
+// own units at the latest price was a misreading. A fund run awaits its confirmed units.
 
 function ruleArgs(r: RuleWrite): Bind[] {
   return RULE_COLUMNS.map((c) =>
@@ -1068,15 +1070,10 @@ export async function materializeRecurring(): Promise<number> {
     const sell = rule.quantity != null ? await sellPriceOf(rule.instrument) : null;
     // No price, no run: last_run stays put, so the next page load tries again.
     if (rule.quantity != null && sell == null) continue;
-    // shortcut: "always add to holding" prices every run, backfills too, at the holding's
-    // latest price; a fund's confirmed units differ a little — edit the transaction if so.
-    // No price yet: the run awaits units as usual.
-    const px = rule.quantity == null && rule.add_units ? (await getInstrument(rule.instrument))?.last_price : null;
-    const units = rule.quantity ?? (px ? roundUnits(rule.amount / px) : null);
     let last: Date | null = null;
     for (const occ of due) {
       await addTransaction(isoOf(occ), rule.asset_type, rule.instrument,
-        sell != null ? rule.quantity! * sell : rule.amount, units, rule.note ?? "Auto-DCA");
+        sell != null ? rule.quantity! * sell : rule.amount, rule.quantity, rule.note ?? "Auto-DCA");
       last = occ;
       inserted += 1;
     }

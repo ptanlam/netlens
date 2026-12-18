@@ -60,9 +60,8 @@ export async function POST(request: Request) {
   if (!tx)
     return NextResponse.json({ error: `No buy of ${instrument} is awaiting units.` }, { status: 404 });
 
-  // The same default the panel's "add to holding" box starts with.
-  const inst = await db.getInstrument(tx.instrument);
-  const res = await setTxQty(tx.id, quantity, inst?.quantity != null);
+  // Always into the holding, as the panel's confirmations are.
+  const res = await setTxQty(tx.id, quantity, true);
   if (!res.ok) return NextResponse.json({ error: res.message }, { status: 409 });
 
   return NextResponse.json({

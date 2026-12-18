@@ -20,7 +20,8 @@ export interface PendingRow {
   window: [string, string] | null;
   estUnits: number | null;
   hasHoldingQty: boolean;
-  /** Whether "add to holding" starts ticked — see `app/transactions/page.tsx`. */
+  /** Whether "add to holding" starts ticked — see `app/transactions/page.tsx`. A fund
+   *  confirmation has no box: its units are always added to the holding. */
   addByDefault: boolean;
 }
 
@@ -28,6 +29,9 @@ function PendingItem({ row }: { row: PendingRow }) {
   const [pending, startTransition] = React.useTransition();
   const [units, setUnits] = React.useState(row.estUnits?.toString() ?? "");
   const [addToHoldings, setAddToHoldings] = React.useState(row.addByDefault);
+  // A fund buy awaiting its confirmation was never in the holding's units, so confirming it
+  // always adds them. Only a row missing units may already be counted in a hand-set quantity.
+  const confirming = row.window != null;
   const id = `units-${row.tx.id}`;
 
   return (
@@ -58,7 +62,7 @@ function PendingItem({ row }: { row: PendingRow }) {
             className="font-mono tabular-nums sm:w-32"
           />
         </div>
-        {row.hasHoldingQty && (
+        {row.hasHoldingQty && !confirming && (
           <label className="flex h-10 shrink-0 items-center gap-2 text-caption text-muted-foreground">
             <Checkbox checked={addToHoldings} onCheckedChange={setAddToHoldings} />
             add to holding
@@ -69,7 +73,7 @@ function PendingItem({ row }: { row: PendingRow }) {
           disabled={pending || !units || Number(units) <= 0}
           onClick={() =>
             startTransition(async () => {
-              const res = await setTxQty(row.tx.id, Number(units), addToHoldings);
+              const res = await setTxQty(row.tx.id, Number(units), confirming || addToHoldings);
               if (res.ok) toast.success(res.message);
               else toast.error(res.message);
             })
@@ -126,7 +130,7 @@ export function PendingUnitsCard({ pending, missing }: { pending: PendingRow[]; 
       <Collapsible.Panel>
         {pending.length > 0 && (
           <Group
-            intro="Fund purchases confirm T+1 / T+2 business days. Enter the units from your confirmation email."
+            intro="Fund purchases confirm T+1 / T+2 business days. Enter the units from your confirmation email; they're added to the holding."
             rows={pending}
           />
         )}
