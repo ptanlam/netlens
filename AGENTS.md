@@ -83,6 +83,13 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 
 `lib/savings.ts` holds the shared interest maths over an `Accruing` shape (`{principal, rate, start_date, term_months, interest_type}`). Savings deposits and debts both use `currentValue` / `maturityValue` / `summarize` / `isMatured`. A debt with `term_months <= 0` is **revolving** (credit card): open-ended, never matures. An **archived** deposit (`savings.archived_date`, set when you've withdrawn it) is out of net worth, goals and the forecast because `listSavings()` hides it by default; the Savings page passes `true`, since its history still happened. **Top-ups and withdrawals** are dated rows in `saving_movements` (signed, + in / − out), attached to each `Saving` by `listSavings`/`getSaving` as `movements`. `currentValue` treats each as its own tranche at the deposit's rate up to maturity, so every caller of it values them without knowing; measure interest against `netPrincipal`, not `principal` (self-check: `node scripts/check-savings.mjs`). Deposits don't count toward the streak, which counts only investment buys. A **rollover** (`savings.rolled_from`, set from the deposit form, which archives the old deposit) counts only the principal above the old deposit's payout (`freshPrincipal`), so the same money doesn't count twice. A deposit with **auto-rollover** (`savings.auto_rollover`, migration `0027`) does that by itself: `materializeRollovers` (run by `materializeRecurring`) opens a new deposit of its whole payout (`rolloverOf`) on the same terms, rate and earmark, dated the maturity day, and archives the old one; a deposit left for several terms catches up one renewal per pass. The dashboard **Net worth = investments + savings + fund cash − debts** (`components/net-worth.tsx`).
 
+**Net worth over time** (`lib/net-worth.ts`, drawn by `components/net-worth-chart.tsx`; self-check:
+`node scripts/check-net-worth.mjs`) rebuilds that figure for every past day in the browser, from the
+P&L history plus the dated rows in `GoalWorld`. Nothing is stored. The dashboard also passes it the
+**closed** items (withdrawn deposits, settled debts), which count up to the day *before* they closed,
+so a rollover's old and new deposit never overlap. Its last point is the panel's own figure. Holdings
+with no transactions have no dates, so they're carried flat at today's value.
+
 ## Prices refresh on the server, on one clock
 
 **A browser never fetches prices on a timer.** The cron in `custom-worker.ts` is the only

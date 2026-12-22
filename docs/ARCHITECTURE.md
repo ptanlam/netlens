@@ -35,6 +35,7 @@ Pure, dependency-free logic (safe to import from client components) lives in
 | `lib/realestate.ts` | Land valuation from nearby comps + an optional area index. Pure; see AGENTS.md "Real estate". |
 | `lib/goals.ts` | Goal progress + the forward projection. Pure; reads a `GoalWorld` gathered by `db.buildGoalWorld()`. |
 | `lib/settings.ts` | `SETTINGS_SECTIONS` — the settings rail, shared server/client. |
+| `lib/net-worth.ts` | Net worth on every past day, from the P&L series plus dated deposits, debts and fund cash. |
 | `lib/pnl.ts` | Reconstructs the daily P&L series from transactions + `price_history`. |
 | `lib/prices.ts` | Live/historical price fetching (CoinGecko, Yahoo, fmarket, VCBF). Never throws; collects errors. |
 | `lib/format.ts` | `fmtVND` (₫ with `.` thousands), `fmtMil` (axis short form: `40mil`), `MONTHS`. |
@@ -46,6 +47,7 @@ Pure, dependency-free logic (safe to import from client components) lives in
 | `components/investment-manager.tsx` | `/investments`: KPIs and the holdings list, grouped by asset type. |
 | `components/transactions-view.tsx` | `/transactions`: date window, filters, tiles, both capital-deployed charts, the table. |
 | `components/net-worth.tsx` | Net worth = investments + savings − debts panel. |
+| `components/net-worth-chart.tsx` | Net worth over time, drawn with `ValueOverTime`. |
 | `components/nav.tsx` | `LINKS` array → desktop nav + mobile side-drawer. |
 | `custom-worker.ts` | Worker entrypoint: hands every request to the Next.js app, and runs the price cron — the only thing that refreshes prices on a schedule. No auth of its own. |
 

@@ -8,6 +8,8 @@ import type { InstrumentOption } from "@/components/tx-form";
 import type { Goal, LivePayload, Payload } from "@/lib/types";
 import { fmtSigned, fmtVND, MONTHS } from "@/lib/format";
 import { NetWorthPanel } from "@/components/net-worth";
+import { NetWorthChart } from "@/components/net-worth-chart";
+import type { ClosedItems } from "@/lib/net-worth";
 import { GoalStrip } from "@/components/goal-strip";
 import { StreakCard } from "@/components/streak-card";
 import type { Streak } from "@/lib/score";
@@ -37,6 +39,7 @@ export function DashboardCharts({
   alerts,
   goalRows,
   world,
+  closed,
   streak,
   historyStamp,
   instruments,
@@ -51,6 +54,8 @@ export function DashboardCharts({
   alerts: DashboardAlert[];
   goalRows: Goal[];
   world: GoalWorld;
+  /** Withdrawn deposits and settled debts: out of net worth now, but part of its history. */
+  closed: ClosedItems;
   /** Finished on the server — nothing a price tick does can move it. Null when no monthly
    *  commitment is set, which the card renders as its own empty state. */
   streak: Streak | null;
@@ -180,8 +185,8 @@ export function DashboardCharts({
       <SummaryCards stats={kpis} />
 
       {/* The body is a two-column grid whose rows pair panels of similar height: the
-          streak with the quick actions, the portfolio chart with the goals. The P&L calendar
-          (the tall one) spans the full width at the foot. Before, the two columns ran
+          streak with the quick actions, the portfolio chart with the goals. Net worth over time
+          spans the full width between them, and the P&L calendar (the tall one) spans the full width at the foot. Before, the two columns ran
           independently and the rail ran out a screen and a half before the charts did,
           leaving a tall empty strip down the right.
           A container query on the grid itself, not a viewport breakpoint: the sidebar is
@@ -207,15 +212,29 @@ export function DashboardCharts({
           <div className="@4xl:order-1 @4xl:col-span-2">
             <StreakCard streak={streak} />
           </div>
-          <div className={cn("@4xl:order-3", goals.length > 0 ? "@4xl:col-span-2" : "@4xl:col-span-3")}>
+          <div className="@4xl:order-3 @4xl:col-span-3">
+            <NetWorthChart
+              series={series}
+              holdings={holdingSeries}
+              error={seriesError}
+              portfolio={figures.portfolio}
+              world={world}
+              closed={closed}
+              investments={figures.portfolioTotal}
+              savings={savings}
+              funds={funds}
+              debts={debts}
+            />
+          </div>
+          <div className={cn("@4xl:order-4", goals.length > 0 ? "@4xl:col-span-2" : "@4xl:col-span-3")}>
             <PortfolioChart series={series} asOf={asOf} error={seriesError} />
           </div>
           {goals.length > 0 && (
-            <div className="@4xl:order-4">
+            <div className="@4xl:order-5">
               <GoalStrip goals={goals} />
             </div>
           )}
-          <div className="@4xl:order-5 @4xl:col-span-3">
+          <div className="@4xl:order-6 @4xl:col-span-3">
             <PnlCalendar series={series} holdings={holdingSeries} error={seriesError} />
           </div>
         </div>

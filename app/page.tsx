@@ -38,13 +38,13 @@ export default async function Dashboard() {
   // Everything below is independent, so it goes out as one fan-out rather than eight
   // sequential round trips. On better-sqlite3 that ordering was free; on D1 each call is
   // a network hop, and in series they were the slowest thing on the page.
-  const [payload, pending, savings, debtPayments, debts, fundsCash, goalRows, trades, historyStamp, instruments, predictions] =
+  const [payload, pending, savings, debtPayments, allDebts, fundsCash, goalRows, trades, historyStamp, instruments, predictions] =
     await Promise.all([
       db.buildPayload(),
       db.pendingFundUnits(),
       db.listSavings(true),
       db.listDebtPayments(),
-      db.listDebts(),
+      db.listDebts(true),
       db.fundsCashTotal(),
       db.listGoals(),
       db.tradesByMonth(),
@@ -78,7 +78,8 @@ export default async function Dashboard() {
     list.push(c);
     chargesByDebt.set(c.debt_id, list);
   }
-  const debtsValue = debts.reduce(
+  // Settled debts owe nothing now; they're read only for the net-worth chart's past.
+  const debtsValue = allDebts.filter((d) => d.archived === 0).reduce(
     (a, d) => a + debtOwed(d, paymentsByDebt.get(d.id) ?? [], new Date(), chargesByDebt.get(d.id) ?? []),
     0,
   );
@@ -132,6 +133,10 @@ export default async function Dashboard() {
       alerts={alerts}
       goalRows={goalRows}
       world={world}
+      closed={{
+        savings: savings.filter((s) => s.archived_date),
+        debts: allDebts.filter((d) => d.archived !== 0),
+      }}
       streak={streakView}
       historyStamp={historyStamp}
       instruments={options}

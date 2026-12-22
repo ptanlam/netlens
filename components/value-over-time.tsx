@@ -22,6 +22,8 @@ export interface SeriesPoint {
   /** Interest charged over the whole life to that date — including interest already
    *  repaid, which has left `v`. Only equals `v - base` when nothing has been repaid. */
   interest?: number;
+  /** What `v` is made of, listed under it in the tooltip. For a total with no interest split. */
+  parts?: { label: string; value: number }[];
 }
 
 /**
@@ -102,7 +104,8 @@ function axisFmt(max: number): (v: number) => string {
 
 /**
  * A headline "over time" line chart driven by a date-range picker. `series` is the
- * full daily (ascending) series; the picker slices it. Shared by Savings and Debts.
+ * full daily (ascending) series; the picker slices it. Shared by Savings, Debts and the
+ * dashboard's net worth.
  */
 export function ValueOverTime({
   title,
@@ -265,7 +268,7 @@ function ChartSvg({
   // thousands) to a column of "0mil" — so the unit follows the size of the series. It
   // follows the *visible* one: a window over an early stretch re-scales the axis to it.
   const fmtTick = React.useMemo(
-    () => axisFmt(Math.max(1, ...rows.map((p) => p.v))),
+    () => axisFmt(Math.max(1, ...rows.map((p) => Math.abs(p.v)))),
     [rows],
   );
 
@@ -334,6 +337,7 @@ function ChartSvg({
                       { label: bandLabel, value: `+${fmtVND(p.v - baseOf(p))}`, color: bandFill ?? areaFill },
                     ]
                   : []),
+                ...(p.parts ?? []).map((x) => ({ label: x.label, value: fmtVND(x.value) })),
               ],
             };
           },
