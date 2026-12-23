@@ -66,6 +66,35 @@ await check("two page loads at once book a buy rule's run once", async () => {
   assert.equal(await db.materializeRecurring(), 0);
 });
 
+await check("resuming a paused rule skips the runs it missed", async () => {
+  const rule = (instrument, start_date) => db.addRecurring({
+    kind: "buy", instrument, asset_type: "Funds", amount: 1_000_000, quantity: null, freq: "daily", cron: null, start_date,
+    note: null, saving_id: null, bank: null, rate: null, term: null, term_unit: null, interest_type: null, goal_id: null,
+  });
+  const dates = (name) => sql.prepare("SELECT date FROM transactions WHERE instrument=? ORDER BY date").all(name).map((r) => r.date);
+  const id = (name) => one("SELECT id FROM recurring_rules WHERE instrument=?", name).id;
+  await rule("One", daysAgo(10));
+  await rule("Bulk", daysAgo(10));
+  await rule("Later", daysAgo(-5));
+  await rule("Running", daysAgo(2));
+  // Paused since the run ten days ago; "Later" was paused before it ever started.
+  sql.prepare("UPDATE recurring_rules SET active=0, last_run=? WHERE instrument IN ('One', 'Bulk')").run(daysAgo(10));
+  sql.exec("UPDATE recurring_rules SET active=0 WHERE instrument='Later'");
+  await db.toggleRecurring(id("One"));
+  // A rule that was already running loses nothing to a bulk resume.
+  await db.setRecurringActive([id("Bulk"), id("Later"), id("Running")], true);
+  await db.materializeRecurring();
+  assert.deepEqual(dates("One"), [today]);
+  assert.deepEqual(dates("Bulk"), [today]);
+  assert.deepEqual(dates("Later"), []);
+  assert.deepEqual(dates("Running"), [daysAgo(2), daysAgo(1), today]);
+  // Pausing and resuming again the same day doesn't book today twice.
+  await db.toggleRecurring(id("One"));
+  await db.toggleRecurring(id("One"));
+  await db.materializeRecurring();
+  assert.deepEqual(dates("One"), [today]);
+});
+
 await check("a new holding's first confirmed units become its quantity", async () => {
   await db.addInstrument("Fund B", "Funds", "manual", null, null, null);
   await db.addTransaction(today, "Funds", "Fund B", 2_000_000, null);

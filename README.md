@@ -43,7 +43,7 @@ pnpm build && pnpm start
   revolving), estimated amount owed. Cards also take **charges** (dated purchases with a
   category), a credit limit and a statement day: the Card usage panel shows utilisation,
   spend this statement vs last, six months of spending and this month's categories
-- `/recurring` — auto-DCA rules (daily to yearly, pause/resume, backfilled on load)
+- `/recurring` — auto-DCA rules (daily to yearly, pause/resume, backfilled on load; a pause skips its runs)
 - `GET /export.csv`, `GET /api/pnl-history`, `GET /healthz`
 
 ## Contributing / agents

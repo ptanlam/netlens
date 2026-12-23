@@ -1018,8 +1018,20 @@ export async function setRecurringAmounts(rows: [number, number][]) {
   await db().batch(rows.map(([id, amount]) => stmt.bound(Math.round(amount), id)));
 }
 
+/** What `last_run` becomes on resume, bound with `yesterdayIso()`: a pause skips the runs that
+ *  fell in it, so a rule carries on from today (a run due today still books). It only moves
+ *  forward, and a rule that wasn't paused keeps its own. */
+const RESUMED_LAST_RUN = "CASE WHEN active=0 THEN MAX(COALESCE(last_run, ''), ?) ELSE last_run END";
+
+function yesterdayIso(): string {
+  const d = dateOf(todayIso());
+  d.setDate(d.getDate() - 1);
+  return isoOf(d);
+}
+
 export async function toggleRecurring(id: number) {
-  await q("UPDATE recurring_rules SET active = 1 - active WHERE id=?").run(id);
+  await q(`UPDATE recurring_rules SET last_run = ${RESUMED_LAST_RUN}, active = 1 - active WHERE id=?`)
+    .run(yesterdayIso(), id);
 }
 
 export async function deleteRecurring(id: number) {
@@ -1028,8 +1040,10 @@ export async function deleteRecurring(id: number) {
 
 /** Bulk pause / resume, in one batch. */
 export async function setRecurringActive(ids: number[], active: boolean) {
-  const stmt = q("UPDATE recurring_rules SET active=? WHERE id=?");
-  await db().batch(ids.map((id) => stmt.bound(active ? 1 : 0, id)));
+  const stmt = active
+    ? q(`UPDATE recurring_rules SET last_run = ${RESUMED_LAST_RUN}, active=1 WHERE id=?`)
+    : q("UPDATE recurring_rules SET active=0 WHERE id=?");
+  await db().batch(ids.map((id) => (active ? stmt.bound(yesterdayIso(), id) : stmt.bound(id))));
 }
 
 /** Bulk delete, in one batch. What the rules already booked stays. */

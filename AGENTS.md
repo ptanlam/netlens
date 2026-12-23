@@ -76,6 +76,8 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
   delete, the row's own icon is hidden) use it; each bulk server
   action takes an id list, sanitises it with `idList`, and writes one `batch()`. Bulk state
   changes only touch rows whose state actually changes, so an earlier settle/cancel date is kept.
+- **A paused rule skips the runs it misses.** Resuming moves `last_run` up to yesterday
+  (`RESUMED_LAST_RUN`), so only a run due today or later books. An active rule still backfills on load.
 - **Booking due runs is guarded.** Page loads run `materializeRecurring` concurrently, so each rule's
   rows and its `last_run` go in one batch guarded by `RULE_UNCHANGED` (self-check, against the real
   migrations: `node scripts/check-db.mjs`).
