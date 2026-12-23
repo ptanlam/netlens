@@ -98,8 +98,8 @@ export function PortfolioChart({
 
   const minDate = series?.length ? series[0].date : "";
   const maxDate = series?.length ? series[series.length - 1].date : "";
-  // The year to date, matching the preset of that name so its pill reads as active on
-  // arrival — including on a series that starts this year, where the window is clamped to
+  // The last twelve months, matching the 1Y preset so its pill reads as active on
+  // arrival — including on a series under a year old, where the window is clamped to
   // the first point and so is also the whole of it.
   const fallback = defaultWindow(minDate, maxDate);
   const from = range?.from ?? fallback.from;

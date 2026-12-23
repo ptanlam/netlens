@@ -13,7 +13,7 @@ import { readMasked } from "@/lib/mask";
 import { sparkPaths } from "@/components/net-worth";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { PanelHead } from "@/components/panel-head";
-import { yearStart } from "@/components/date-range";
+import { DEFAULT_RANGE_MONTHS, shiftMonths } from "@/components/date-range";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -407,9 +407,9 @@ export function HoldingsListCard({
   // Per-holding P&L for the row sparks, keyed by name. Built once for all rows rather than
   // re-scanned per row — the series is one pass over every day either way.
   //
-  // The year to date, one point per month: the running sum of each day's P&L at every
-  // month's close, from zero on 1 January. The same window the date-range control opens on
-  // (YTD, counted from the newest day in the series) at the Monthly bucket the over-time
+  // The last twelve months, one point per month: the running sum of each day's P&L at every
+  // month's close, from zero a year ago. The same window the date-range control opens on
+  // (1Y, counted from the newest day in the series) at the Monthly bucket the over-time
   // charts open on.
   //
   // P&L rather than value: value rises with every buy, so a position you kept adding to drew
@@ -418,7 +418,7 @@ export function HoldingsListCard({
   const sparks = React.useMemo(() => {
     const out = new Map<string, number[]>();
     if (!holdingSeries || holdingSeries.length === 0) return out;
-    const since = yearStart(holdingSeries[holdingSeries.length - 1].date);
+    const since = shiftMonths(holdingSeries[holdingSeries.length - 1].date, -DEFAULT_RANGE_MONTHS);
     // Per holding: running P&L, and month → that running sum on the month's last day. The
     // series is in date order, so overwriting leaves each month on its close.
     const cum = new Map<string, number>();
@@ -458,7 +458,7 @@ export function HoldingsListCard({
     <div className="flex h-full flex-col card-surface panel-body">
       <PanelHead
         title="Top holdings"
-        info="Every position with a value or a realised move, largest first — as many at a time as the panel has room for. The full list, grouped by asset type, is below. The spark is that holding's gain or loss this year, month by month (buys and sells don't move it); the second figure is its total gain or loss against cost."
+        info="Every position with a value or a realised move, largest first — as many at a time as the panel has room for. The full list, grouped by asset type, is below. The spark is that holding's gain or loss over the last 12 months, month by month (buys and sells don't move it); the second figure is its total gain or loss against cost."
         className="mb-3"
       />
 

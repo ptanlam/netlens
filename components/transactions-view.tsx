@@ -97,7 +97,7 @@ export function TransactionsView({
   const year = today.slice(0, 4);
   const minDate = txs.length ? txs.reduce((m, t) => (t.date < m ? t.date : m), txs[0].date) : `${year}-01-01`;
 
-  // Opens on the year to date — or on everything, when activity only started this year.
+  // Opens on the last twelve months — or on everything, when activity started since.
   // Seeded once: `today` and `minDate` don't move within a mount.
   //
   // Arriving pre-filtered to one holding is the exception, and it has to be: a position you

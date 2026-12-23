@@ -155,7 +155,7 @@ export function ForecastView({
   today: string;
   portfolioReturns: PortfolioReturns;
 }) {
-  const [horizon, setHorizon] = React.useState<number>(24);
+  const [horizon, setHorizon] = React.useState<number>(12);
   // Opt-in every visit, and never remembered. A rate left switched on from last week would
   // quietly become the number you think the app is telling you.
   const [rate, setRate] = React.useState<number>(0);

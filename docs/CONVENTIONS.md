@@ -70,8 +70,9 @@
 - Every "over time" panel takes its window from `<DateRange from to min max onChange>`
   (`components/date-range.tsx`) — 1M/3M/YTD/1Y/All plus the two dates spelled out. `max` is the
   anchor the presets count back from, so pass the newest point you actually hold, not today.
-  Seed the window with `defaultWindow(min, max)`: every panel opens on **YTD**, and the YTD pill
-  stays lit even when the data starts this year and the window is also "All".
+  Seed the window with `defaultWindow(min, max)`: every panel opens on **1Y**, and the 1Y pill
+  stays lit even when the data is under a year old and the window is also "All". The Forecast's
+  horizon picker opens on 1Y too.
   Three panels had hand-rolled this and the copies had already drifted.
 - **Chips are `<Badge>`, and the variant is a matter of meaning, not taste.** `variant="tag"`
   is a *kind* — "Funds", "Credit", "Sinking fund", an asset type. It's the 7px corner on

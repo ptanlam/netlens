@@ -158,8 +158,8 @@ export function ValueOverTime({
   const minDate = series.length ? series[0].date : "";
   const maxDate = series.length ? series[series.length - 1].date : "";
 
-  // The year to date rather than the whole history: a deposit ladder or a debt run going back
-  // years compresses this year — the part you can still act on — into the right-hand inch.
+  // The last twelve months rather than the whole history: a deposit ladder or a debt run going
+  // back years compresses the part you can still act on into the right-hand inch.
   const initial = defaultWindow(minDate, maxDate);
   const [from, setFrom] = React.useState(initial.from);
   const [to, setTo] = React.useState(initial.to);

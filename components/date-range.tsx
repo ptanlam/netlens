@@ -18,7 +18,7 @@ export function shiftMonths(iso: string, delta: number): string {
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
-/** What the 1Y preset reaches back. */
+/** What the 1Y preset reaches back, and the window every panel opens on. */
 export const DEFAULT_RANGE_MONTHS = 12;
 
 /** 1 January of `iso`'s year — where the YTD preset starts. */
@@ -27,23 +27,20 @@ export function yearStart(iso: string): string {
 }
 
 /**
- * The window a panel opens on: the year to date, or all of it when the data starts later
- * than 1 January. Shared rather than seeded per panel — the three callers each had their own
- * idea of the default and had already drifted apart (two on YTD, one on All).
+ * The window a panel opens on: the last twelve months, or all of it when the data starts
+ * later than that. Shared rather than seeded per panel — the callers each had their own idea
+ * of the default and had already drifted apart.
  *
- * YTD rather than the last twelve months because it's the window the year's own figures
- * (this year's P&L, the streak, the goals) are already read against.
- *
- * Clamped to the first data point: on a series that starts this year the window is the whole
- * of it, and `DateRange` still lights the YTD pill for it, since that is the window you asked
- * for — it just happens to hold all the data there is. Empty in, empty out — the dashboard's series is fetched after mount, and there is no
- * window to compute before it arrives.
+ * Clamped to the first data point: on a series under a year old the window is the whole of
+ * it, and `DateRange` still lights the 1Y pill for it, since that is the window you asked
+ * for — it just happens to hold all the data there is. Empty in, empty out — the dashboard's
+ * series is fetched after mount, and there is no window to compute before it arrives.
  */
 export function defaultWindow(min: string, max: string): { from: string; to: string } {
   const anchor = max || min;
   if (!anchor) return { from: min, to: max };
-  const ytd = yearStart(anchor);
-  return { from: ytd > min ? ytd : min, to: max };
+  const from = shiftMonths(anchor, -DEFAULT_RANGE_MONTHS);
+  return { from: from > min ? from : min, to: max };
 }
 
 /**
@@ -76,7 +73,7 @@ export function DateRange({
   className?: string;
 }) {
   const anchor = max || min;
-  // Each preset is clamped to `min`, the same way `defaultWindow` clamps YTD: a preset that
+  // Each preset is clamped to `min`, the same way `defaultWindow` is: a preset that
   // reaches back past the first data point shows exactly what "All" shows.
   const presets = React.useMemo(
     () =>
@@ -94,12 +91,12 @@ export function DateRange({
 
   // Clamping means several presets can describe the same window — on a series that starts
   // this year, YTD, 1Y and All all do. Exactly one pill reads as active: the one you clicked,
-  // while the window is still on it; otherwise YTD, the window every panel opens on
+  // while the window is still on it; otherwise 1Y, the window every panel opens on
   // (`defaultWindow`), when it matches; otherwise the first that does.
   const [picked, setPicked] = React.useState<string | null>(null);
   const matches = presets.filter((p) => from === p.from && to === max).map((p) => p.label);
   const active =
-    picked && matches.includes(picked) ? picked : matches.includes("YTD") ? "YTD" : (matches[0] ?? null);
+    picked && matches.includes(picked) ? picked : matches.includes("1Y") ? "1Y" : (matches[0] ?? null);
 
   // Fixed height, not padding: a date field derives a different intrinsic height from the
   // same padding as the pills it sits beside.
