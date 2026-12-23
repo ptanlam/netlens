@@ -76,6 +76,9 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
   delete, the row's own icon is hidden) use it; each bulk server
   action takes an id list, sanitises it with `idList`, and writes one `batch()`. Bulk state
   changes only touch rows whose state actually changes, so an earlier settle/cancel date is kept.
+- **Booking due runs is guarded.** Page loads run `materializeRecurring` concurrently, so each rule's
+  rows and its `last_run` go in one batch guarded by `RULE_UNCHANGED` (self-check, against the real
+  migrations: `node scripts/check-db.mjs`).
 - **Money is whole-VND integers** (signed: + in, − out). Format with `fmtVND` / `fmtMil` from `lib/format.ts`. Never hardcode currency.
 - **Verify every change**: `npx tsc --noEmit` + `pnpm lint`, then a headless-Chrome screenshot for UI. Both must be clean. Details in `docs/WORKFLOW.md`.
 
@@ -88,7 +91,13 @@ Apply the migration with `pnpm db:migrate` (local). Production is handled by `pn
 P&L history plus the dated rows in `GoalWorld`. Nothing is stored. The dashboard also passes it the
 **closed** items (withdrawn deposits, settled debts), which count up to the day *before* they closed,
 so a rollover's old and new deposit never overlap. Its last point is the panel's own figure. Holdings
-with no transactions have no dates, so they're carried flat at today's value.
+with no transactions have no dates, so they're carried flat at today's value. The line is smoothed
+(`ValueOverTime`'s `smooth`): it's drawn through at most 48 days of the window, always ending on
+today, and every point is still that day's real figure.
+
+**A day starts at midnight in Vietnam.** Compare a dated row with `appDayMs(at)` (`lib/savings.ts`),
+never with the bare instant or the runtime's own calendar: the Worker runs in UTC, so a row dated
+today would be ignored until 07:00, and the server and browser would disagree.
 
 ## Prices refresh on the server, on one clock
 
@@ -143,7 +152,8 @@ date"), which may be ₫0. What you spend on it goes in **`card_charges`** (migr
 dated rows, `amount` always positive, a `category` from `CARD_CATEGORIES`. A refund is a
 payment, not a negative charge. `debtOwed(d, payments, at, charges)` adds every charge **on or
 after `start_date`** (`chargedSince`). An earlier charge is already inside the typed balance,
-so it counts as spending history only, and adding one says so in its toast. **Pass the
+so it counts as spending history only, and adding one says so in its toast. A payment follows
+the same rule (`paidOff` in `lib/savings.ts`). **Pass the
 charges everywhere `debtOwed` is called**: the dashboard, `GoalWorld.chargesByDebt` and the
 Debts page. A caller that forgets reads the card as if nothing had been spent on it.
 
@@ -291,7 +301,7 @@ negative, so no month can be. Three deliberate narrowings, each with a cost:
 - **Fund cash and debt repayments are out too**: a repayment is mostly a promise being kept, and
   fund cash is money moved between your own pockets.
 
-The bar is `commitment()`: by default your active **buy** recurring rules (`plannedMonthly("buy")`; savings rules aren't what's counted), else your goals' `monthly_plan`, else none —
+The bar is `commitment()`: by default your active **buy** recurring rules (`plannedMonthly("buy")`; savings rules aren't what's counted), else your goals' `monthly_plan` (debt goals left out: repayments don't count here), else none —
 only things you declared on purpose. **Settings → Investing streak** (`meta.streak_commitment`,
 `StreakCommitment`) can pin one of those sources or set a fixed ₫/month amount instead. That is configuration, so
 "nothing is stored" still holds for the streak itself. A pinned source never falls back to another one, and the

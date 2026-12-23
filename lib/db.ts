@@ -310,13 +310,17 @@ export async function updateSaving(
  * Each statement pair is guarded on the old deposit still being open, and a batch is atomic,
  * so two page loads racing here roll a deposit once. A deposit left matured for several terms
  * renews once per pass; the passes are capped, and the next load carries on from there.
+ * A deposit that already has its renewal is left alone: restoring one from the archive would
+ * otherwise open a second.
  */
 export async function materializeRollovers(): Promise<number> {
   const today = todayIso();
   let rolled = 0;
   for (let pass = 0; pass < 24; pass++) {
-    const due = (await q("SELECT * FROM savings WHERE auto_rollover=1 AND archived_date IS NULL")
-      .all<Omit<Saving, "movements">>()).filter((s) => maturityDate(s) <= today);
+    const due = (await q(
+      `SELECT * FROM savings s WHERE auto_rollover=1 AND archived_date IS NULL
+         AND NOT EXISTS (SELECT 1 FROM savings n WHERE n.rolled_from = s.id)`,
+    ).all<Omit<Saving, "movements">>()).filter((s) => maturityDate(s) <= today);
     if (!due.length) break;
     const moves = await q(
       `SELECT * FROM saving_movements WHERE saving_id IN (${due.map(() => "?").join(",")}) ORDER BY date, id`,
@@ -831,11 +835,11 @@ export async function instrumentNames(): Promise<string[]> {
  *  Lives here rather than in the actions so `saveHoldings`' bulk edit is covered too. */
 export async function updateInstrumentFields(
   name: string, assetType: string, priceSource: string,
-  symbol: string | null, quantity: number | null, manualValue: number | null,
+  symbol: string | null, manualValue: number | null,
 ) {
   await q(
-    "UPDATE instruments SET asset_type=?, price_source=?, symbol=?, quantity=?, manual_value=?, updated_at=? WHERE name=?",
-  ).run(assetType, priceSource, symbol || null, roundUnits(quantity), manualValue, nowIso(), name);
+    "UPDATE instruments SET asset_type=?, price_source=?, symbol=?, manual_value=?, updated_at=? WHERE name=?",
+  ).run(assetType, priceSource, symbol || null, manualValue, nowIso(), name);
   await bumpHistory();
 }
 
@@ -865,6 +869,9 @@ export async function renameInstrument(from: string, to: string) {
   }
   const keys = [...dismissed].map((k) => (k.startsWith(`${from}:`) ? to + k.slice(from.length) : k));
   await db().batch([
+    // `to` names no holding, so rows under it are leftovers of a deleted one, and would
+    // collide with the ones moving in.
+    ...ownRows(to),
     ...NAME_COLUMNS.map(([table, column]) =>
       q(`UPDATE ${table} SET ${column}=? WHERE ${column}=?`).bound(to, from)),
     q("INSERT OR REPLACE INTO meta(key, value) VALUES (?,?)").bound("corp_events", JSON.stringify(events)),
@@ -927,11 +934,17 @@ export async function instrumentInUse(name: string): Promise<boolean> {
   return Boolean(tx || rule);
 }
 
+/** Deletes everything kept under a holding's name but the holding itself, its transactions
+ *  and its rules. */
+function ownRows(name: string): D1PreparedStatement[] {
+  return ["price_history", "instrument_logos", "properties", "property_comps", "property_index", "property_valuations"]
+    .map((table) => q(`DELETE FROM ${table} WHERE instrument=?`).bound(name));
+}
+
+/** Delete a holding with no transactions or rules left (`instrumentInUse`), and what hangs
+ *  off its name: left behind, another holding taking that name would inherit it. */
 export async function deleteInstrument(name: string) {
-  await db().batch([
-    q("DELETE FROM instruments WHERE name=?").bound(name),
-    q("DELETE FROM instrument_logos WHERE instrument=?").bound(name),
-  ]);
+  await db().batch([q("DELETE FROM instruments WHERE name=?").bound(name), ...ownRows(name)]);
 }
 
 /** An uploaded logo, as the data: URL it was stored as. */
@@ -1070,29 +1083,49 @@ export async function materializeRecurring(): Promise<number> {
     const sell = rule.quantity != null ? await sellPriceOf(rule.instrument) : null;
     // No price, no run: last_run stays put, so the next page load tries again.
     if (rule.quantity != null && sell == null) continue;
-    let last: Date | null = null;
-    for (const occ of due) {
-      await addTransaction(isoOf(occ), rule.asset_type, rule.instrument,
-        sell != null ? rule.quantity! * sell : rule.amount, rule.quantity, rule.note ?? "Auto-DCA");
-      last = occ;
-      inserted += 1;
-    }
-    if (last)
-      await q("UPDATE recurring_rules SET last_run=? WHERE id=?").run(isoOf(last), rule.id);
+    inserted += await materializeBuyRule(rule, due.map(isoOf), sell);
   }
   return inserted;
+}
+
+/** True only while a rule's `last_run` is what this request read. Page loads run
+ *  `materializeRecurring` concurrently, and D1 runs batches one after the other, so a second
+ *  request that read the same `last_run` finds it already moved and books nothing. */
+const RULE_UNCHANGED = "EXISTS (SELECT 1 FROM recurring_rules WHERE id=? AND last_run IS ?)";
+
+/** Book a buy rule's due runs, the units they bring (a metal's) and the `last_run` that marks
+ *  them done in one batch, so a run is booked once and never half-booked. */
+async function materializeBuyRule(rule: RecurringRule, due: string[], sell: number | null): Promise<number> {
+  const guard: Bind[] = [rule.id, rule.last_run];
+  const name = rule.instrument.trim();
+  const amount = Math.round(sell != null ? rule.quantity! * sell : rule.amount);
+  const insert = q(
+    `INSERT INTO transactions(date, asset_type, instrument, amount, quantity, note)
+     SELECT ?,?,?,?,?,? WHERE ${RULE_UNCHANGED}`,
+  );
+  await ensureInstrument(name, rule.asset_type);
+  const done = await db().batch([
+    ...due.map((date) => insert.bound(date, rule.asset_type, name, amount, rule.quantity, rule.note ?? "Auto-DCA", ...guard)),
+    ...(rule.quantity != null
+      ? [q(
+          `UPDATE instruments SET quantity = ROUND(COALESCE(quantity, 0) + ?, ${UNIT_DP}), updated_at=?
+            WHERE name=? AND ${RULE_UNCHANGED}`,
+        ).bound(rule.quantity * due.length, nowIso(), name, ...guard)]
+      : []),
+    q("UPDATE recurring_rules SET last_run=? WHERE id=? AND last_run IS ?").bound(due.at(-1)!, ...guard),
+  ]);
+  if (!done.at(-1)?.meta.changes) return 0; // another request booked these runs first
+  await bumpHistory();
+  return due.length;
 }
 
 /**
  * Book a savings rule's due runs, all in one batch with the `last_run` that marks them done.
  *
- * Every insert is guarded on `last_run` still being what this request read. Page loads call
- * `materializeRecurring` concurrently, and D1 runs batches one after the other, so a second
- * request that read the same `last_run` finds it already moved and books nothing — a run
- * can't open the same deposit twice. Returns how many rows it booked.
+ * Every insert is guarded by `RULE_UNCHANGED`, so a run can't open the same deposit twice.
+ * Returns how many rows it booked.
  */
 async function materializeSavingsRule(rule: RecurringRule, due: string[]): Promise<number> {
-  const unchanged = "EXISTS (SELECT 1 FROM recurring_rules WHERE id=? AND last_run IS ?)";
   const guard: Bind[] = [rule.id, rule.last_run];
   const note = rule.note ?? (rule.kind === "deposit" ? "Auto-deposit" : "Auto top-up");
   let book = due;
@@ -1102,7 +1135,7 @@ async function materializeSavingsRule(rule: RecurringRule, due: string[]): Promi
   if (rule.kind === "deposit") {
     const stmt = q(
       `INSERT INTO savings(bank, principal, rate, start_date, term_months, term_unit, interest_type, goal_id, note)
-       SELECT ?,?,?,?,?,?,?,?,? WHERE ${unchanged}`,
+       SELECT ?,?,?,?,?,?,?,?,? WHERE ${RULE_UNCHANGED}`,
     );
     insert = (date) => stmt.bound(
       rule.bank, Math.round(rule.amount), rule.rate ?? 0, date, rule.term ?? 1,
@@ -1124,23 +1157,24 @@ async function materializeSavingsRule(rule: RecurringRule, due: string[]): Promi
     book = due.filter((d) => d >= deposit.start_date && d < ends);
     stillRuns = due.at(-1)! < ends && deposit.archived_date == null;
     const stmt = q(
-      `INSERT INTO saving_movements(saving_id, date, amount, note) SELECT ?,?,?,? WHERE ${unchanged}`,
+      `INSERT INTO saving_movements(saving_id, date, amount, note) SELECT ?,?,?,? WHERE ${RULE_UNCHANGED}`,
     );
     insert = (date) => stmt.bound(deposit.id, date, Math.round(rule.amount), note, ...guard);
   }
 
-  await db().batch([
+  const done = await db().batch([
     ...book.map(insert),
     q("UPDATE recurring_rules SET last_run=?, active=? WHERE id=? AND last_run IS ?")
       .bound(due.at(-1)!, stillRuns ? 1 : 0, ...guard),
   ]);
-  return book.length;
+  return done.at(-1)?.meta.changes ? book.length : 0;
 }
 
 export function ruleNextDue(rule: RecurringRule): string | null {
   const start = dateOf(rule.start_date);
   const after = rule.last_run ? dateOf(rule.last_run) : null;
-  const horizon = new Date(Date.now() + 800 * 86400000);
+  // Past eight years, the longest gap between two 29 Februaries.
+  const horizon = new Date(Date.now() + 3000 * 86400000);
   for (const occ of occurrences(rule.freq, start, after, horizon, rule.cron)) return isoOf(occ);
   return null;
 }
@@ -1322,8 +1356,8 @@ export function expectedUnitsWindow(purchaseDate: string): [string, string] {
 }
 
 /** Give a transaction the units it was saved without, and add them to its holding: a
- *  holding's quantity only moves through a transaction, so these were never in it. A holding
- *  with no quantity of its own is left as it is (there is no running total to add to). */
+ *  holding's quantity only moves through a transaction, so these were never in it. For a new
+ *  holding whose first buy was awaiting units, they are its first units. */
 export async function setTransactionQuantity(id: number, quantity: number): Promise<boolean> {
   const tx = await getTransaction(id);
   if (!tx) return false;
@@ -1334,10 +1368,7 @@ export async function setTransactionQuantity(id: number, quantity: number): Prom
   // script, a double-clicked Save) must not add its units to the holding twice.
   const { changes } = await q("UPDATE transactions SET quantity=? WHERE id=? AND quantity IS NULL").run(quantity, id);
   if (!changes) return false;
-  const inst = await getInstrument(tx.instrument);
-  if (inst && inst.quantity != null)
-    await q(`UPDATE instruments SET quantity = ROUND(quantity + ?, ${UNIT_DP}), updated_at=? WHERE name=?`)
-      .run(quantity, nowIso(), tx.instrument);
+  await adjustHoldingQuantity(tx.instrument, quantity);
   // Units, not amount — but `buildDaily` prices a holding by its units, so every day from
   // this transaction on is repriced.
   await bumpHistory();
@@ -2234,15 +2265,18 @@ function netWorthMonthly(
   return bought / months + depositsMonthly(savings, months);
 }
 
-/** ₫/month of new un-earmarked deposit principal and top-ups over the trailing `months` —
- *  the deposit half of `netWorthMonthly`, and a savings goal's history on its own. */
-function depositsMonthly(savings: Saving[], months: number): number {
+/** ₫/month of new deposit principal and top-ups over the trailing `months`: un-earmarked ones
+ *  (the deposit half of `netWorthMonthly`, and a savings goal's history on its own), or one
+ *  sinking fund's. `savings` includes archived deposits, which a rollover is measured against.
+ *  A deposit rolled into a fund from outside it is new money to that fund. */
+function depositsMonthly(savings: Saving[], months: number, goalId: number | null = null): number {
   const since = addMonthsIso(todayIso(), -months);
   const deposited = savings
-    .filter((s) => s.goal_id == null)
+    .filter((s) => s.goal_id === goalId)
     .reduce((a, s) => {
+      const from = savings.find((f) => f.id === s.rolled_from);
       const opened = s.start_date >= since
-        ? freshPrincipal(s, savings.find((f) => f.id === s.rolled_from))
+        ? freshPrincipal(s, goalId == null || from?.goal_id === goalId ? from : undefined)
         : 0;
       const topUps = s.movements
         .filter((m) => m.amount > 0 && m.date >= since)
@@ -2353,6 +2387,8 @@ export async function buildGoalWorld(investments: number): Promise<GoalWorld> {
       Object.entries(held).flatMap(([id, list]) => list.map((i) => [i.name, Number(id)])),
     )),
     savingsMonthly: depositsMonthly(allSavings, FUND_PACE_WINDOW_MONTHS),
+    fundDepositsMonthly: Object.fromEntries(
+      funds.map((f) => [f.id, depositsMonthly(allSavings, FUND_PACE_WINDOW_MONTHS, f.id)])),
     actualMonthly: monthlyOf(buys, FUND_PACE_WINDOW_MONTHS),
     netWorthMonthly: netWorthMonthly(buys, holdingBuys, allSavings, FUND_PACE_WINDOW_MONTHS),
     rates: fx.rate,

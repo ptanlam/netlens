@@ -14,7 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import { fmtVND } from "@/lib/format";
 import {
-  chargedSince, debtOwed, isMatured, isRevolving, maturityDate, maturityValue, paidThisMonth,
+  chargedSince, debtOwed, isMatured, isRevolving, maturityDate, maturityValue, paidOff, paidThisMonth,
 } from "@/lib/savings";
 import { CardUsage } from "@/components/card-usage";
 import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
@@ -735,10 +735,15 @@ export function DebtsManager({
   // cost you (`paid − principal`, what the third tile sums) is the whole point of keeping it.
   const owedSum = rows.reduce((a, r) => a + r.owed, 0);
   const paidSum = rows.reduce((a, r) => a + r.paid, 0);
-  // A card's charges are money borrowed, the same as a loan's principal, so they come out
-  // of the interest figure too. Otherwise every purchase would read as interest.
-  const principalSum = rows.reduce((a, r) => a + r.debt.principal + chargedSince(r.charges, r.debt.start_date, nowMs), 0);
-  const interest = owedSum + paidSum - principalSum;
+  // Per debt, what you owe plus what came off the balance, less what you borrowed. A card's
+  // charges are money borrowed, the same as a loan's principal; otherwise every purchase would
+  // read as interest. `paidOff` rather than `paid`, because a card's repayments from before its
+  // balance date were already in that balance. Never below 0: settling a debt without recording
+  // every repayment leaves a gap in the records, not interest you were given back.
+  const interest = rows.reduce((a, r) => {
+    const borrowed = r.debt.principal + chargedSince(r.charges, r.debt.start_date, nowMs);
+    return a + Math.max(0, r.owed + paidOff(r.debt, r.payments, now) - borrowed);
+  }, 0);
   // `owed > 0` is the fix for a nag that never stopped: the check only ever asked whether
   // you'd paid *this month*, so a card you cleared last year was flagged every month after.
   const dueThisMonth = active.filter((r) => r.isCredit && r.owed > 0 && !r.paidThisMonth);
@@ -775,9 +780,7 @@ export function DebtsManager({
     (debt, at) => {
       if (isOver(debt, at)) return { base: 0, interest: 0 };
       const pmts = byDebt.get(debt.id) ?? [];
-      const paid = pmts
-        .filter((p) => Date.parse(p.date + "T00:00:00Z") <= at.getTime())
-        .reduce((a, p) => a + p.amount, 0);
+      const paid = paidOff(debt, pmts, at);
       const borrowed = debt.principal + chargedSince(chargesOf(debt), debt.start_date, at.getTime());
       return {
         base: Math.max(0, borrowed - paid),

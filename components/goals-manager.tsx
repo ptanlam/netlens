@@ -244,7 +244,7 @@ function FundMoneyForm({
   onDone: () => void;
 }) {
   const [pending, startTransition] = React.useTransition();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("sv-SE");
 
   return (
     <form

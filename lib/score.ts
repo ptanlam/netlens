@@ -146,18 +146,21 @@ export function monthLong(key: MonthKey): string {
  * Like any change to the bar, a new setting re-judges every past month too: the bar is one
  * figure, not a history of figures — the same as editing a recurring rule always did.
  *
+ * A debt goal's plan is left out: repayments don't count toward the streak, nor grow net
+ * worth in the forecast, so a bar built on one could never be cleared by paying it.
+ *
  * No commitment, no streak. That mirrors a goal's `stalled` status, and it means the
  * feature's empty state is a real instruction rather than a zero.
  */
 export function commitment(
   plannedMonthly: number,
-  goals: Pick<Goal, "monthly_plan" | "archived">[],
+  goals: Pick<Goal, "metric" | "monthly_plan" | "archived">[],
   setting: StreakCommitment = DEFAULT_STREAK_COMMITMENT,
 ): { bar: number; barSource: BarSource } {
   const none = { bar: 0, barSource: "none" } as const;
   const fromRules = plannedMonthly > 0 ? { bar: plannedMonthly, barSource: "recurring" as const } : null;
   const planned = goals
-    .filter((g) => !g.archived)
+    .filter((g) => !g.archived && g.metric !== "debts")
     .reduce((a, g) => a + (g.monthly_plan ?? 0), 0);
   const fromGoals = planned > 0 ? { bar: planned, barSource: "goals" as const } : null;
   switch (setting.mode) {

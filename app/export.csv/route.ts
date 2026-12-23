@@ -1,4 +1,4 @@
-import { allTransactions } from "@/lib/db";
+import { allTransactions, todayIso } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,11 +18,10 @@ export async function GET() {
   );
   // UTF-8 BOM so Excel/Numbers opens it cleanly
   const body = "﻿" + [header, ...lines].join("\r\n") + "\r\n";
-  const today = new Date().toLocaleDateString("sv-SE");
   return new Response(body, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="investment-transactions-${today}.csv"`,
+      "Content-Disposition": `attachment; filename="investment-transactions-${todayIso()}.csv"`,
     },
   });
 }

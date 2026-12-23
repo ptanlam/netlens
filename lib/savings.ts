@@ -17,6 +17,19 @@ export interface Accruing {
 
 const DAY_MS = 86_400_000;
 
+/** Vietnam's offset from UTC, all year: `APP_TIMEZONE` (lib/db.ts) as arithmetic. */
+const APP_OFFSET_MS = 7 * 3_600_000;
+
+/**
+ * The app-calendar day `at` falls on, as the UTC midnight its ISO date parses to, so a
+ * dated row counts from the moment its day starts in Vietnam. Comparing it with the bare
+ * instant instead left out anything dated today until 07:00, and reading the runtime's own
+ * calendar gave the Worker (UTC) and the browser two answers for the same morning.
+ */
+export function appDayMs(at: Date): number {
+  return Math.floor((at.getTime() + APP_OFFSET_MS) / DAY_MS) * DAY_MS;
+}
+
 /** Add whole months to an ISO date, clamping the day to the month's length. */
 export function addMonths(iso: string, months: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -111,7 +124,7 @@ export function currentValue(s: Accruing, today = new Date()): number {
   if (!s.movements?.length) return base;
   const moved = s.movements.reduce((a, m) => {
     const t = Date.parse(m.date + "T00:00:00Z");
-    if (!(t <= today.getTime())) return a;
+    if (!(t <= appDayMs(today))) return a;
     const y = Math.max(0, Math.min(today.getTime(), cap) - t) / DAY_MS / 365;
     return a + accrue(m.amount, s.rate, y, s.interest_type);
   }, 0);
@@ -122,7 +135,7 @@ export function currentValue(s: Accruing, today = new Date()): number {
  *  up to then. The baseline interest is measured against. */
 export function netPrincipal(s: Accruing, today = new Date()): number {
   return (s.movements ?? []).reduce(
-    (a, m) => (Date.parse(m.date + "T00:00:00Z") <= today.getTime() ? a + m.amount : a),
+    (a, m) => (Date.parse(m.date + "T00:00:00Z") <= appDayMs(today) ? a + m.amount : a),
     s.principal,
   );
 }
@@ -136,7 +149,7 @@ export function freshPrincipal(s: Accruing, from?: Accruing): number {
 
 export function isMatured(s: Pick<Accruing, "start_date" | "term_months" | "term_unit">, today = new Date()): boolean {
   if (isRevolving(s)) return false;
-  return today.getTime() >= Date.parse(maturityDate(s) + "T00:00:00Z");
+  return appDayMs(today) >= Date.parse(maturityDate(s) + "T00:00:00Z");
 }
 
 /** A repayment against a debt. */
@@ -147,7 +160,7 @@ export interface Payment {
 
 /** True if any payment was recorded in the current calendar month. */
 export function paidThisMonth(payments: Payment[], today = new Date()): boolean {
-  const key = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const key = new Date(appDayMs(today)).toISOString().slice(0, 7);
   return payments.some((p) => p.date.slice(0, 7) === key);
 }
 
@@ -163,10 +176,11 @@ export function owed(d: Accruing, payments: Payment[] = [], today = new Date()):
   const start = Date.parse(d.start_date + "T00:00:00Z");
   const cap = isRevolving(d) ? Infinity : Date.parse(maturityDate(d) + "T00:00:00Z");
   const asOf = Math.max(today.getTime(), start);
+  const day = Math.max(appDayMs(today), start);
 
   const events = payments
     .map((p) => ({ t: Date.parse(p.date + "T00:00:00Z"), amt: p.amount }))
-    .filter((e) => !Number.isNaN(e.t) && e.t <= asOf)
+    .filter((e) => !Number.isNaN(e.t) && e.t <= day)
     .sort((a, b) => a.t - b.t);
 
   let balance = d.principal;
@@ -187,8 +201,18 @@ export function owed(d: Accruing, payments: Payment[] = [], today = new Date()):
 /** Card charges that move the balance: on or after the balance date, and not in the future. */
 export function chargedSince(charges: Payment[], since: string, nowMs: number): number {
   return charges
-    .filter((c) => c.date >= since && Date.parse(c.date + "T00:00:00Z") <= nowMs)
+    .filter((c) => c.date >= since && Date.parse(c.date + "T00:00:00Z") <= appDayMs(new Date(nowMs)))
     .reduce((a, c) => a + c.amount, 0);
+}
+
+/** What repayments have taken off a debt's balance by `today`. On a card, only those on or
+ *  after its balance date: an earlier one is already inside the balance you typed, exactly
+ *  as an earlier charge is, so taking it off again would understate what you owe. */
+export function paidOff(d: Accruing & { kind?: string }, payments: Payment[], today = new Date()): number {
+  const since = d.kind === "credit" || isRevolving(d) ? d.start_date : "";
+  return payments
+    .filter((p) => p.date >= since && Date.parse(p.date + "T00:00:00Z") <= appDayMs(today))
+    .reduce((a, p) => a + p.amount, 0);
 }
 
 /**
@@ -198,7 +222,7 @@ export function chargedSince(charges: Payment[], since: string, nowMs: number): 
  * - `flexible` — fixed term, reducing-balance: interest is recomputed on the remaining
  *   balance after each payment (early payment saves interest).
  * - `credit`   — open-ended card/line: the entered principal IS the balance as of
- *   `start_date`, raised by every card charge from that day on and reduced by payments.
+ *   `start_date`, raised by every card charge and reduced by every payment from that day on.
  *   It does NOT accrue interest against wall-clock time (the balance is a snapshot you
  *   refresh from your statement), so the figure stays put; what's due each period is the
  *   fixed `monthly_payment`, shown separately.
@@ -213,10 +237,7 @@ export function debtOwed(
   charges: Payment[] = [],
 ): number {
   const nowMs = today.getTime();
-  const paidToDate = () =>
-    payments
-      .filter((p) => Date.parse(p.date + "T00:00:00Z") <= nowMs)
-      .reduce((a, p) => a + p.amount, 0);
+  const paidToDate = () => paidOff(d, payments, today);
 
   // Credit / revolving: outstanding balance is a snapshot, not a compounding curve.
   if (d.kind === "credit" || isRevolving(d)) {

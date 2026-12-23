@@ -15,6 +15,7 @@
  */
 
 import {
+  appDayMs,
   currentValue,
   debtOwed,
   isRevolving,
@@ -90,6 +91,8 @@ export interface GoalWorld {
   /** ₫/month of new un-earmarked deposit principal and top-ups over the trailing window — a
    *  savings goal's history. */
   savingsMonthly: number;
+  /** The same for each sinking fund's own deposits, by goal id: part of the fund's pace. */
+  fundDepositsMonthly: Record<number, number>;
   /** ₫/month you've actually bought into investments over the trailing window. */
   actualMonthly: number;
   /** ₫/month of new money you actually put to work over the trailing window, as a net-worth
@@ -245,13 +248,6 @@ function isoOf(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Midnight of `d`'s LOCAL day, as the same UTC-midnight basis the ledger's dates parse to
- *  (rows store a local ISO date). Using UTC here instead would push "today" forward by the
- *  timezone offset, so money added late in the evening wouldn't appear until morning. */
-function startOfDayMs(d: Date): number {
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
 /** Total term-deposit value `months` from now: interest only, no new deposits. */
 function savingsAt(w: GoalWorld, months: number): number {
   const at = dateAfter(w, months);
@@ -305,12 +301,12 @@ function debtsAt(w: GoalWorld, months: number, monthlyPayment: number, usePlan: 
  * rate and term (`Saving.goal_id`), because you take whatever rate was on offer the month
  * you had the money — a single fund-wide rate could never say that.
  *
- * Evaluated at the START of `at`'s day: the ledger only knows dates, so a row dated today
+ * Evaluated on `at`'s day in the app's calendar: the ledger only knows dates, so a row dated today
  * counts today, and the balance you're shown is exactly the one a withdrawal settles
  * against — no "Mark as bought" quoting one figure and writing another.
  */
 export function fundCashAt(rows: GoalContribution[], at: Date): number {
-  const atMs = startOfDayMs(at);
+  const atMs = appDayMs(at);
   return rows.reduce(
     (a, c) => (Date.parse(c.date + "T00:00:00Z") <= atMs ? a + c.amount : a),
     0,
@@ -495,15 +491,8 @@ function fundContributionRate(w: GoalWorld, g: Goal): number {
   const cash = (w.contributions[g.id] ?? [])
     .filter((c) => c.amount > 0 && recent(c.date))
     .reduce((a, c) => a + c.amount, 0);
-  const deposited = (w.savingsByGoal[g.id] ?? []).reduce(
-    (a, s) =>
-      a +
-      (recent(s.start_date) ? s.principal : 0) +
-      (s.movements ?? []).filter((m) => m.amount > 0 && recent(m.date)).reduce((b, m) => b + m.amount, 0),
-    0,
-  );
   const bought = (w.holdingsByGoal[g.id] ?? []).reduce((a, n) => a + (w.holdingBuys[n] ?? 0), 0);
-  return (cash + deposited + bought) / FUND_PACE_WINDOW_MONTHS;
+  return (cash + bought) / FUND_PACE_WINDOW_MONTHS + (w.fundDepositsMonthly[g.id] ?? 0);
 }
 
 function hasReached(g: Goal, value: number): boolean {

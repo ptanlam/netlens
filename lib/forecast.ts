@@ -84,7 +84,7 @@ export type ForecastPaceSource = "average" | BarSource;
  * a forecast before it has run once. Only buy rules count there, as for the streak: deposit
  * rules are the separate savings pace (`forecast`'s `savingsPace`).
  *
- * Debt goals are dropped from that fallback. Repaying a loan moves money from one side of
+ * `commitment` leaves debt goals out of that fallback. Repaying a loan moves money from one side of
  * net worth to the other and leaves the total where it was, so counting a repayment plan as
  * a pace would grow the line by money that isn't new. It is the same reason the streak
  * doesn't count repayments as a lever.
@@ -98,7 +98,7 @@ export function forecastPace(
   // The same commitment the streak is measured against, so the two never disagree about it.
   const { bar, barSource } = commitment(
     w.rulePace.investments,
-    goals.filter((g) => g.metric !== "debts"),
+    goals,
     setting,
   );
   return { pace: bar, source: barSource };

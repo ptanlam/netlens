@@ -35,7 +35,7 @@ export function StreakSettings({
   // The bar each automatic option resolves to, through the same function the dashboard uses,
   // so this page and the streak card can't disagree. Goal plans are passed as one stand-in
   // goal: only their sum matters here.
-  const goals = [{ monthly_plan: goalPlans, archived: 0 }];
+  const goals = [{ metric: "net_worth" as const, monthly_plan: goalPlans, archived: 0 }];
   const resolve = (m: CommitmentMode) => commitment(recurring, goals, { mode: m, amount });
   const auto = resolve("auto");
 

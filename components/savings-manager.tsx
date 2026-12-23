@@ -742,8 +742,8 @@ export function SavingsManager({
 }) {
   const now = React.useMemo(() => new Date(nowMs), [nowMs]);
   const open = savings.filter((d) => d.archived_date == null);
-  // The tiles are what's at the bank now; the chart keeps an archived deposit up to the day
-  // you took it out, and drops it after.
+  // The tiles are what's at the bank now; the chart keeps an archived deposit until the
+  // day you took it out.
   const s = summarize(open, now);
   const rows = React.useMemo<SavingRow[]>(
     () =>

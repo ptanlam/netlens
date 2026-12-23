@@ -16,7 +16,7 @@ const world = (over) => ({
   investments: 500_000_000, savings: [], debts: [], paymentsByDebt: {},
   funds: [{ id: 1 }], contributions: { 1: [{ goal_id: 1, date: "2026-10-01", amount: 20_000_000 }] },
   savingsByGoal: {}, holdingsByGoal: { 1: ["VNM"] }, holdingValues: { VNM: 80_000_000 },
-  holdingBuys: { VNM: 30_000_000 }, plannedMonthly: 0, savingsMonthly: 0,
+  holdingBuys: { VNM: 30_000_000 }, plannedMonthly: 0, savingsMonthly: 0, fundDepositsMonthly: {},
   rulePace: { investments: 0, net_worth: 0, savings: 0, byFund: {} }, actualMonthly: 10_000_000, netWorthMonthly: 0,
   rates: {}, ratesAsOf: null, ratesSource: null, apartments: {}, ...over,
 });

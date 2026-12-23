@@ -63,7 +63,10 @@ function valid(lat: number, lng: number): LatLng | null {
  * `app/actions.ts`); this returns null for it.
  */
 export function parseLatLng(input: string): LatLng | null {
-  const s = decodeURIComponent(input.trim());
+  let s = input.trim();
+  try {
+    s = decodeURIComponent(s);
+  } catch {} // a stray % that isn't an escape: read it as typed
   const pin = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
   if (pin) return valid(Number(pin[1]), Number(pin[2]));
   const pair = s.match(/(-?\d{1,2}\.\d+)\s*[,;]\s*(-?\d{1,3}\.\d+)/);

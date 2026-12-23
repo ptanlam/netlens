@@ -23,7 +23,11 @@ assert.equal(month(s, "2026-10").status, "open");
 console.log("streak ok");
 
 // The commitment: automatic falls back from rules to goal plans; a pinned source never falls back.
-const plans = [{ monthly_plan: 4_000_000, archived: 0 }, { monthly_plan: 9_000_000, archived: 1 }];
+const plans = [
+  { metric: "net_worth", monthly_plan: 4_000_000, archived: 0 },
+  { metric: "net_worth", monthly_plan: 9_000_000, archived: 1 },
+  { metric: "debts", monthly_plan: 7_000_000, archived: 0 }, // repayments don't count, so nor does this
+];
 assert.deepEqual(commitment(6_000_000, plans), { bar: 6_000_000, barSource: "recurring" });
 assert.deepEqual(commitment(0, plans), { bar: 4_000_000, barSource: "goals" });
 assert.deepEqual(commitment(6_000_000, plans, { mode: "goals", amount: null }), { bar: 4_000_000, barSource: "goals" });

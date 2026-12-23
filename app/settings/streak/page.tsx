@@ -9,6 +9,6 @@ export default async function StreakSettingsPage() {
   ]);
   // What each source comes to today, so every option says what picking it would mean.
   // The same sum `commitment()` takes over the goals the dashboard hands it.
-  const goalPlans = goals.reduce((a, g) => a + (g.monthly_plan ?? 0), 0);
+  const goalPlans = goals.reduce((a, g) => a + (g.metric === "debts" ? 0 : g.monthly_plan ?? 0), 0);
   return <StreakSettings setting={setting} recurring={planned} goalPlans={goalPlans} />;
 }

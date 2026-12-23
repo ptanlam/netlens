@@ -67,6 +67,13 @@ assert.equal(debtOwed(card, [], at), 1_000);
 assert.equal(debtOwed(card, [], at, spent), 1_500);
 assert.equal(debtOwed(card, [{ date: "2026-11-25", amount: 600 }], at, spent), 900);
 assert.equal(debtOwed(card, [{ date: "2026-11-25", amount: 9_000 }], at, spent), 0);
+// A payment from before the balance date is already in the 1,000, as a charge is; one on it counts.
+assert.equal(debtOwed(card, [{ date: "2026-10-30", amount: 600 }], at), 1_000);
+assert.equal(debtOwed(card, [{ date: "2026-11-01", amount: 600 }], at), 400);
+// A row dated today counts from midnight in Vietnam, not from 07:00 (midnight UTC).
+const justAfterMidnight = new Date("2026-11-19T17:30:00Z"); // 20 Nov, 00:30 there
+assert.equal(debtOwed(card, [{ date: "2026-11-20", amount: 100 }], justAfterMidnight, spent), 1_400);
+assert.equal(debtOwed(card, [{ date: "2026-11-21", amount: 100 }], justAfterMidnight, spent), 1_500);
 // A loan ignores charges.
 const loan = { ...card, kind: "flexible", term_months: 12, rate: 0 };
 assert.equal(debtOwed(loan, [], at, spent), 1_000);

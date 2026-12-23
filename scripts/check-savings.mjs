@@ -1,6 +1,6 @@
 // Self-check for deposit movements in lib/savings.ts. Run: node scripts/check-savings.mjs
 import assert from "node:assert/strict";
-import { currentValue, freshPrincipal, maturityDate, maturityValue, netPrincipal, rolloverOf, summarize, termFor } from "../lib/savings.ts";
+import { currentValue, freshPrincipal, isMatured, maturityDate, maturityValue, netPrincipal, rolloverOf, summarize, termFor } from "../lib/savings.ts";
 
 const at = (d) => new Date(`${d}T00:00:00Z`);
 const near = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -63,5 +63,11 @@ for (const [start, end] of [["2026-03-31", "2026-06-30"], ["2026-01-15", "2026-0
 assert.deepEqual(rolloverOf(base), { principal: Math.round(maturityValue(base)), start_date: "2027-01-01" });
 assert.equal(rolloverOf(t).principal, Math.round(maturityValue(t)));
 assert.ok(rolloverOf(t).principal > 110_000_000);
+
+// Days turn over at midnight in Vietnam (17:00 UTC), for movements and for maturity alike.
+assert.equal(netPrincipal(t, new Date("2026-07-01T16:59:00Z")), 100_000_000);
+assert.equal(netPrincipal(t, new Date("2026-07-01T17:00:00Z")), 110_000_000);
+assert.equal(isMatured(base, new Date("2026-12-31T16:59:00Z")), false);
+assert.equal(isMatured(base, new Date("2026-12-31T17:00:00Z")), true);
 
 console.log("ok");

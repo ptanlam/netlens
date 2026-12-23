@@ -196,8 +196,9 @@ function parseSaving(fd: FormData): { ok: true; value: ParsedSaving } | { ok: fa
     return { ok: false, message: "A positive principal is required." };
   if (rate == null || rate < 0)
     return { ok: false, message: "A valid interest rate is required." };
-  if (term == null || term <= 0)
-    return { ok: false, message: "A positive term is required." };
+  // Whole, because it's stored whole: 0.4 would round to 0, which reads as never maturing.
+  if (term == null || term <= 0 || !Number.isInteger(term))
+    return { ok: false, message: "A positive whole term is required." };
   return {
     ok: true,
     value: {
@@ -267,9 +268,13 @@ export async function addSavingMovement(savingId: number, fd: FormData) {
   if (date < saving.start_date) return { ok: false, message: `The deposit opened on ${saving.start_date}.` };
   const withdraw = str(fd.get("kind")) !== "topup";
   if (withdraw) {
-    // Against what it held that day, so a typo can't take out money that was never there.
-    const held = Math.round(currentValue(saving, new Date(`${date}T00:00:00Z`)));
-    if (amount > held) return { ok: false, message: `It held ${fmtVND(held)} on ${date}.` };
+    // Against what it held that day, and after each later withdrawal, so neither a typo nor a
+    // backdated row can take out money that was never there.
+    const later = saving.movements.filter((m) => m.amount < 0 && m.date > date).map((m) => m.date);
+    for (const day of [date, ...later]) {
+      const held = Math.round(currentValue(saving, new Date(`${day}T00:00:00Z`)));
+      if (amount > held) return { ok: false, message: `It held ${fmtVND(held)} on ${day}.` };
+    }
   }
   await db.addSavingMovement(savingId, date, withdraw ? -amount : amount, str(fd.get("note")) || null);
   revalidateAll();
@@ -352,8 +357,8 @@ function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false;
     return { ok: false, message: openEnded ? "The balance can't be negative." : "A positive principal is required." };
   if (rate == null || rate < 0)
     return { ok: false, message: "A valid interest rate is required." };
-  if (!openEnded && (term == null || term <= 0))
-    return { ok: false, message: "A positive term (months) is required for a fixed/flexible debt." };
+  if (!openEnded && (term == null || term <= 0 || !Number.isInteger(term)))
+    return { ok: false, message: "A whole number of months is required as the term of a fixed/flexible debt." };
   if (openEnded && (monthly == null || monthly <= 0))
     return { ok: false, message: "A monthly payment amount is required for a credit debt." };
   const limit = openEnded ? num(fd.get("credit_limit")) : null;
@@ -431,13 +436,21 @@ export async function deleteDebts(ids: number[]) {
 }
 
 export async function addDebtPayment(debtId: number, fd: FormData) {
-  if (!await db.getDebt(debtId)) return { ok: false, message: "Debt not found." };
+  const debt = await db.getDebt(debtId);
+  if (!debt) return { ok: false, message: "Debt not found." };
   const amount = num(fd.get("amount"));
   if (amount == null || amount <= 0)
     return { ok: false, message: "A positive payment amount is required." };
-  await db.addDebtPayment(debtId, str(fd.get("date")) || db.todayIso(), amount, str(fd.get("note")) || null);
+  const date = str(fd.get("date")) || db.todayIso();
+  await db.addDebtPayment(debtId, date, amount, str(fd.get("note")) || null);
   revalidateAll();
-  return { ok: true, message: "Payment recorded." };
+  return {
+    ok: true,
+    // As for a charge: say why the balance didn't move.
+    message: debt.kind === "credit" && date < debt.start_date
+      ? "Payment saved. It's dated before the card's balance date, so it's already in that balance."
+      : "Payment recorded.",
+  };
 }
 
 export async function updateDebtPayment(id: number, fd: FormData) {
@@ -701,11 +714,18 @@ export async function updateGoal(id: number, fd: FormData) {
   const g = p.value;
   // Switching a fund to another metric would strand its ledger — the money would vanish
   // from net worth while its rows sat in the table. Renaming and re-targeting are fine.
-  if (existing.metric === "fund" && g.metric !== "fund" && (await db.listGoalContributions(id)).length > 0)
-    return {
-      ok: false,
-      message: "This fund holds money. Withdraw it (or mark it as bought) before changing what it tracks.",
-    };
+  // Its earmarks too: a deposit or holding set aside for a goal that isn't a fund is left out
+  // of your other goals and fills none.
+  if (existing.metric === "fund" && g.metric !== "fund") {
+    const [ledger, deposits, held] = await Promise.all([
+      db.listGoalContributions(id), db.savingsByGoal(), db.holdingsByGoal(),
+    ]);
+    if (ledger.length || deposits[id]?.length || held[id]?.length)
+      return {
+        ok: false,
+        message: "This fund holds money. Withdraw it and release its deposits and holdings (or mark it as bought) before changing what it tracks.",
+      };
+  }
   await db.updateGoal(id, g.name, g.metric, g.target, g.baseline, g.monthly_plan, g.target_date, g.note,
     g.target_ccy, g.target_amount);
   // Turning it off keeps the location and comps, so turning it back on loses nothing.
@@ -725,6 +745,9 @@ export async function addGoalContribution(goalId: number, fd: FormData) {
     return { ok: false, message: "An amount is required." };
   const withdraw = str(fd.get("direction")) === "withdraw";
   const signed = withdraw ? -Math.abs(amount) : Math.abs(amount);
+  // A pot can't go below empty: the shortfall would come off net worth.
+  const cash = withdraw ? await db.fundCash(goalId) : 0;
+  if (withdraw && Math.abs(amount) > cash) return { ok: false, message: `The fund holds ${fmtVND(cash)} in cash.` };
   await db.addGoalContribution(goalId, str(fd.get("date")) || db.todayIso(), signed, str(fd.get("note")) || null);
   revalidateAll();
   return { ok: true, message: withdraw ? "Withdrawal recorded." : "Money added." };
@@ -1143,7 +1166,6 @@ export async function updateHolding(name: string, fd: FormData) {
     assetType,
     str(fd.get("price_source")) || "manual",
     str(fd.get("symbol")) || null,
-    before.quantity, // only a transaction moves it — see `adjustQuantity`
     manual,
   );
   await recordManualEdit(before, assetType, manual);
@@ -1211,7 +1233,6 @@ export async function saveHoldings(fd: FormData) {
       assetType,
       str(fd.get(`source_${i}`)) || "manual",
       str(fd.get(`symbol_${i}`)) || null,
-      before.get(name)?.quantity ?? null, // only a transaction moves it — see `adjustQuantity`
       manual,
     );
     await recordManualEdit(before.get(name), assetType, manual);
