@@ -64,6 +64,7 @@ export function NetWorthChart({
       stroke="var(--chart-ink)"
       areaFill="rgb(var(--positive-rgb) / 0.09)"
       tipLabel="Net worth"
+      smooth
       emptyMessage={
         error ? `Couldn't load history: ${error}`
           : !series ? "Loading…"

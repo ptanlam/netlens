@@ -3,15 +3,33 @@
 import * as React from "react";
 import { areaY, defineChart, lineY, ruleY } from "@tanstack/charts";
 import { crosshair } from "@tanstack/charts/crosshair";
+import { d3Curve } from "@tanstack/charts/d3/shape";
 import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { scaleUtc } from "d3-scale";
+import { curveMonotoneX } from "d3-shape";
 import { fmtMil, fmtVND } from "@/lib/format";
 import { PanelHead } from "@/components/panel-head";
 import { bareAxis, CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
 import { DateRange, defaultWindow } from "@/components/date-range";
 import { cn } from "@/lib/utils";
+
+/** Rounds the line between points without ever passing above or below them, so the curve
+ *  can't show a high or a low that didn't happen. */
+const SMOOTH = d3Curve(curveMonotoneX);
+
+/** How many points a smoothed line keeps. Daily market noise is what makes it jagged, and
+ *  rounding hundreds of daily points changes nothing you can see. */
+const SMOOTH_POINTS = 48;
+
+/** Every nth point, counted back from the newest so the line always ends on today's figure,
+ *  plus the first, so it still opens where the window does. */
+function thin<T>(pts: T[], max: number): T[] {
+  const step = Math.ceil((pts.length - 1) / (max - 1));
+  if (step <= 1) return pts;
+  return pts.filter((_, i) => i === 0 || (pts.length - 1 - i) % step === 0);
+}
 
 export interface SeriesPoint {
   date: string;
@@ -118,6 +136,7 @@ export function ValueOverTime({
   baseLabel = "Principal",
   bandLabel = "Interest",
   emptyMessage,
+  smooth = false,
 }: {
   title: string;
   subtitle: string;
@@ -130,6 +149,8 @@ export function ValueOverTime({
   baseLabel?: string;
   bandLabel?: string;
   emptyMessage: string;
+  /** Draw a rounded line through fewer days. Each point is still that day's real figure. */
+  smooth?: boolean;
 }) {
   // Only offer the interest view when there is interest to see — an all-credit debt
   // list, say, accrues none, and an empty second view is just a dead pill.
@@ -155,8 +176,11 @@ export function ValueOverTime({
 
   // The picked window, which is what the chart draws.
   const windowed = React.useMemo(
-    () => shown.filter((p) => p.date >= from && p.date <= to),
-    [shown, from, to],
+    () => {
+      const inRange = shown.filter((p) => p.date >= from && p.date <= to);
+      return smooth ? thin(inRange, SMOOTH_POINTS) : inRange;
+    },
+    [shown, from, to, smooth],
   );
 
   const pill = (active: boolean) =>
@@ -219,6 +243,7 @@ export function ValueOverTime({
           <ChartSvg
             key={metric}
             pts={windowed}
+            smooth={smooth}
             stroke={stroke}
             areaFill={metric === "interest" ? (bandFill ?? areaFill) : areaFill}
             bandFill={bandFill}
@@ -239,6 +264,7 @@ interface Plotted extends SeriesPoint {
 
 function ChartSvg({
   pts,
+  smooth,
   stroke,
   areaFill,
   bandFill,
@@ -247,6 +273,7 @@ function ChartSvg({
   bandLabel,
 }: {
   pts: SeriesPoint[];
+  smooth: boolean;
   stroke: string;
   areaFill: string;
   bandFill?: string;
@@ -263,6 +290,7 @@ function ChartSvg({
   // curves with a band between them or a single filled line.
   const split = pts.some((p) => p.base !== undefined);
   const baseOf = (p: SeriesPoint) => p.base ?? 0;
+  const curve = smooth ? SMOOTH : undefined;
 
   // `fmtMil` rounds to whole millions, which collapses an interest-only axis (tens of
   // thousands) to a column of "0mil" — so the unit follows the size of the series. It
@@ -284,7 +312,7 @@ function ChartSvg({
           // Without a split, one wash under the value line. With one, the wash stops at the
           // principal and the band above it — between the two curves — is the interest
           // sitting inside the balance.
-          areaY(rows, { x: "at", y1: 0, y2: split ? baseOf : "v", fill: areaFill, fillOpacity: 1 }),
+          areaY(rows, { x: "at", y1: 0, y2: split ? baseOf : "v", fill: areaFill, fillOpacity: 1, curve }),
           ...(split
             ? [
                 areaY(rows, {
@@ -293,6 +321,7 @@ function ChartSvg({
                   y2: "v",
                   fill: bandFill ?? areaFill,
                   fillOpacity: 1,
+                  curve,
                 }),
                 lineY(rows, {
                   x: "at",
@@ -301,11 +330,12 @@ function ChartSvg({
                   strokeWidth: 1.25,
                   strokeDasharray: "4 3",
                   strokeOpacity: 0.55,
+                  curve,
                 }),
               ]
             : []),
           ruleY([0], { stroke: "var(--grid-strong)", strokeWidth: 1 }),
-          lineY(rows, { x: "at", y: "v", stroke, strokeWidth: 2 }),
+          lineY(rows, { x: "at", y: "v", stroke, strokeWidth: 2, curve }),
         ],
         // A real time scale, so the ticks land on months and years the reader recognises
         // instead of on every Nth sample — which is what an index-shaped axis gives you
@@ -343,7 +373,7 @@ function ChartSvg({
           },
         },
       }),
-    [rows, split, stroke, areaFill, bandFill, tipLabel, baseLabel, bandLabel, fmtTick],
+    [rows, split, curve, stroke, areaFill, bandFill, tipLabel, baseLabel, bandLabel, fmtTick],
   );
 
   if (rows.length < 2) {
