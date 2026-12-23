@@ -795,7 +795,9 @@ export function SavingsManager({
     }),
     [],
   );
-  const isOut = (d: Saving, at: Date) => d.archived_date != null && at > endOf(d);
+  // Out from the day it's archived: a rollover opens the new deposit that same day, so counting
+  // the old one too would show the money twice.
+  const isOut = (d: Saving, at: Date) => d.archived_date != null && at >= endOf(d);
   // Baseline is what you'd put in and not taken out by then, so the band is interest, and
   // every top-up and withdrawal shows as a step on the day it happened.
   const series = buildDailySeries(
