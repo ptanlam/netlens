@@ -131,24 +131,22 @@ export function TransactionsView({
     [txs, filterAsset],
   );
 
-  // Everything the holding, holding-type and type pickers admit, over the whole history.
-  const selected = React.useMemo(() => {
+  // Everything the window and the holding-type and type pickers admit, for every holding:
+  // the columns need the others too, since their legend is how you switch between them.
+  const allHoldings = React.useMemo(() => {
     return txs
       .filter((t) => filterAsset === "All" || t.asset_type === filterAsset)
-      .filter((t) => filterHolding === "All" || t.instrument === filterHolding)
-      .filter((t) => {
-        if (filterType === "All") return true;
-        return txKind(t) === filterType;
-      });
-  }, [txs, filterAsset, filterHolding, filterType]);
-
-  // The picked window. Everything below reads it, tiles and table included, because a
-  // panel quoting two different windows at once is unreadable.
-  const filtered = React.useMemo(() => {
-    return selected
+      .filter((t) => filterType === "All" || txKind(t) === filterType)
       .filter((t) => t.date >= from && t.date <= to)
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id));
-  }, [selected, from, to]);
+  }, [txs, filterAsset, filterType, from, to]);
+
+  // Narrowed to the picked holding. Everything else on the page reads this, tiles and table
+  // included, because a panel quoting two different selections at once is unreadable.
+  const filtered = React.useMemo(
+    () => (filterHolding === "All" ? allHoldings : allHoldings.filter((t) => t.instrument === filterHolding)),
+    [allHoldings, filterHolding],
+  );
 
   const invested = filtered.filter((t) => t.amount >= 0).reduce((a, t) => a + t.amount, 0);
   const proceeds = filtered.filter((t) => t.amount < 0).reduce((a, t) => a - t.amount, 0);
@@ -424,7 +422,12 @@ export function TransactionsView({
         <div className="mt-6 mb-2.5 text-body-sm font-semibold text-muted-foreground">
           Capital in and out by month
         </div>
-        <DeployedByMonth txs={filtered} months={bars} />
+        <DeployedByMonth
+          txs={allHoldings}
+          months={bars}
+          picked={filterHolding === "All" ? null : filterHolding}
+          onPick={(name) => setFilterHolding(name ?? "All")}
+        />
 
         {/* Transactions table */}
         <div className="mt-6 border-t border-divider pt-4">
@@ -770,11 +773,18 @@ interface DeployedSegment {
 function DeployedByMonth({
   txs,
   months,
+  picked,
+  onPick,
 }: {
+  /** Every holding's rows, whichever one is picked. */
   txs: Tx[];
   /** Every month in the window, in order, with the totals the summary tiles quote. Passed in
    *  rather than re-derived, so the columns and the tiles can never disagree. */
   months: { key: string; label: string; amt: number; sold: number }[];
+  /** The page's Holding filter. The legend reads and writes it, so picking a holding here
+   *  narrows the tiles, the curve and the table as well, and the picker says so. */
+  picked: string | null;
+  onPick: (name: string | null) => void;
 }) {
   const plan = React.useMemo(() => {
     // Ranked on gross flow, not on what was bought: a holding you only sold inside this
@@ -790,6 +800,8 @@ function DeployedByMonth({
       (a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1),
     );
     const top = ranked.slice(0, TOP_INSTRUMENTS).map(([name]) => name);
+    // A picked holding always has a series of its own, or it couldn't be shown alone.
+    if (picked !== null && totals.has(picked) && !top.includes(picked)) top[top.length - 1] = picked;
     const named = new Set(top);
     // "Other" last, and so always the cap of the column: a fold-in row that moved around the
     // stack as the range changed would read as a holding.
@@ -829,7 +841,7 @@ function DeployedByMonth({
       ...series.map((name) => seriesKey("sell", name)),
     ];
     return { segments, series, order };
-  }, [txs, months]);
+  }, [txs, months, picked]);
 
   /**
    * The one holding the reader has singled out, if any.
@@ -838,8 +850,14 @@ function DeployedByMonth({
    * across the year", because a segment's height is only readable against a baseline that
    * moves under it. Isolating drops the holding to the floor in every month, which is the
    * only way to compare its own months to each other.
+   *
+   * It is the page's filter, except for "Other": that is several holdings, which the filter
+   * can't name, so isolating it stays inside this chart.
    */
-  const [only, setOnly] = React.useState<string | null>(null);
+  const [other, setOther] = React.useState(false);
+  // A holding picked from the filter replaces it, so clearing that one later shows them all.
+  if (other && picked !== null) setOther(false);
+  const only = picked ?? (other && plan.series.includes(OTHER) ? OTHER : null);
 
   const [width, measure] = usePanelWidth(INITIAL_PANEL_WIDTH);
   const [band, watchLegend] = useLegendBand();
@@ -960,7 +978,9 @@ function DeployedByMonth({
             visible: controlledSignal<readonly string[], InteractiveColorLegendChange<string>>(
               only === null ? plan.series : [only],
               (_next, { reason }) => {
-                setOnly((current) => (current === reason.value ? null : reason.value));
+                const next = reason.value === only ? null : reason.value;
+                setOther(next === OTHER);
+                onPick(next === OTHER ? null : next);
               },
             ),
             // Under the plot, matching the subscription forecast — and out of the way of the
@@ -1022,10 +1042,10 @@ function DeployedByMonth({
           },
         },
       }),
-    [bought, sold, hasSells, monthKeys, plan.series, rank, only, width],
+    [bought, sold, hasSells, monthKeys, plan.series, rank, only, onPick, width],
   );
 
-  if (!plan.series.length) {
+  if (!plan.series.length || (only !== null && !plan.series.includes(only))) {
     return (
       <p className="py-10 text-center text-body-sm text-muted-foreground">
         Nothing bought or sold in this range.
