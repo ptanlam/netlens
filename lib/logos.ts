@@ -22,6 +22,7 @@ const LOGOS: Record<string, string> = {
   VIC: "vic",
   // Funds — the manager's mark, which is what the fund is known by
   DCDS: "dcds",
+  E1VFVN30: "dcds", // DCVFM's VN30 ETF: Dragon Capital, same manager as DCDS
   "VCBF-TBF": "vcbf-tbf",
   // Crypto — keyed by CoinGecko id as well as ticker
   BITCOIN: "bitcoin",
