@@ -51,9 +51,13 @@ const ALL_TYPES = "__all__";
  *  height holds; see `useRowsThatFit`. */
 const HOLDINGS_MIN_ROWS = 4;
 
-/** Roughly one holdings row, in px — 24px of vertical padding around a 28px mark. Used as
- *  the list's `min-height`, and as the row height until a real row has been measured. */
-const HOLDINGS_ROW_PX = 57;
+/** One holdings row, in px, until a real row has been measured. */
+const HOLDINGS_ROW_PX = 61;
+
+/** The list's `min-height`: the fewest rows, each its border and padding (25px) plus a name
+ *  line and a type line. Built from the type scale's own line heights, which shrink on a
+ *  phone — a fixed px figure was too short on a tablet and cut the last row off. */
+const HOLDINGS_MIN_HEIGHT = `calc(${HOLDINGS_MIN_ROWS} * (25px + var(--text-body-sm--line-height) + var(--text-caption--line-height)))`;
 
 /**
  * How many holdings rows fit in the list box, never fewer than `HOLDINGS_MIN_ROWS`.
@@ -478,9 +482,8 @@ export function HoldingsListCard({
         </label>
         <Select value={type} onValueChange={(v) => { if (v != null) { setType(v); setPage(0); } }}>
           <SelectTrigger
-            size="sm"
             aria-label="Filter by asset type"
-            className="h-10 shrink-0 rounded-full border-transparent bg-pane pl-3.5 text-body-sm font-semibold hover:border-transparent hover:bg-pane-2"
+            className="shrink-0 rounded-full border-transparent bg-pane pl-3.5 text-body-sm font-semibold hover:border-transparent hover:bg-pane-2"
           >
             <SelectValue>{type === ALL_TYPES ? "All" : type}</SelectValue>
           </SelectTrigger>
@@ -500,7 +503,7 @@ export function HoldingsListCard({
       <div
         ref={listRef}
         className="relative flex-1"
-        style={{ minHeight: HOLDINGS_MIN_ROWS * HOLDINGS_ROW_PX }}
+        style={{ minHeight: HOLDINGS_MIN_HEIGHT }}
       >
         <div className="absolute inset-0 flex flex-col overflow-hidden">
           {visible.length === 0 && (
