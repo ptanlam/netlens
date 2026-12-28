@@ -118,7 +118,8 @@ async function askClaude(apiKey: string, facts: unknown): Promise<Pick<MarketSum
         type: "web_search_20260318", name: "web_search", max_uses: MAX_SEARCHES,
         // Called directly, not from code, so the reply's text carries its citations.
         allowed_callers: ["direct"],
-        user_location: { type: "approximate", country: "VN", timezone: db.APP_TIMEZONE },
+        // No `country`: the API answers 400 to one it doesn't support, and doesn't list them.
+        user_location: { type: "approximate", timezone: db.APP_TIMEZONE },
       }],
       // A declined request is answered by another Claude model instead of coming back empty.
       betas: ["server-side-fallback-2026-07-01"],
@@ -149,12 +150,14 @@ async function askClaude(apiKey: string, facts: unknown): Promise<Pick<MarketSum
   return { ...parsed, sources: [...sources].map(([url, title]) => ({ url, title })) };
 }
 
-/** What to show for a failure: the SDK's own messages are raw response bodies. */
+/** What to show for a failure. `apiMessage` is Anthropic's own sentence (no credit, web search
+ *  off…); the SDK's `message` adds request ids and paths to it. */
 function reason(e: unknown): string {
   if (e instanceof Anthropic.AuthenticationError) return "Anthropic rejected the API key";
   if (e instanceof Anthropic.RateLimitError) return "Anthropic's rate limit was hit";
   if (e instanceof Anthropic.APIConnectionError) return "Anthropic couldn't be reached";
-  if (e instanceof Anthropic.APIError) return `Anthropic answered with an error (${e.status ?? e.type ?? "unknown"})`;
+  if (e instanceof Anthropic.APIError)
+    return e.apiMessage ? `Anthropic: ${e.apiMessage.replace(/\.$/, "")}` : `Anthropic answered with an error (${e.status ?? e.type ?? "unknown"})`;
   return e instanceof Error ? e.message.replace(/\.$/, "") : String(e);
 }
 
@@ -167,7 +170,7 @@ export async function writeSummary(apiKey: string): Promise<void> {
     await db.setMarketSummary({ at: new Date().toISOString(), since, pnl, pct, ...reply });
     await db.recordJob("summary", null);
   } catch (e) {
-    console.error("[market-summary] failed:", e);
+    console.error(`[market-summary] failed: ${reason(e)}`, e); // Workers Logs drops an error's own message
     await db.recordJob("summary", reason(e));
     throw new Error(reason(e));
   }
