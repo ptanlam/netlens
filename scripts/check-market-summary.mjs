@@ -1,6 +1,7 @@
-// Self-check for lib/market-summary.ts and lib/persona.ts: `node scripts/check-market-summary.mjs`.
+// Self-check for lib/market-summary.ts, lib/news.ts and lib/persona.ts: `node scripts/check-market-summary.mjs`.
 import assert from "node:assert/strict";
-import { movesSince, parseReply, splitAmounts, splitLabel, summaryDue } from "../lib/market-summary.ts";
+import { movesSince, parseReply, splitAmounts, splitLabel, summaryDue, takeRefs } from "../lib/market-summary.ts";
+import { parseFeed, pickNews } from "../lib/news.ts";
 import { answered, cleanPersona, personaFacts } from "../lib/persona.ts";
 
 // Due from 15:30 in Vietnam (08:30 UTC), once, and an hour after a failed attempt.
@@ -30,6 +31,24 @@ assert.deepEqual(movesSince([], "2026-12-25"), { moves: [], pnl: 0, pct: null })
 assert.deepEqual(parseReply("**Up on banks**\n\n- MBB rose 2%.\n• FPT was flat.\n**Next step:** Do nothing."),
   { lines: ["Up on banks", "MBB rose 2%.", "FPT was flat."], next: "Do nothing." });
 assert.deepEqual(parseReply("Quiet day"), { lines: ["Quiet day"], next: null });
+
+// Cited story ids come out of the text, each once, whichever brackets the model used.
+assert.deepEqual(takeRefs("VN-Index fell 2% [3, 7]. Gold rose [3] 【12†L1】."), { text: "VN-Index fell 2%. Gold rose.", refs: [3, 7, 12] });
+assert.deepEqual(takeRefs("Up [about 2%]."), { text: "Up [about 2%].", refs: [] });
+
+// A feed's stories: CDATA, escaped HTML and two-digit years read; no link or no date, no story.
+const feed = parseFeed(`<rss><item><title><![CDATA[FPT &amp; MBB t&#259;ng]]></title><link>https://a.vn/1</link>
+  <description>&lt;img src='x'/&gt;Tăng &lt;b&gt;2%&lt;/b&gt;</description><pubDate>Mon, 28 Dec 26 09:22:03 +0700</pubDate></item>
+  <item><title>Bad link</title><link>javascript:alert(1)</link><pubDate>Mon, 28 Dec 2026 00:16 GMT</pubDate></item>
+  <item><title>No date</title><link>https://a.vn/2</link></item></rss>`);
+assert.deepEqual(feed, [{ title: "FPT & MBB tăng", url: "https://a.vn/1", summary: "Tăng 2%", at: "2026-12-28T02:22:03.000Z" }]);
+
+// Only the window's stories, the ones naming a held ticker (as a whole word) first.
+const story = (title, hour) => ({ title, summary: "", at: `2026-12-28T${hour}:00:00.000Z` });
+assert.deepEqual(
+  pickNews([story("old", "01"), story("SSIX up", "05"), story("SSI up", "03"), story("later", "09")],
+    Date.parse("2026-12-28T02:00:00Z"), Date.parse("2026-12-28T08:00:00Z"), ["SSI"]).map((i) => i.title),
+  ["SSI up", "SSIX up"]);
 
 // A market's name is set apart; an ordinary line, or one with a time in it, is left whole.
 assert.deepEqual(splitLabel("Bonds and rates: The Fed held."), ["Bonds and rates", "The Fed held."]);

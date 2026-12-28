@@ -105,7 +105,7 @@ export default {
           console.error("[price-cron] refresh failed:", e);
         }
         // After the prices, so it reads this tick's. It logs and records its own failure.
-        await writeDailySummary(env.ANTHROPIC_API_KEY, new Date(event.scheduledTime)).catch(() => {});
+        await writeDailySummary(env.AI, new Date(event.scheduledTime)).catch(() => {});
       })(),
     );
   },

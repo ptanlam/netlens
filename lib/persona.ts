@@ -56,7 +56,7 @@ export function cleanPersona(input: unknown): Persona {
 /** How many of the questions have an answer. The note is optional and isn't counted. */
 export const answered = (p: Persona) => PERSONA_STEPS.filter((s) => p[s.key]).length;
 
-/** The answers beside their questions, as Claude is sent them. Null when nothing is answered. */
+/** The answers beside their questions, as the model is sent them. Null when nothing is answered. */
 export function personaFacts(p: Persona): Record<string, string> | null {
   const facts: Record<string, string> = {};
   for (const s of PERSONA_STEPS) if (p[s.key]) facts[s.question] = p[s.key]!;

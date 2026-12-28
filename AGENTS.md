@@ -1,7 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # Agent guide
@@ -331,17 +335,22 @@ somewhere.
 
 ## Market summary
 
-The dashboard's **"Market news since …"** card is written by Claude (`claude-opus-5-6`
-with web search): the news on Vietnamese and global stocks, bonds and rates, crypto and gold since
+The dashboard's **"Market news since …"** card is written by an open-weight
+model on Workers AI (`gpt-oss-120b`, the `AI` binding, no key): the news on Vietnamese and global stocks, bonds and rates, crypto and gold since
 the last trading session, a line on what it did to your holdings, and one next step. **The news
 comes first**; the holdings only say which markets matter to you. The pure half is
 `lib/market-summary.ts` (self-check: `node scripts/check-market-summary.mjs`), and the reads
-and the API call are `lib/market-summary-run.ts`.
+and the model call are `lib/market-summary-run.ts`.
+
+- **The model can't browse.** `lib/news.ts` fetches publishers' RSS feeds and hands it the
+  window's stories, numbered, those naming a stock you hold first. It cites the numbers;
+  `takeRefs` takes them out of the text and they become the card's sources. A dead feed is
+  logged and skipped. To cover another market, add a feed to `FEEDS`.
 
 - **When:** the every-minute cron calls `writeDailySummary`, which writes one after 15:30
   Vietnam time on a day your stocks have a close for, so weekends and holidays are skipped. The
-  card's button (`summarizeMarket`) writes one any time. Each run is billed, so an attempt is
-  stamped before it starts and a failed one waits an hour.
+  card's button (`summarizeMarket`) writes one any time. Each run uses the daily free
+  allowance, so an attempt is stamped before it starts and a failed one waits an hour.
 - **The window** runs from the last stock session *before* today (`db.stockSessions`) to now,
   summed from `buildDaily`'s breakdown (`movesSince`), so money added isn't a gain. Fund NAVs
   settle late and are sent apart, with their dates.
@@ -352,8 +361,7 @@ and the API call are `lib/market-summary-run.ts`.
   `lib/persona.ts`), saved after each answer. A new question is one entry in that list. The
   next step keeps to your own plan: the prompt rules out buy or sell calls on a named security.
 - **Storage is `meta`** (`market_summary`, `market_summary_tried_at`, `ai_persona`, `job:summary`),
-  latest summary only. The key is the `ANTHROPIC_API_KEY` secret, passed in from `env` because a
-  cron tick has no `process.env`. No key, no daily run.
+  latest summary only. `env.AI` is passed in because a cron tick never goes through the adapter.
 - ₫ figures in the prose are wrapped by `splitAmounts`, so "Hide amounts" covers them.
 
 ## Precious metals
@@ -432,3 +440,11 @@ query. `typeColor` has one home there now; it used to be copied into `investment
 price-tick top-up, extracted from the dashboard so Investments can draw the row sparks without a
 second implementation. **The cache is shared**, so moving between the two pages no longer rebuilds
 the series the other just fetched.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

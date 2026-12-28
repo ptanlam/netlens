@@ -41,8 +41,7 @@ Only the local one is a habit: after this first run, `pnpm run deploy` applies p
 migrations to production itself (see [Day to day](#day-to-day)). `db:migrate:remote` stays
 for the times you want the schema moved without shipping code.
 
-The app needs no secret to run (see below). One is optional: the Anthropic API key that turns
-on the dashboard's [market summary](#the-market-summary).
+The app needs no secret to run (see below).
 
 ## Authentication is Cloudflare Access
 
@@ -71,16 +70,14 @@ nothing reads it.
 
 ### The market summary
 
-The dashboard's market summary is written by the Claude API, which needs a key from the
-[Claude Console](https://platform.claude.com/settings/keys). It's billed there, per summary:
+The dashboard's market summary is written by an open-weight model (`MODEL` in
+`lib/market-summary-run.ts`) on Workers AI, through the `AI` binding, so there's no key to set.
+A summary takes roughly 450 of the account's 10,000 free Neurons a day. On the Workers Free plan
+a call past that fails; on Workers Paid it's billed. Before changing the model, check it isn't on
+the [paid-only list](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
-```bash
-npx cf workers secrets update ANTHROPIC_API_KEY --worker netlens   # type: secret_text
-```
-
-A deploy keeps the secret. Locally, put `ANTHROPIC_API_KEY=…` in `.dev.vars` (git-ignored).
-Without a key the daily run does nothing and the card's button says what's missing. Web
-search must be allowed for the organization in the Console, or every request fails with a 400.
+Workers AI has no local simulation: a summary written under `pnpm preview` runs on the
+account, with your Wrangler login, and `pnpm dev` can't write one (`next.config.ts`).
 
 To fire the daily run under `wrangler dev`, give the tick a time after 15:30 in Vietnam:
 `curl "localhost:8787/cdn-cgi/handler/scheduled?time=<epoch ms>"`. It still needs a stock close

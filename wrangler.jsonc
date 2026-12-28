@@ -66,6 +66,11 @@
   "triggers": {
     "crons": ["* * * * *", "0 20 * * *"]
   },
+  // Workers AI, which writes the dashboard's market summary (lib/market-summary-run.ts). It has
+  // no local simulation: a summary written locally runs on the account and uses its allowance.
+  "ai": {
+    "binding": "AI"
+  },
   // Nightly SQL dumps of the database (lib/backup.ts). Its own bucket, so nothing else the
   // Worker might ever store can overwrite or expire one. See docs/CLOUDFLARE.md#backups.
   "r2_buckets": [

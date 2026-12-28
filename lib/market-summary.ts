@@ -1,7 +1,7 @@
 /**
  * The market summary's pure half: how your holdings moved since the last session, when the daily one is
- * due, and how Claude's reply is read. Safe to import from a client component. The database
- * reads and the API call are in `market-summary-run.ts`.
+ * due, and how the model's reply is read. Safe to import from a client component. The database
+ * reads and the model call are in `market-summary-run.ts`.
  * Self-check: `node scripts/check-market-summary.mjs`.
  */
 import type { HoldingPnlPoint } from "./types";
@@ -33,11 +33,14 @@ export interface HoldingMove {
  *  time to catch up. No daylight saving there, so the offset is fixed. */
 const closeOf = (today: string) => Date.parse(`${today}T15:30:00+07:00`);
 
+/** From when news counts: HOSE's close on the session everything is measured from. */
+export const sessionClose = (date: string) => Date.parse(`${date}T14:45:00+07:00`);
+
 const RETRY_MS = 3600 * 1000;
 
 /**
  * Whether the daily summary should be written now: after the close, unless one was already
- * written since. A failed attempt waits an hour, since each one may be billed. Whether the
+ * written since. A failed attempt waits an hour, since each one uses the daily allowance. Whether the
  * market traded today is the caller's to check, because that takes another query.
  */
 export function summaryDue(now: number, today: string, writtenAt: string | null, triedAt: string | null): boolean {
@@ -77,7 +80,18 @@ export function movesSince(points: HoldingPnlPoint[], since: string): { moves: H
   return { moves, pnl: total, pct: percent(total, base) };
 }
 
-/** Claude's plain-text reply as lines, with the "Next step:" one taken out. Markdown it adds
+/** Takes the story ids the model cites ("[3]", "[3, 7]", or its habitual "【3】") out of its
+ *  reply, and lists each once in the order cited. */
+export function takeRefs(text: string): { text: string; refs: number[] } {
+  const refs = new Set<number>();
+  const clean = text.replace(/[ \t]*[[【](\d+(?:\s*,\s*\d+)*)(?:†[^\]】]*)?[\]】]/g, (_, ids: string) => {
+    for (const id of ids.split(",")) refs.add(Number(id));
+    return "";
+  });
+  return { text: clean, refs: [...refs] };
+}
+
+/** The model's plain-text reply as lines, with the "Next step:" one taken out. Markdown it adds
  *  anyway (bullets, bold, headings) is dropped, since the card draws its own. */
 export function parseReply(text: string): { lines: string[]; next: string | null } {
   const lines = text

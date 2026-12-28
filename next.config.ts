@@ -14,6 +14,9 @@ const nextConfig: NextConfig = {
 // Makes the Cloudflare bindings declared in wrangler.jsonc (notably the D1 `DB` binding)
 // available to `next dev`, so local development hits a real SQLite-backed D1 rather than
 // failing on a missing binding.
-initOpenNextCloudflareForDev();
+//
+// Not the remote ones: Workers AI only exists on Cloudflare, and connecting to it would make
+// `pnpm dev` need a login and fail its first requests. Write a summary under `pnpm preview`.
+initOpenNextCloudflareForDev({ remoteBindings: false });
 
 export default nextConfig;

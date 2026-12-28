@@ -1332,12 +1332,10 @@ export async function saveStreakCommitment(input: { mode: string; amount: number
   return { ok: true, message: "Streak commitment saved." };
 }
 
-/** The dashboard card's button: write the market summary now. Each press is billed by Anthropic. */
+/** The dashboard card's button: write the market summary now. Each press uses some of Workers AI's daily allowance. */
 export async function summarizeMarket() {
-  const key = getCloudflareContext().env.ANTHROPIC_API_KEY;
-  if (!key) return { ok: false, message: "Set the ANTHROPIC_API_KEY secret first (docs/CLOUDFLARE.md)." };
   try {
-    await writeSummary(key);
+    await writeSummary(getCloudflareContext().env.AI);
   } catch (e) {
     return { ok: false, message: `${(e as Error).message}.` };
   }

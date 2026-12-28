@@ -124,9 +124,9 @@ export function PersonaSteps({ persona: saved }: { persona: Persona }) {
       </ol>
 
       <div className="mt-4 max-w-[620px] text-caption text-muted-foreground">
-        Each summary sends these answers to Anthropic&apos;s Claude API, with your market-priced
-        holdings (names, values and moves), recent transactions, asset-type percentages and
-        monthly commitment. Anthropic keeps them for 30 days.
+        Each summary sends these answers to an open-weight model on Cloudflare Workers AI, with
+        your market-priced holdings (names, values and moves), recent transactions, asset-type
+        percentages and monthly commitment. Cloudflare doesn&apos;t keep them or train on them.
       </div>
     </div>
   );
