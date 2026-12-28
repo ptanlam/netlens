@@ -29,25 +29,54 @@ export interface HoldingMove {
   pct: number | null;
 }
 
-/** 15:30 in Vietnam: HOSE's closing auction ends at 14:45, and this leaves the delayed quotes
- *  time to catch up. No daylight saving there, so the offset is fixed. */
-const closeOf = (today: string) => Date.parse(`${today}T15:30:00+07:00`);
+/** When the summary is written by itself: "trading" = days the stock market is open. */
+export const SUMMARY_DAYS = ["trading", "daily", "off"] as const;
+export interface SummarySchedule {
+  days: (typeof SUMMARY_DAYS)[number];
+  /** HH:MM in Vietnam. Kept while off, so turning it back on restores it. */
+  time: string;
+}
+
+/** 15:30: HOSE's closing auction ends at 14:45, and this leaves the delayed quotes time to catch up. */
+export const DEFAULT_SUMMARY_SCHEDULE: SummarySchedule = { days: "trading", time: "15:30" };
+
+/** A schedule from the form or `meta`, or null when it isn't one. */
+export function parseSummarySchedule(v: unknown): SummarySchedule | null {
+  const { days, time } = (v ?? {}) as Partial<Record<keyof SummarySchedule, unknown>>;
+  const known = SUMMARY_DAYS.find((d) => d === days);
+  return known && typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? { days: known, time } : null;
+}
+
+/** When HOSE's closing auction ends. */
+const HOSE_CLOSE = "14:45";
+
+/** Whether to wait for a stock close dated today, which is what skips holidays. Before the
+ *  market closes there may be none yet, so an earlier time only skips weekends. */
+export const needsClose = (s: SummarySchedule) => s.days === "trading" && s.time >= HOSE_CLOSE;
+
+/** An instant on a day in Vietnam. No daylight saving there, so the offset is fixed. */
+const instant = (day: string, time: string) => Date.parse(`${day}T${time}:00+07:00`);
 
 /** From when news counts: HOSE's close on the session everything is measured from. */
-export const sessionClose = (date: string) => Date.parse(`${date}T14:45:00+07:00`);
+export const sessionClose = (date: string) => instant(date, HOSE_CLOSE);
 
 const RETRY_MS = 3600 * 1000;
 
 /**
- * Whether the daily summary should be written now: after the close, unless one was already
- * written since. A failed attempt waits an hour, since each one uses the daily allowance. Whether the
- * market traded today is the caller's to check, because that takes another query.
+ * Whether the scheduled summary should be written now: from its time until midnight, unless one
+ * was already written since that time. A failed attempt waits an hour, since each one uses the
+ * daily allowance. Whether today has a stock close yet (`needsClose`) is the caller's to check,
+ * because that takes another query.
  */
-export function summaryDue(now: number, today: string, writtenAt: string | null, triedAt: string | null): boolean {
-  const close = closeOf(today);
-  if (now < close) return false;
-  if (writtenAt && Date.parse(writtenAt) >= close) return false;
-  return !triedAt || now - Date.parse(triedAt) >= RETRY_MS;
+export function summaryDue(now: number, today: string, schedule: SummarySchedule, writtenAt: string | null, triedAt: string | null): boolean {
+  if (schedule.days === "off") return false;
+  if (schedule.days === "trading" && [0, 6].includes(new Date(today).getUTCDay())) return false;
+  const from = instant(today, schedule.time);
+  if (now < from) return false;
+  if (writtenAt && Date.parse(writtenAt) >= from) return false;
+  // An attempt from before that time belongs to an earlier schedule, so it holds nothing back.
+  const tried = triedAt ? Date.parse(triedAt) : 0;
+  return tried < from || now - tried >= RETRY_MS;
 }
 
 const percent = (pnl: number, base: number) => (base > 0 ? Math.round((pnl / base) * 10000) / 100 : null);

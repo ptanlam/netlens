@@ -30,7 +30,7 @@ import { bindD1, recordJob } from "./lib/db";
 import { refreshCorporateEvents, refreshHistory, refreshScheduled, sweepRecentHistory } from "./lib/prices";
 import { syncSymbolCatalogs } from "./lib/symbol-search";
 import { backupTo } from "./lib/backup";
-import { writeDailySummary } from "./lib/market-summary-run";
+import { writeScheduledSummary } from "./lib/market-summary-run";
 
 /** The backup's own trigger in wrangler.jsonc: 20:00 UTC, 03:00 in Vietnam. */
 const BACKUP_CRON = "0 20 * * *";
@@ -105,7 +105,7 @@ export default {
           console.error("[price-cron] refresh failed:", e);
         }
         // After the prices, so it reads this tick's. It logs and records its own failure.
-        await writeDailySummary(env.AI, new Date(event.scheduledTime)).catch(() => {});
+        await writeScheduledSummary(env.AI, new Date(event.scheduledTime)).catch(() => {});
       })(),
     );
   },

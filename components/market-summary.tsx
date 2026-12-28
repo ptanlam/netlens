@@ -27,7 +27,7 @@ function Prose({ children }: { children: string }) {
   return splitAmounts(children).map((part, i) => (i % 2 ? <Amt key={i}>{part}</Amt> : part));
 }
 
-/** The market news since the last trading session, written by AI after each close. */
+/** The market news since the last trading session, written by AI on your schedule. */
 export function MarketSummaryCard({ summary, personaComplete }: { summary: MarketSummary | null; personaComplete: boolean }) {
   const [pending, setPending] = React.useState(false);
   // Not in a transition: one held open for the whole run would hold back every link you click.
@@ -74,7 +74,7 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
             {summary ? `Market news since ${day(summary.since)}` : "Market news"}
           </>
         }
-        info="Written by an open-weight AI model from news headlines, read against your holdings, after each trading day's close. It can be wrong: check the sources."
+        info="Written by an open-weight AI model from news headlines, read against your holdings, at the time set in Settings. It can be wrong: check the sources."
         actions={
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={run}>
             {busy ? "Writing…" : summary ? "Rewrite" : "Summarize"}
@@ -140,7 +140,7 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
         </>
       ) : (
         <p className="mt-3 max-w-[760px] text-body-sm text-muted-foreground">
-          AI writes this after each trading day&apos;s close: the news on stocks, bonds,
+          AI writes this at the time set in Settings: the news on stocks, bonds,
           crypto and gold, what it did to your holdings, and one next step. Press Summarize to have one now.{" "}
           <Link href="/settings/ai-summary" className="underline hover:text-foreground">
             {personaComplete ? "Review your persona" : "Answer a few questions first"}

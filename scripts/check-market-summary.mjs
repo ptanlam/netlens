@@ -1,18 +1,32 @@
 // Self-check for lib/market-summary.ts, lib/news.ts and lib/persona.ts: `node scripts/check-market-summary.mjs`.
 import assert from "node:assert/strict";
-import { movesSince, parseReply, splitAmounts, splitLabel, summaryDue, takeRefs } from "../lib/market-summary.ts";
+import { DEFAULT_SUMMARY_SCHEDULE, movesSince, needsClose, parseReply, parseSummarySchedule, splitAmounts, splitLabel, summaryDue, takeRefs } from "../lib/market-summary.ts";
 import { parseFeed, pickNews } from "../lib/news.ts";
 import { answered, cleanPersona, personaFacts } from "../lib/persona.ts";
 
-// Due from 15:30 in Vietnam (08:30 UTC), once, and an hour after a failed attempt.
+// By default, due from 15:30 in Vietnam (08:30 UTC), once, and an hour after a failed attempt.
 const at = (hhmm) => Date.parse(`2026-12-28T${hhmm}:00Z`);
-const due = (hhmm, written = null, tried = null) => summaryDue(at(hhmm), "2026-12-28", written, tried);
+const due = (hhmm, written = null, tried = null) => summaryDue(at(hhmm), "2026-12-28", DEFAULT_SUMMARY_SCHEDULE, written, tried);
 assert.equal(due("08:29"), false);
 assert.equal(due("08:30"), true);
 assert.equal(due("08:31", "2026-12-28T03:00:00.000Z"), true, "one written this morning doesn't count");
 assert.equal(due("08:31", "2026-12-28T08:30:30.000Z"), false);
 assert.equal(due("09:00", null, "2026-12-28T08:30:00.000Z"), false);
 assert.equal(due("09:30", null, "2026-12-28T08:30:00.000Z"), true);
+assert.equal(due("08:30", null, "2026-12-28T08:10:00.000Z"), true, "a try under an earlier schedule doesn't hold it back");
+
+// Any time and days: 07:00 in Vietnam is midnight UTC. The 27th is a Sunday.
+const dueOn = (day, utc, days, time = "07:00") => summaryDue(Date.parse(utc), day, { days, time }, null, null);
+assert.equal(dueOn("2026-12-28", "2026-12-27T23:59:00Z", "trading"), false);
+assert.equal(dueOn("2026-12-28", "2026-12-28T00:00:00Z", "trading"), true);
+assert.equal(dueOn("2026-12-27", "2026-12-27T00:00:00Z", "trading"), false);
+assert.equal(dueOn("2026-12-27", "2026-12-27T00:00:00Z", "daily"), true);
+assert.equal(dueOn("2026-12-28", "2026-12-28T00:00:00Z", "off"), false);
+assert.deepEqual(["07:00", "14:45"].map((time) => needsClose({ days: "trading", time })), [false, true]);
+assert.equal(needsClose({ days: "daily", time: "15:30" }), false);
+assert.deepEqual(parseSummarySchedule({ days: "daily", time: "23:59", x: 1 }), { days: "daily", time: "23:59" });
+for (const bad of [null, {}, { days: "daily", time: "" }, { days: "daily", time: "24:00" }, { days: "weekly", time: "07:00" }])
+  assert.equal(parseSummarySchedule(bad), null);
 
 // Moves are summed over the window; money added or taken out isn't a gain, nor part of the base.
 const h = (name, value, pnl) => ({ name, type: "Stocks", value, pnl });

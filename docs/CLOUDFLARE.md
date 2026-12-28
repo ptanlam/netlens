@@ -79,9 +79,10 @@ the [paid-only list](https://developers.cloudflare.com/workers-ai/platform/prici
 Workers AI has no local simulation: a summary written under `pnpm preview` runs on the
 account, with your Wrangler login, and `pnpm dev` can't write one (`next.config.ts`).
 
-To fire the daily run under `wrangler dev`, give the tick a time after 15:30 in Vietnam:
-`curl "localhost:8787/cdn-cgi/handler/scheduled?time=<epoch ms>"`. It still needs a stock close
-stored for today.
+To fire the scheduled run under `wrangler dev`, give the tick a time after the one set in
+Settings → AI summary (15:30 in Vietnam by default):
+`curl "localhost:8787/cdn-cgi/handler/scheduled?time=<epoch ms>"`. On "Trading days" from 14:45 on, it
+still needs a stock close stored for today.
 
 ### The fund-units API
 

@@ -26,7 +26,7 @@ import { estimate, hasPrediction, type PredictedHolding } from "./realestate";
 import { instrumentLogo } from "./logos";
 import { missedActions, type CorpEvents, type MissedAction } from "./corporate-actions";
 import { occurrences, ruleMonthly, rulePaces } from "./recurring";
-import type { MarketSummary } from "./market-summary";
+import { DEFAULT_SUMMARY_SCHEDULE, parseSummarySchedule, type MarketSummary, type SummarySchedule } from "./market-summary";
 import { cleanPersona, type Persona } from "./persona";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
@@ -1855,6 +1855,8 @@ export async function jobStatuses(): Promise<Record<JobName, JobStatus | undefin
 
 const SUMMARY_KEY = "market_summary";
 const SUMMARY_TRIED_KEY = "market_summary_tried_at";
+/** When the cron writes one (JSON, `SummarySchedule`). */
+const SUMMARY_SCHEDULE_KEY = "market_summary_schedule";
 /** Set while a summary is being written, by whichever tab, device or cron tick started it. */
 const SUMMARY_WRITING_KEY = "market_summary_writing_at";
 /** A run cut off before it could release its claim holds it this long. One takes under a minute. */
@@ -1869,10 +1871,29 @@ export async function setMarketSummary(s: MarketSummary) {
   await metaSet(SUMMARY_KEY, JSON.stringify(s));
 }
 
-/** When the summary was last written, and when the cron last tried to. */
-export async function summaryStamps(): Promise<{ writtenAt: string | null; triedAt: string | null }> {
-  const [summary, triedAt] = await Promise.all([getMarketSummary(), metaGet(SUMMARY_TRIED_KEY)]);
-  return { writtenAt: summary?.at ?? null, triedAt };
+const parseSummaryScheduleRow = (raw: string | null | undefined): SummarySchedule =>
+  parseSummarySchedule(JSON.parse(raw ?? "null")) ?? DEFAULT_SUMMARY_SCHEDULE;
+
+export async function getSummarySchedule(): Promise<SummarySchedule> {
+  return parseSummaryScheduleRow(await metaGet(SUMMARY_SCHEDULE_KEY));
+}
+
+export async function setSummarySchedule(s: SummarySchedule) {
+  await metaSet(SUMMARY_SCHEDULE_KEY, JSON.stringify(s));
+}
+
+/** What the cron needs to tell whether one is due, in one query since it asks every minute: the
+ *  schedule, when the summary was last written, and when the cron last tried to. */
+export async function summaryState(): Promise<{ schedule: SummarySchedule; writtenAt: string | null; triedAt: string | null }> {
+  const rows = await q("SELECT key, value FROM meta WHERE key IN (?,?,?)")
+    .all<{ key: string; value: string }>(SUMMARY_SCHEDULE_KEY, SUMMARY_KEY, SUMMARY_TRIED_KEY);
+  const by = new Map(rows.map((r) => [r.key, r.value]));
+  const summary: MarketSummary | null = JSON.parse(by.get(SUMMARY_KEY) ?? "null");
+  return {
+    schedule: parseSummaryScheduleRow(by.get(SUMMARY_SCHEDULE_KEY)),
+    writtenAt: summary?.at ?? null,
+    triedAt: by.get(SUMMARY_TRIED_KEY) ?? null,
+  };
 }
 
 export async function markSummaryTried() {

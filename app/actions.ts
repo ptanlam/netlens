@@ -7,6 +7,7 @@ import {
   refreshAll, refreshHistory, refreshRecentHistory, testPriceSource as runPriceSourceTest,
 } from "@/lib/prices";
 import { cronLines, parseCron } from "@/lib/cron";
+import { parseSummarySchedule } from "@/lib/market-summary";
 import { writeSummary } from "@/lib/market-summary-run";
 import { cleanPersona } from "@/lib/persona";
 import { symbolPage } from "@/lib/symbol-search";
@@ -1341,6 +1342,20 @@ export async function summarizeMarket() {
   }
   revalidatePath("/");
   return { ok: true, message: "Summary written." };
+}
+
+/** Settings → AI summary: when the cron writes one. It's read on the next tick. */
+export async function saveSummarySchedule(input: unknown) {
+  const schedule = parseSummarySchedule(input);
+  if (!schedule) return { ok: false, message: "Enter a time." };
+  await db.setSummarySchedule(schedule);
+  revalidatePath("/settings/ai-summary");
+  const { days, time } = schedule;
+  return {
+    ok: true,
+    message: days === "off" ? "Automatic summaries are off."
+      : `Summaries are now written ${days === "daily" ? "every day" : "on trading days"} at ${time}.`,
+  };
 }
 
 /** Settings → AI summary: the persona steps, saved after each answer. */

@@ -17,7 +17,7 @@ export const SETTINGS_SECTIONS = [
   {
     href: "/settings/ai-summary",
     label: "AI summary",
-    hint: "A few questions that shape its next step",
+    hint: "When it's written, and questions that shape it",
   },
   {
     href: "/settings/price-refresh",

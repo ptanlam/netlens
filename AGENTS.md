@@ -347,8 +347,11 @@ and the model call are `lib/market-summary-run.ts`.
   `takeRefs` takes them out of the text and they become the card's sources. A dead feed is
   logged and skipped. To cover another market, add a feed to `FEEDS`.
 
-- **When:** the every-minute cron calls `writeDailySummary`, which writes one after 15:30
-  Vietnam time on a day your stocks have a close for, so weekends and holidays are skipped. The
+- **When:** Settings → AI summary (`meta.market_summary_schedule`, `SummarySchedule`): trading
+  days, every day or never, at a Vietnam time (default trading days, 15:30). The every-minute
+  cron calls `writeScheduledSummary`, and `summaryDue` decides. From 14:45 on, "trading days"
+  waits for a stock close dated today (`needsClose`), which skips holidays; an earlier time has
+  no close to go by, so it only skips weekends. The
   card's button (`summarizeMarket`) writes one any time. Each run uses the daily free
   allowance, so an attempt is stamped before it starts and a failed one waits an hour.
 - **One at a time, account-wide.** `writeSummary` claims `meta.market_summary_writing_at`
@@ -364,7 +367,7 @@ and the model call are `lib/market-summary-run.ts`.
 - **The persona** is an onboarding list of questions (Settings → AI summary, `PERSONA_STEPS` in
   `lib/persona.ts`), saved after each answer. A new question is one entry in that list. The
   next step keeps to your own plan: the prompt rules out buy or sell calls on a named security.
-- **Storage is `meta`** (`market_summary`, `market_summary_tried_at`, `ai_persona`, `job:summary`),
+- **Storage is `meta`** (`market_summary`, `market_summary_tried_at`, `market_summary_schedule`, `ai_persona`, `job:summary`),
   latest summary only. `env.AI` is passed in because a cron tick never goes through the adapter.
 - ₫ figures in the prose are wrapped by `splitAmounts`, so "Hide amounts" covers them.
 

@@ -1,14 +1,14 @@
 /**
  * Writes the market summary: the market news since the last session (`lib/news.ts`), read
  * against your holdings by an open-weight model on Workers AI, with the reply kept in `meta`.
- * Called by the cron after each trading day's close (`writeDailySummary`) and by the dashboard
+ * Called by the cron on the schedule in Settings → AI summary (`writeScheduledSummary`) and by the dashboard
  * card's button (`writeSummary`).
  *
  * The `AI` binding is passed in: a cron tick never goes through the adapter (the same reason
  * `bindD1` exists).
  */
 import * as db from "./db";
-import { movesSince, parseReply, sessionClose, summaryDue, takeRefs, type MarketSummary } from "./market-summary";
+import { movesSince, needsClose, parseReply, sessionClose, summaryDue, takeRefs, type MarketSummary } from "./market-summary";
 import { recentNews, type NewsItem } from "./news";
 import { personaFacts } from "./persona";
 import { buildDaily } from "./pnl";
@@ -165,14 +165,12 @@ export async function writeSummary(ai: Ai): Promise<void> {
   }
 }
 
-/** The cron's call, every minute: writes one after a trading day's close and otherwise returns. */
-export async function writeDailySummary(ai: Ai, now = new Date()): Promise<void> {
+/** The cron's call, every minute: writes one when the schedule says it's due and otherwise returns. */
+export async function writeScheduledSummary(ai: Ai, now = new Date()): Promise<void> {
   const today = db.todayIso();
-  // Before the close this is false whatever is stored, so most ticks cost no query.
-  if (!summaryDue(now.getTime(), today, null, null)) return;
-  const { writtenAt, triedAt } = await db.summaryStamps();
-  if (!summaryDue(now.getTime(), today, writtenAt, triedAt)) return;
-  if (!(await db.stockSessions(today)).tradedToday) return; // a weekend or a holiday
+  const { schedule, writtenAt, triedAt } = await db.summaryState();
+  if (!summaryDue(now.getTime(), today, schedule, writtenAt, triedAt)) return;
+  if (needsClose(schedule) && !(await db.stockSessions(today)).tradedToday) return; // a holiday
   // Stamped first, so a run that is cut off can't start again every minute and use up the allowance.
   await db.markSummaryTried();
   await writeSummary(ai);
