@@ -13,6 +13,10 @@ export const PERSONA_STEPS = [
     options: ["Within 2 years", "In 2 to 5 years", "In 5 to 10 years", "More than 10 years away"],
   },
   {
+    key: "age", title: "Age", question: "How old are you?",
+    options: ["Under 30", "30 to 39", "40 to 49", "50 to 59", "60 or over"],
+  },
+  {
     key: "drop", title: "Reaction to a fall", question: "Your investments fall 20% in a month. What do you do?",
     options: ["Sell some to stop the loss", "Worry, but wait", "Carry on as planned", "Buy more"],
   },
