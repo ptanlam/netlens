@@ -91,14 +91,16 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
           )}
 
           {summary.sources.length > 0 && (
-            <div className="mt-4 flex max-w-[860px] flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
-              <span>Sources:</span>
-              {summary.sources.map((s) => (
-                <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="max-w-full truncate underline hover:text-foreground">
-                  {s.title}
-                </a>
-              ))}
-            </div>
+            <details className="mt-4 max-w-[860px] text-caption text-muted-foreground">
+              <summary className="w-fit cursor-pointer hover:text-foreground">Sources ({summary.sources.length})</summary>
+              <ul className="mt-1.5 space-y-1">
+                {summary.sources.map((s) => (
+                  <li key={s.url} className="truncate">
+                    <a href={s.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">{s.title}</a>
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           <p className="mt-2 text-caption text-muted-foreground">
             Written by AI on {writtenAt.format(new Date(summary.at))}. Not financial advice.
