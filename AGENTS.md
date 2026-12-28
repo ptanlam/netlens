@@ -351,6 +351,10 @@ and the model call are `lib/market-summary-run.ts`.
   Vietnam time on a day your stocks have a close for, so weekends and holidays are skipped. The
   card's button (`summarizeMarket`) writes one any time. Each run uses the daily free
   allowance, so an attempt is stamped before it starts and a failed one waits an hour.
+- **One at a time, account-wide.** `writeSummary` claims `meta.market_summary_writing_at`
+  (`db.claimSummary`, one atomic statement) and releases it when it ends; a claim left by a run
+  that was cut off lapses after 3 minutes. The card reads it as `summaryWriting` off the
+  price-status poll, so every tab and device shows "Writing…".
 - **The window** runs from the last stock session *before* today (`db.stockSessions`) to now,
   summed from `buildDaily`'s breakdown (`movesSince`), so money added isn't a gain. Fund NAVs
   settle late and are sent apart, with their dates.

@@ -142,9 +142,12 @@ async function askModel(ai: Ai, facts: unknown, news: NewsItem[]): Promise<Pick<
   return { ...parsed, sources: refs.flatMap((n) => news[n - 1] ?? []).map(({ url, title, source }) => ({ url, title: `${source}: ${title}` })) };
 }
 
-/** Write a summary now and keep it, replacing the last one. A failure leaves that one in
+/** Write a summary now and keep it, replacing the last one. Only one runs at a time for the
+ *  whole account, since each uses some of the daily allowance. A failure leaves that one in
  *  place, is recorded for the dashboard's alert, and is thrown with a message fit to show. */
 export async function writeSummary(ai: Ai): Promise<void> {
+  const claim = await db.claimSummary();
+  if (!claim) throw new Error("A summary is already being written");
   try {
     const { facts, since, pnl, pct, tickers } = await gather();
     const news = await recentNews(sessionClose(since), tickers);
@@ -157,6 +160,8 @@ export async function writeSummary(ai: Ai): Promise<void> {
     console.error(`[market-summary] failed: ${reason}`, e); // Workers Logs drops an error's own message
     await db.recordJob("summary", reason);
     throw new Error(reason);
+  } finally {
+    await db.releaseSummary(claim);
   }
 }
 

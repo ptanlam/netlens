@@ -143,6 +143,22 @@ await check("a fund's pace counts a renewed deposit's money once", async () => {
   assert.equal(project(await db.getGoal(other), world).pace, 10_000_000);
 });
 
+await check("one market summary is written at a time", async () => {
+  const claims = await Promise.all([db.claimSummary(), db.claimSummary(), db.claimSummary()]);
+  const mine = claims.filter(Boolean);
+  assert.equal(mine.length, 1);
+  assert.equal((await db.priceStatus()).summaryWriting, true);
+  await db.releaseSummary(mine[0]);
+  assert.equal((await db.priceStatus()).summaryWriting, false);
+  // A run that was cut off never releases: its claim lapses, and it can't release the next one's.
+  const old = new Date(Date.now() - 4 * 60_000).toISOString();
+  await db.metaSet("market_summary_writing_at", old);
+  assert.equal((await db.priceStatus()).summaryWriting, false);
+  assert.ok(await db.claimSummary());
+  await db.releaseSummary(old);
+  assert.equal(await db.claimSummary(), null);
+});
+
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exit(1);

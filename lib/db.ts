@@ -1855,6 +1855,10 @@ export async function jobStatuses(): Promise<Record<JobName, JobStatus | undefin
 
 const SUMMARY_KEY = "market_summary";
 const SUMMARY_TRIED_KEY = "market_summary_tried_at";
+/** Set while a summary is being written, by whichever tab, device or cron tick started it. */
+const SUMMARY_WRITING_KEY = "market_summary_writing_at";
+/** A run cut off before it could release its claim holds it this long. One takes under a minute. */
+const SUMMARY_WRITING_MS = 3 * 60_000;
 const PERSONA_KEY = "ai_persona";
 
 export async function getMarketSummary(): Promise<MarketSummary | null> {
@@ -1873,6 +1877,22 @@ export async function summaryStamps(): Promise<{ writtenAt: string | null; tried
 
 export async function markSummaryTried() {
   await metaSet(SUMMARY_TRIED_KEY, new Date().toISOString());
+}
+
+/** Claim the account's one summary run: the stamp to release it with, or null when another run
+ *  holds it. One statement, so two presses at the same moment can't both get it. */
+export async function claimSummary(): Promise<string | null> {
+  const now = new Date();
+  const done = await q(
+    `INSERT INTO meta(key, value) VALUES (?,?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE meta.value < ?`,
+  ).run(SUMMARY_WRITING_KEY, now.toISOString(), new Date(now.getTime() - SUMMARY_WRITING_MS).toISOString());
+  return done.changes ? now.toISOString() : null;
+}
+
+/** Only its own claim: a run that outlived its claim mustn't release the next one's. */
+export async function releaseSummary(stamp: string) {
+  await q("DELETE FROM meta WHERE key=? AND value=?").run(SUMMARY_WRITING_KEY, stamp);
 }
 
 /** Your answers about yourself, for the summary's next step. */
@@ -1928,8 +1948,8 @@ export async function priceStatus(): Promise<PriceStatus> {
 
 /** `priceStatus`, plus the schedule itself for the cron tick that has to apply it. */
 export async function priceSchedulingState(): Promise<{ status: PriceStatus; schedule: PriceRefreshSchedule }> {
-  const rows = await q("SELECT key, value FROM meta WHERE key IN (?,?,?)")
-    .all<{ key: string; value: string }>(PRICE_INTERVAL_KEY, PRICES_REFRESHED_AT_KEY, PRICE_SCHEDULE_KEY);
+  const rows = await q("SELECT key, value FROM meta WHERE key IN (?,?,?,?)")
+    .all<{ key: string; value: string }>(PRICE_INTERVAL_KEY, PRICES_REFRESHED_AT_KEY, PRICE_SCHEDULE_KEY, SUMMARY_WRITING_KEY);
   const by = new Map(rows.map((r) => [r.key, r.value]));
   const at = by.get(PRICES_REFRESHED_AT_KEY);
   // `nowIso` trims the "Z", so put it back before parsing or this reads as local time.
@@ -1940,6 +1960,7 @@ export async function priceSchedulingState(): Promise<{ status: PriceStatus; sch
       atMs: Number.isFinite(atMs) ? atMs : null,
       intervalMs: normalizePriceRefreshMs(Number(by.get(PRICE_INTERVAL_KEY))),
       scheduled: schedule.enabled,
+      summaryWriting: Date.parse(by.get(SUMMARY_WRITING_KEY) ?? "") > Date.now() - SUMMARY_WRITING_MS,
     },
     schedule,
   };

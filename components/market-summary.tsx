@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { summarizeMarket } from "@/app/actions";
 import { Amt } from "@/components/amt";
+import { fetchStatus, usePriceStatus } from "@/components/live-prices";
 import { PanelHead } from "@/components/panel-head";
 import { Button } from "@/components/ui/button";
 import { fmtSigned, MONTHS } from "@/lib/format";
@@ -27,18 +29,42 @@ function Prose({ children }: { children: string }) {
 
 /** The market news since the last trading session, written by AI after each close. */
 export function MarketSummaryCard({ summary, personaComplete }: { summary: MarketSummary | null; personaComplete: boolean }) {
-  const [pending, startTransition] = React.useTransition();
-  const run = () =>
-    startTransition(async () => {
+  const [pending, setPending] = React.useState(false);
+  // Not in a transition: one held open for the whole run would hold back every link you click.
+  const run = async () => {
+    setPending(true);
+    try {
       const res = await summarizeMarket();
       if (res.ok) toast.success(res.message);
       else toast.error(res.message);
-    });
+    } catch {
+      toast.error("Lost the connection. If it was still being written, it may not finish.");
+    } finally {
+      setPending(false);
+      void fetchStatus();
+    }
+  };
+
+  // Being written for the account: by this tab before you left the page, another device or the cron.
+  const router = useRouter();
+  const writing = usePriceStatus()?.summaryWriting ?? false;
+  const busy = pending || writing;
+  React.useEffect(() => void fetchStatus(), []);
+  const wasWriting = React.useRef(false);
+  React.useEffect(() => {
+    if (wasWriting.current && !writing) router.refresh(); // done: show it
+    wasWriting.current = writing;
+    if (!writing) return;
+    const id = setInterval(() => {
+      if (!document.hidden) void fetchStatus();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [writing, router]);
 
   const [headline, ...points] = summary?.lines ?? [];
 
   return (
-    <section className="ai-surface panel-body" aria-busy={pending}>
+    <section className="ai-surface panel-body" aria-busy={busy}>
       <PanelHead
         title={
           <>
@@ -50,8 +76,8 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
         }
         info="Written by an open-weight AI model from news headlines, read against your holdings, after each trading day's close. It can be wrong: check the sources."
         actions={
-          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={run}>
-            {pending ? "Writing…" : summary ? "Rewrite" : "Summarize"}
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={run}>
+            {busy ? "Writing…" : summary ? "Rewrite" : "Summarize"}
           </Button>
         }
       />

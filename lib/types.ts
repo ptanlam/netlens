@@ -692,4 +692,7 @@ export interface PriceStatus {
   intervalMs: number;
   /** A cron schedule is on and decides when the server refreshes. */
   scheduled: boolean;
+  /** A market summary is being written somewhere on the account. Not about prices, but this is
+   *  the one row every open page already polls. */
+  summaryWriting: boolean;
 }
