@@ -1,77 +1,91 @@
-# Investment visualization
+# Netlens
 
-A personal web app to track investments and see them charted — a Next.js +
-shadcn/ui rewrite of the original Flask version (`~/Projects/personal/investment-visualization`).
-The **SQLite database is the source of truth**; copy `data/investments.db` from
-the old app to migrate (same schema).
+A self-hosted, single-user net-worth tracker. It keeps investments, savings, debts and
+subscriptions in one place, values them with live prices, and charts how they change over time.
+
+It runs on your own Cloudflare account, and your data stays in your own database. Amounts are
+in Vietnamese đồng, and the built-in price sources cover Vietnamese stocks and funds, crypto
+and gold.
+
+## Features
+
+- **Dashboard:** net worth today and over time, profit and loss, a monthly investing streak,
+  and an optional AI summary of the market news that affects what you hold.
+- **Investments and transactions:** holdings by asset type, every buy, sell and dividend, and
+  CSV export.
+- **Recurring rules:** regular buys, deposits and top-ups, on a fixed interval or a cron
+  expression.
+- **Savings:** term deposits with interest, top-ups, withdrawals and rollovers.
+- **Debts:** loans and credit cards, with card spending, credit use and statement cycles.
+- **Subscriptions:** monthly cost, next renewal and a 12-month forecast.
+- **Goals and forecast:** targets, sinking funds, and when you'd reach them at your current pace.
+- **Real estate:** land value estimates from comparable sales and listings.
 
 ## Stack
 
-- **Next.js 16** (App Router, Server Actions, Turbopack) + React 19
-- **shadcn/ui** (Base UI primitives) + Tailwind CSS 4
-- **@tanstack/charts** behind the shared helpers in `components/ui/chart.tsx`
-- **Cloudflare D1** for storage, via `@opennextjs/cloudflare` (see `docs/CLOUDFLARE.md`)
+Next.js 16 and React 19 (TypeScript), Tailwind CSS 4, Base UI components, and TanStack Charts
+and Table. It's deployed to Cloudflare Workers with
+[OpenNext](https://opennext.js.org/cloudflare), and uses D1 for storage, R2 for nightly backups,
+Workers AI for the market summary and Cron Triggers for scheduled work.
 
-## Run it
+## Run it locally
+
+You need [pnpm](https://pnpm.io) and Node.js 22.18 or later. You don't need a Cloudflare account.
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:3000
-# or production:
-pnpm build && pnpm start
+pnpm db:migrate   # create the local database
+pnpm dev          # http://localhost:3000
 ```
 
-## Pages
+The app starts empty. Add your first holding on the Investments page.
 
-- `/` — dashboard: **net worth** panel (investments + savings − debts), portfolio /
-  invested / P&L stat cards, a **date-range picker** (Year to date, This year, Last 12
-  months, All time, Custom) driving invested-per-month, cumulative, and P&L-over-time
-  charts, plus a live allocation donut, holdings bars, and P&L-by-holding
-- `/investments` — what you hold: portfolio/invested/P&L stat cards, holdings grouped by
-  asset type, each expanding to its price source, recurring rules and a link to its
-  history; archived holdings
-- `/transactions` — what you did: every buy and sell in a date window you pick and can
-  brush-zoom, filtered by holding and buy/sell, over summary tiles, cumulative-deployed
-  and deployed-by-month charts and a sortable table. Add/edit/delete dialogs, CSV export,
-  and the "Awaiting units" panel — fund buys waiting on their T+1/T+2 unit count, plus any
-  buy or sell of a priced, non-fund holding saved without units (`db.missingUnitsTxs`); each is
-  a transaction, and entering its units writes back to it. `?holding=<name>` opens the page
-  filtered to one holding — how `/investments` links through
-- `/savings` — term deposits: principal, interest rate, term, estimated current &
-  maturity value
-- `/debts` — loans and **revolving credit cards**: principal/balance, rate, term (or
-  revolving), estimated amount owed. Cards also take **charges** (dated purchases with a
-  category), a credit limit and a statement day: the Card usage panel shows utilisation,
-  spend this statement vs last, six months of spending and this month's categories
-- `/recurring` — auto-DCA rules (daily to yearly, pause/resume, backfilled on load; a pause skips its runs)
-- `GET /export.csv`, `GET /api/pnl-history`, `GET /healthz`
+`pnpm dev` runs on Node. To try the app on the Workers runtime, use `pnpm preview`, which needs
+a Cloudflare login because Workers AI has no local version.
 
-## Contributing / agents
+## Deploy your own
 
-Start with [`AGENTS.md`](AGENTS.md) and the [`docs/`](docs/) folder
-(architecture, the add-a-feature recipe, conventions, and the run/verify workflow).
+> [!WARNING]
+> The app has no login of its own. Put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/)
+> in front of your domain before you add real data, and keep `workers_dev` and `preview_urls`
+> set to `false`. Otherwise anyone with the URL can read and change everything.
 
-## Live prices
+1. Log in with both CLIs: `npx cf auth login` and `npx wrangler login`.
+2. Create a D1 database and an R2 bucket for backups.
+3. Replace this repo's values with yours: the domain, database ID and bucket name in
+   `wrangler.jsonc`, and the database ID in the two `db:migrate` scripts in `package.json`.
+4. Set up Cloudflare Access for your domain.
+5. Run `pnpm run deploy`. It builds, applies database migrations, then deploys.
 
-Same sources as the Flask version, ported to `lib/prices.ts`:
-CoinGecko (crypto, VND), Yahoo Finance (VN stocks), fmarket.vn (fund NAVs,
-e.g. DCDS), vcbf.com scrape (VCBF-TBF). Prices are fetched on demand via
-**Refresh prices**; daily history is cached in `price_history` (≤ every 12h)
-for the P&L-over-time chart.
+[`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md) covers each step, plus backups, restoring and the
+optional email import.
 
-## Configuration (env)
+## Configuration
 
-| Variable       | Default               | Meaning                             |
-|----------------|-----------------------|-------------------------------------|
-| `DB` (binding) | `wrangler.jsonc`      | D1 database, not an env var         |
+The app needs no environment variables or API keys. Cloudflare bindings and cron triggers are in
+`wrangler.jsonc`. Price sources, the refresh schedule and the AI summary are set in the app,
+under **Settings**.
 
-There is no login setting: the deployed app is guarded by **Cloudflare Access** in front of
-`netlens.lamphan.com`, so nothing runs in the app to authenticate you. Locally there is no
-gate at all. See [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md#authentication-is-cloudflare-access).
+Dates follow Vietnam time (`APP_TIMEZONE` in `lib/db.ts`).
 
-## Notes
+## Development
 
-- Amounts are whole-VND integers (signed: + buy, − sell/withdraw).
-- `data/` is git-ignored — it's your financial data; use **Export CSV** as backup.
-- The business logic in `lib/db.ts`, `lib/prices.ts`, `lib/pnl.ts` is a direct
-  port of the Flask app's `db.py` / `prices.py` / `pnl.py`.
+```bash
+npx tsc --noEmit                # types
+pnpm lint                       # lint
+node scripts/check-savings.mjs  # one of the self-checks in scripts/
+```
+
+| Path | What's there |
+| --- | --- |
+| `app/` | Pages, API routes and server actions |
+| `components/` | UI |
+| `lib/` | Database access, prices and the calculations |
+| `migrations/` | Database schema |
+| `custom-worker.ts` | Worker entry point and scheduled jobs |
+| `docs/` | Guides |
+
+Start with [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), then
+[`docs/ADDING_A_FEATURE.md`](docs/ADDING_A_FEATURE.md),
+[`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) and [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
+Coding agents should read [`AGENTS.md`](AGENTS.md) first.
