@@ -50,6 +50,14 @@ assert.strictEqual(read('no-reply@vpbanks.com.vn', vp.replace('Thành công', 'K
 assert.deepStrictEqual(read('Dragon Capital Vietnam <no_reply_t@mkt.dragoncapital.com.vn>', dc), [
   { instrument: 'DCDS', amount: 9000000, quantity: 97.65, date: '2026-10-16' },
 ]);
+// Another Dragon Capital fund (DCBF, the bond fund) is read off the same heading, however its
+// code is set off from the name. A heading with no code is unread: never the address's " - Viet Nam".
+const heading = /<strong>QUỸ ĐẦU TƯ CHỨNG KHOÁN.*?<\/strong>/;
+for (const name of ['DC<span>&nbsp;</span>- DCBF', 'DC-DCBF', 'DC – DCBF', 'DC (DCBF)'])
+  assert.deepStrictEqual(read('x@mkt.dragoncapital.com.vn', dc.replace(heading, `<strong>QUỸ ĐẦU TƯ TRÁI PHIẾU ${name}</strong>`)), [
+    { instrument: 'DCBF', amount: 9000000, quantity: 97.65, date: '2026-10-16' },
+  ]);
+assert.strictEqual(read('x@mkt.dragoncapital.com.vn', dc.replace(heading, '<strong>QUỸ ĐẦU TƯ TRÁI PHIẾU DC</strong>')).length, 0);
 // An Order ID that doesn't start with a YYMMDD date: unread, rather than paired with a guess.
 assert.strictEqual(read('x@dragoncapital.com.vn', dc.replace('2610160000000', '2613160000000')).length, 0);
 // The balance rows and the address (which has its own "/" and " - ") are not orders.

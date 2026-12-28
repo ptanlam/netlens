@@ -151,12 +151,15 @@ function parse(from, body) {
   }
 
   if (/dragoncapital\.com\.vn/i.test(from)) {
-    // The fund is the end of the heading, "QUỸ ĐẦU TƯ CHỨNG KHOÁN NĂNG ĐỘNG DC - DCDS". Each
+    // The fund is the end of the heading, "QUỸ ĐẦU TƯ CHỨNG KHOÁN NĂNG ĐỘNG DC - DCDS" (or
+    // "… TRÁI PHIẾU DC - DCBF"), so any Dragon Capital fund reads the same. Only the heading is
+    // searched: the address below it has its own " - ". No code there is unread, not a guess. Each
     // trade is a table row: trading date, registered amount, actual amount, NAV, units. That
     // date is the NAV date (T+1), not the buy's. The buy's date is the Order ID's first six
     // digits, YYMMDD ("261016…" for the 2026-10-16 buy), so the order pairs with
     // exactly that buy. An ID that doesn't start with a date is left unread, not guessed at.
-    const instrument = (body.match(/QUỸ [^-]*?\s-\s*([A-Z0-9-]+)/) || [])[1];
+    const heading = (body.match(/CONFIRMATION OF SUBSCRIPTION\s*(.*?)\s*Tên nhà đầu tư/i) || [])[1] || '';
+    const instrument = (heading.match(/[-–—(]\s*([A-Z][A-Z0-9]+)\s*\)?$/) || [])[1];
     const id = body.match(/Order ID:\s*(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d+/);
     if (!instrument || !id) return [];
     const date = '20' + id[1] + '-' + id[2] + '-' + id[3];

@@ -116,7 +116,9 @@ the browser login, so it gets an Access **service token**, scoped to that one pa
 The script reads VPBankS and Dragon Capital confirmations. Both are HTML only, so it parses
 the HTML itself rather than Gmail's plain-text rendering. Each email is matched to its exact
 buy by date: VPBankS states it ("cho kỳ mua ngày 16/10/2026"), and Dragon Capital's Order ID
-starts with it as YYMMDD (the email's "trading date" is the NAV day, not the buy's). The
+starts with it as YYMMDD (the email's "trading date" is the NAV day, not the buy's). The fund
+is the code ending the email's heading, so another Dragon Capital fund (DCDS, DCBF) needs no
+change to the script, only a Funds holding in Netlens **named exactly that code**. The
 parsers have a self-check: `node scripts/check-gmail-fund-units.mjs`.
 
 Each run ends with a heartbeat, `{"heartbeat": true, "unread": n}` to the same endpoint
