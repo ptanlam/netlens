@@ -453,6 +453,25 @@
     box-shadow 0.25s ease;
 }
 
+/* ---- What AI wrote ----
+   `card-surface` with a gradient edge and a faint wash, for the one panel a model writes, so
+   it reads as different in kind from the panels that only show your figures. Its colours are
+   the brand's green and its two tertiary accents (`DESIGN.md`), the same in light and dark:
+   the wash is mixed over `--card`, so it follows the theme. */
+@utility ai-gradient {
+  background-image: linear-gradient(120deg, #9fe870, #38c8ff 55%, #ffc091);
+}
+@utility ai-surface {
+  position: relative;
+  border-radius: 24px;
+  border: 1.5px solid transparent;
+  background:
+    radial-gradient(90% 260px at 0% 0%, rgb(159 232 112 / 0.24), transparent) padding-box,
+    radial-gradient(80% 260px at 100% 0%, rgb(56 200 255 / 0.18), transparent) padding-box,
+    linear-gradient(var(--card), var(--card)) padding-box,
+    linear-gradient(120deg, #9fe870, #38c8ff 55%, #ffc091) border-box;
+}
+
 /* ---- Panel padding ----
    The design uses exactly two insets — 20/22 for a content panel, 18/20 for a compact
    one (a summary tile, a sidebar card) — and `card-surface` on its own carries neither,

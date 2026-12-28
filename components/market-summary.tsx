@@ -38,13 +38,19 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
   const [headline, ...points] = summary?.lines ?? [];
 
   return (
-    <section className="card-surface panel-body" aria-busy={pending}>
+    <section className="ai-surface panel-body" aria-busy={pending}>
       <PanelHead
-        title={summary ? `Market news since ${day(summary.since)}` : "Market news"}
+        title={
+          <>
+            <span aria-hidden className="ai-gradient mr-2 inline-grid size-7 place-items-center rounded-full align-middle text-primary-foreground">
+              <Sparkles className="size-4" />
+            </span>
+            {summary ? `Market news since ${day(summary.since)}` : "Market news"}
+          </>
+        }
         info="Written by an open-weight AI model from news headlines, read against your holdings, after each trading day's close. It can be wrong: check the sources."
         actions={
           <Button type="button" size="sm" variant="outline" disabled={pending} onClick={run}>
-            <Sparkles />
             {pending ? "Writing…" : summary ? "Rewrite" : "Summarize"}
           </Button>
         }
