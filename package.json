@@ -11,8 +11,8 @@
     "preview": "pnpm build && opennextjs-cloudflare preview",
     "deploy": "pnpm build && pnpm db:migrate:remote && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv",
-    "db:migrate": "wrangler d1 migrations apply netlens --local",
-    "db:migrate:remote": "wrangler d1 migrations apply netlens --remote"
+    "db:migrate": "cf d1 migrations apply 5d23d27e-031a-40b7-a294-e536ae84760d --local --persist-to .wrangler/state",
+    "db:migrate:remote": "cf d1 migrations apply 5d23d27e-031a-40b7-a294-e536ae84760d"
   },
   "dependencies": {
     "@animate-ui/react": "^2.4.6",
@@ -44,6 +44,7 @@
     "@types/node": "^24.19.4",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "cf": "1.4.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.0",
     "tailwindcss": "^4.3.5",

@@ -37,8 +37,9 @@
   "observability": {
     "enabled": true
   },
-  // The database. `database_id` is filled in by `wrangler d1 create netlens` — see
-  // docs/CLOUDFLARE.md. Local `wrangler dev` uses a Miniflare SQLite file instead and
+  // The database. `database_id` comes from `cf d1 create --name netlens` — see
+  // docs/CLOUDFLARE.md. The `db:migrate*` scripts in package.json repeat it: change both.
+  // Local `wrangler dev` uses a Miniflare SQLite file instead and
   // ignores the id, so development works before the remote DB exists.
   "d1_databases": [
     {

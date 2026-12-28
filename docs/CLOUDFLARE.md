@@ -3,15 +3,33 @@
 The app is deployed as a Worker via [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare),
 with **D1** for storage and a **Cron Trigger** for price refreshes.
 
+## Which CLI: `cf`, except to build and deploy
+
+Use Cloudflare's `cf` CLI (a dev dependency, so `npx cf`) for anything on the account:
+migrations, queries, secrets, R2. `npx cf cli search "<task>"` finds a command. It takes the
+database's **id**, not its name, and acts on production unless told `--local`.
+
+Wrangler stays for what `cf` can't do here:
+
+- **Build, preview, deploy and `cf-typegen`.** `cf` doesn't support OpenNext (`cf migrate`
+  refuses), and the adapter runs Wrangler itself. So `wrangler.jsonc` stays too. Dropping
+  Wrangler means moving from OpenNext to
+  [vinext](https://vinext.dev/docs/getting-started/migrating-from-opennext).
+- **Loading a `.sql` file** (`wrangler d1 execute --file`), which `cf` has no command for.
+
+The two keep separate logins.
+
 ## First-time setup
 
 ```bash
 pnpm install
-npx wrangler login
-npx wrangler d1 create netlens      # copy the database_id it prints
+npx cf auth login                # migrations, queries, secrets
+npx wrangler login               # deploys
+npx cf d1 create --name netlens  # copy the uuid it prints
 ```
 
-Paste that id into `wrangler.jsonc` (it ships with a `PLACEHOLDER_…` value), then:
+Paste that id into `wrangler.jsonc` and the two `db:migrate` scripts in
+`package.json`, then:
 
 ```bash
 pnpm cf-typegen                  # regenerate worker-configuration.d.ts
@@ -57,7 +75,7 @@ The dashboard's market summary is written by the Claude API, which needs a key f
 [Claude Console](https://platform.claude.com/settings/keys). It's billed there, per summary:
 
 ```bash
-npx wrangler secret put ANTHROPIC_API_KEY
+npx cf workers secrets update ANTHROPIC_API_KEY --worker netlens   # type: secret_text
 ```
 
 A deploy keeps the secret. Locally, put `ANTHROPIC_API_KEY=…` in `.dev.vars` (git-ignored).
@@ -179,7 +197,7 @@ will **not** remove a row that you deleted upstream. To make an import authorita
 the data tables first (leave `d1_migrations` alone):
 
 ```bash
-npx wrangler d1 execute netlens --remote --command \
+npx cf d1 query 5d23d27e-031a-40b7-a294-e536ae84760d --sql \
   "DELETE FROM debt_payments; DELETE FROM goal_contributions; DELETE FROM price_history;
    DELETE FROM transactions; DELETE FROM savings; DELETE FROM debts; DELETE FROM goals;
    DELETE FROM instruments; DELETE FROM price_sources; DELETE FROM recurring_rules;
@@ -190,7 +208,7 @@ Afterwards, check the counts match the source — the failure mode this guards a
 import that reports success while quietly landing values in the wrong columns:
 
 ```bash
-npx wrangler d1 execute netlens --remote --command \
+npx cf d1 query 5d23d27e-031a-40b7-a294-e536ae84760d --sql \
   "SELECT (SELECT COUNT(*) FROM transactions) tx, (SELECT COUNT(*) FROM price_history) ph,
           (SELECT COUNT(*) FROM debts) debts, (SELECT COUNT(*) FROM savings) sav"
 ```
@@ -241,7 +259,7 @@ this pipeline will not save you. Split it: deploy code that tolerates both shape
 drop the old one in a second deploy.
 
 The step is a no-op when nothing is pending, so it costs one API round trip on a code-only
-deploy. From a terminal, wrangler asks before applying; in CI it takes the fallback yes.
+deploy. From a terminal, `cf` asks before applying; in CI it goes ahead.
 
 ### The same order in Workers Builds
 
@@ -250,7 +268,7 @@ Builds** (the git-connected CI, configured in the dashboard under the Worker's *
 Build*). Both apply pending migrations before deploying; keep them that way, or the path
 you use less often becomes the one that breaks production.
 
-The dashboard's three command fields:
+The dashboard's three command fields, which stay on Wrangler because the deploy has to:
 
 | Field | Value |
 | --- | --- |
@@ -283,8 +301,9 @@ on Node and will happily accept things the Worker won't.
 Query the database directly:
 
 ```bash
-npx wrangler d1 execute netlens --local  --command "SELECT COUNT(*) FROM transactions"
-npx wrangler d1 execute netlens --remote --command "SELECT COUNT(*) FROM transactions"
+npx cf d1 query 5d23d27e-031a-40b7-a294-e536ae84760d --sql "SELECT COUNT(*) FROM transactions"   # production
+npx cf d1 raw 5d23d27e-031a-40b7-a294-e536ae84760d --local --persist-to .wrangler/state \
+  --sql "SELECT COUNT(*) FROM transactions"                                                # local
 ```
 
 D1 rejects compound `SELECT`s with many terms — `SELECT (SELECT …) a, (SELECT …) b` works
@@ -296,25 +315,25 @@ Every night at 20:00 UTC (03:00 in Vietnam) the second Cron Trigger writes the w
 database as SQL to the R2 bucket `netlens-backups`, as `netlens-YYYY-MM-DD.sql.gz`
 (`lib/backup.ts`). A dump holds the schema, every row and `d1_migrations`. The bucket's
 lifecycle rule `expire-after-1y` deletes each dump after 365 days. It lives on the bucket,
-not in this repo (`npx wrangler r2 bucket lifecycle list netlens-backups`), so a mistake
+not in this repo (`npx cf r2 buckets lifecycle get netlens-backups`), so a mistake
 older than a year can no longer be undone from a backup.
 
 ```bash
-npx wrangler r2 object list netlens-backups                     # what's there
-npx wrangler r2 object get netlens-backups/netlens-2026-10-21.sql.gz --remote --file dump.sql.gz
-gunzip dump.sql.gz
+npx cf r2 objects list --bucket-name netlens-backups --per-page 1000   # what's there
+npx cf r2 objects get netlens-2026-10-21.sql.gz --bucket-name netlens-backups > dump.sql   # arrives unzipped
 ```
 
 To restore, load the dump into an **empty** database. Its `CREATE TABLE`s fail on one that
 already has tables, and that is deliberate, so it can't be layered over live data by mistake:
 
 ```bash
-npx wrangler d1 create netlens-restore
+npx cf d1 create --name netlens-restore
 npx wrangler d1 execute netlens-restore --remote --file dump.sql
 ```
 
-Then check it, and point `database_id` in `wrangler.jsonc` at it (or copy the rows you lost
-back). To take a backup now, outside the schedule, run `npx wrangler dev --test-scheduled`
+Then check it, and point `database_id` in `wrangler.jsonc` and the id in the `db:migrate`
+scripts in `package.json` at it (or copy the rows you lost back). To take a backup now,
+outside the schedule, run `npx wrangler dev --test-scheduled`
 and `curl "localhost:8787/__scheduled?cron=0+20+*+*+*"`. That writes to the local bucket from
 the local database. The self-check is `node scripts/check-backup.mjs`.
 
@@ -408,6 +427,6 @@ already `DCDS` (what fmarket keys on via `key_field: shortName`), and `history_s
 `fmarket` there too:
 
 ```bash
-npx wrangler d1 execute netlens --remote \
-  --command "UPDATE instruments SET price_source='fmarket' WHERE name='DCDS'"
+npx cf d1 query 5d23d27e-031a-40b7-a294-e536ae84760d \
+  --sql "UPDATE instruments SET price_source='fmarket' WHERE name='DCDS'"
 ```

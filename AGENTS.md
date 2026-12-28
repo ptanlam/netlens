@@ -22,6 +22,7 @@ Personal net-worth tracker: **investments, savings (term deposits), debts (loans
 2. **A Docker container often holds port 3000** (an old build). `pnpm dev` then falls back to **3001** and prints the URL — always test against the port it prints.
 3. **Storage is Cloudflare D1, not a local SQLite file.** `pnpm dev` binds a local D1 (a Miniflare SQLite file under `.wrangler/`); production is a real D1 database. `data/investments.db` is the *old* better-sqlite3 file, kept only as the migration source. Read [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md) before touching storage or deployment.
 4. **`pnpm dev` is not the real runtime.** It still runs on Node and will accept things the Worker won't. Use `pnpm preview` (a real `wrangler dev`) before believing a change works.
+5. **Use `cf`, not `wrangler`, for anything on the Cloudflare account** (migrations, queries, secrets, R2). Wrangler stays only for build, preview, deploy, `cf-typegen` and loading a `.sql` file: `cf` doesn't support OpenNext, so `wrangler.jsonc` stays too. See [`docs/CLOUDFLARE.md`](docs/CLOUDFLARE.md#which-cli-cf-except-to-build-and-deploy).
 
 ## Stack
 
