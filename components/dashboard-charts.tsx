@@ -11,6 +11,8 @@ import { NetWorthPanel } from "@/components/net-worth";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import type { ClosedItems } from "@/lib/net-worth";
 import { GoalStrip } from "@/components/goal-strip";
+import { MarketSummaryCard } from "@/components/market-summary";
+import type { MarketSummary } from "@/lib/market-summary";
 import { StreakCard } from "@/components/streak-card";
 import type { Streak } from "@/lib/score";
 import type { PredictedHolding } from "@/lib/realestate";
@@ -44,6 +46,8 @@ export function DashboardCharts({
   historyStamp,
   instruments,
   predictions,
+  marketSummary,
+  personaComplete,
 }: {
   payload: Payload;
   savings: number;
@@ -65,6 +69,8 @@ export function DashboardCharts({
   instruments: InstrumentOption[];
   /** Real Estate holdings with a predicted value — the hero's second, predicted figure. */
   predictions: PredictedHolding[];
+  marketSummary: MarketSummary | null;
+  personaComplete: boolean;
 }) {
   const { series, holdings: holdingSeries, live, asOf, error: seriesError } = usePnlHistory(historyStamp);
 
@@ -183,6 +189,8 @@ export function DashboardCharts({
       />
 
       <SummaryCards stats={kpis} />
+
+      <MarketSummaryCard summary={marketSummary} personaComplete={personaComplete} />
 
       {/* The body is a two-column grid whose rows pair panels of similar height: the
           streak with the quick actions, the portfolio chart with the goals. Net worth over time

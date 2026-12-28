@@ -26,6 +26,8 @@ import { estimate, hasPrediction, type PredictedHolding } from "./realestate";
 import { instrumentLogo } from "./logos";
 import { missedActions, type CorpEvents, type MissedAction } from "./corporate-actions";
 import { occurrences, ruleMonthly, rulePaces } from "./recurring";
+import type { MarketSummary } from "./market-summary";
+import { cleanPersona, type Persona } from "./persona";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
 export { ruleMonthly } from "./recurring";
@@ -1813,8 +1815,8 @@ export async function missedCorporateActions(): Promise<MissedAction[]> {
 
 // ---------- unattended jobs ----------
 
-/** How the last runs of a job that nobody watches went: the nightly backup, and the Gmail
- *  script (its heartbeat on /api/fund-units). In `meta` as `job:<name>`. */
+/** How the last runs of a job that nobody watches went: the nightly backup, the Gmail
+ *  script (its heartbeat on /api/fund-units), and the market summary. In `meta` as `job:<name>`. */
 export interface JobStatus {
   ok_at: string | null;
   error: string | null;
@@ -1823,7 +1825,9 @@ export interface JobStatus {
   detail: string | null;
 }
 
-export async function recordJob(name: "backup" | "gmail", error: string | null, detail: string | null = null) {
+export type JobName = "backup" | "gmail" | "summary";
+
+export async function recordJob(name: JobName, error: string | null, detail: string | null = null) {
   const prev = (await jobStatuses())[name];
   // With the Z, unlike `nowIso`: these are read back with `new Date`, which takes a bare
   // timestamp as local time.
@@ -1835,9 +1839,61 @@ export async function recordJob(name: "backup" | "gmail", error: string | null, 
   ));
 }
 
-export async function jobStatuses(): Promise<Record<"backup" | "gmail", JobStatus | undefined>> {
-  const [backup, gmail] = await Promise.all([metaGet("job:backup"), metaGet("job:gmail")]);
-  return { backup: backup ? JSON.parse(backup) : undefined, gmail: gmail ? JSON.parse(gmail) : undefined };
+export async function jobStatuses(): Promise<Record<JobName, JobStatus | undefined>> {
+  const [backup, gmail, summary] = await Promise.all([metaGet("job:backup"), metaGet("job:gmail"), metaGet("job:summary")]);
+  return {
+    backup: backup ? JSON.parse(backup) : undefined,
+    gmail: gmail ? JSON.parse(gmail) : undefined,
+    summary: summary ? JSON.parse(summary) : undefined,
+  };
+}
+
+// ---------- the market summary ----------
+//
+// Only the latest one is kept, in `meta`: it describes a moment, and the figures it quotes can
+// be worked out again from the rows. See lib/market-summary-run.ts.
+
+const SUMMARY_KEY = "market_summary";
+const SUMMARY_TRIED_KEY = "market_summary_tried_at";
+const PERSONA_KEY = "ai_persona";
+
+export async function getMarketSummary(): Promise<MarketSummary | null> {
+  return JSON.parse((await metaGet(SUMMARY_KEY)) ?? "null");
+}
+
+export async function setMarketSummary(s: MarketSummary) {
+  await metaSet(SUMMARY_KEY, JSON.stringify(s));
+}
+
+/** When the summary was last written, and when the cron last tried to. */
+export async function summaryStamps(): Promise<{ writtenAt: string | null; triedAt: string | null }> {
+  const [summary, triedAt] = await Promise.all([getMarketSummary(), metaGet(SUMMARY_TRIED_KEY)]);
+  return { writtenAt: summary?.at ?? null, triedAt };
+}
+
+export async function markSummaryTried() {
+  await metaSet(SUMMARY_TRIED_KEY, new Date().toISOString());
+}
+
+/** Your answers about yourself, for the summary's next step. */
+export async function getPersona(): Promise<Persona> {
+  return cleanPersona(JSON.parse((await metaGet(PERSONA_KEY)) ?? "{}"));
+}
+
+export async function setPersona(p: Persona) {
+  await metaSet(PERSONA_KEY, JSON.stringify(p));
+}
+
+/** The stock market's sessions, read off the closes stored for your stocks, which skip
+ *  weekends and holidays by themselves: the last one before `today`, and whether today is one. */
+export async function stockSessions(today: string): Promise<{ last: string | null; tradedToday: boolean }> {
+  const row = await q(
+    `SELECT MAX(CASE WHEN date < ? THEN date END) AS last, MAX(date = ?) AS today
+       FROM price_history
+      WHERE instrument IN (SELECT name FROM instruments WHERE asset_type = 'Stocks')
+        AND date >= date(?, '-30 day') AND date <= ?`,
+  ).get<{ last: string | null; today: number | null }>(today, today, today, today);
+  return { last: row?.last ?? null, tradedToday: row?.today === 1 };
 }
 
 // ---------- the price refresh schedule ----------

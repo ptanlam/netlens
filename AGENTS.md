@@ -328,6 +328,33 @@ the month's total and each segment takes its share of it, so the top edge is exa
 commitment line judges. Missed months keep their hues but drop back — you still put that money
 somewhere.
 
+## Market summary
+
+The dashboard's **"Market news since …"** card is written by Claude (`claude-opus-5-6`
+with web search): the news on Vietnamese and global stocks, bonds and rates, crypto and gold since
+the last trading session, a line on what it did to your holdings, and one next step. **The news
+comes first**; the holdings only say which markets matter to you. The pure half is
+`lib/market-summary.ts` (self-check: `node scripts/check-market-summary.mjs`), and the reads
+and the API call are `lib/market-summary-run.ts`.
+
+- **When:** the every-minute cron calls `writeDailySummary`, which writes one after 15:30
+  Vietnam time on a day your stocks have a close for, so weekends and holidays are skipped. The
+  card's button (`summarizeMarket`) writes one any time. Each run is billed, so an attempt is
+  stamped before it starts and a failed one waits an hour.
+- **The window** runs from the last stock session *before* today (`db.stockSessions`) to now,
+  summed from `buildDaily`'s breakdown (`movesSince`), so money added isn't a gain. Fund NAVs
+  settle late and are sent apart, with their dates.
+- **What's sent:** market-priced holdings (names, values, moves), transactions in the window,
+  asset-type percentages, the monthly commitment and the persona. Holdings valued by hand only
+  count inside the percentages. If you add a field, update the note in `persona-steps.tsx`.
+- **The persona** is an onboarding list of questions (Settings → AI summary, `PERSONA_STEPS` in
+  `lib/persona.ts`), saved after each answer. A new question is one entry in that list. The
+  next step keeps to your own plan: the prompt rules out buy or sell calls on a named security.
+- **Storage is `meta`** (`market_summary`, `market_summary_tried_at`, `ai_persona`, `job:summary`),
+  latest summary only. The key is the `ANTHROPIC_API_KEY` secret, passed in from `env` because a
+  cron tick has no `process.env`. No key, no daily run.
+- ₫ figures in the prose are wrapped by `splitAmounts`, so "Hide amounts" covers them.
+
 ## Precious metals
 
 Gold is a holding like any other (`METALS` = "Precious Metals" in `lib/types.ts`), with two rules:

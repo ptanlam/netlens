@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@animate-ui/react": "^2.0.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@base-ui/react": "^1.9.0",
     "@opennextjs/cloudflare": "^1.20.2",
     "@tanstack/charts": "^0.12.0",

@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import * as db from "@/lib/db";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import { summarize, debtOwed, type Payment } from "@/lib/savings";
+import { answered, PERSONA_STEPS } from "@/lib/persona";
 import { commitment, streak } from "@/lib/score";
 import type { InstrumentOption } from "@/components/tx-form";
 import type { DashboardAlert } from "@/components/dashboard-charts";
@@ -14,7 +15,7 @@ const HOUR = 3600 * 1000;
 function jobAlerts(jobs: Awaited<ReturnType<typeof db.jobStatuses>>, now: number): DashboardAlert[] {
   const out: DashboardAlert[] = [];
   const since = (iso?: string | null) => (iso ? now - new Date(iso).getTime() : Infinity);
-  const { backup, gmail } = jobs;
+  const { backup, gmail, summary } = jobs;
   if (backup?.error && since(backup.error_at) < since(backup.ok_at))
     out.push({ title: "Last night's backup failed", detail: `${backup.error}. See the Worker logs.` });
   // Nightly, so a day and a half is one missed night with room for a late start.
@@ -27,6 +28,8 @@ function jobAlerts(jobs: Awaited<ReturnType<typeof db.jobStatuses>>, now: number
     });
   else if (gmail?.detail)
     out.push({ title: `The Gmail script found ${gmail.detail}`, detail: "Run dryRun at script.google.com to see their text." });
+  if (summary?.error)
+    out.push({ title: "The market summary couldn't be written", detail: `${summary.error}. Try again from its card below.` });
   return out;
 }
 
@@ -53,9 +56,10 @@ export default async function Dashboard() {
       db.realEstatePredictions(),
     ]);
   // Not in the fan-out above only because its type list is already eleven long.
-  const [missed, jobs, commitmentSetting, missingUnits, cardCharges, plannedBuys] = await Promise.all([
+  const [missed, jobs, commitmentSetting, missingUnits, cardCharges, plannedBuys, marketSummary, persona] = await Promise.all([
     db.missedCorporateActions(), db.jobStatuses(), db.getStreakCommitment(), db.missingUnitsTxs(),
     db.listCardCharges(), db.plannedMonthly("buy"),
+    db.getMarketSummary(), db.getPersona(),
   ]);
 
   // Live holdings only, as on /transactions: a new buy against an archived holding is
@@ -141,6 +145,8 @@ export default async function Dashboard() {
       historyStamp={historyStamp}
       instruments={options}
       predictions={predictions}
+      marketSummary={marketSummary}
+      personaComplete={answered(persona) === PERSONA_STEPS.length}
     />
   );
 }

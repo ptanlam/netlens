@@ -1,11 +1,14 @@
 "use server";
 
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { revalidatePath } from "next/cache";
 import * as db from "@/lib/db";
 import {
   refreshAll, refreshHistory, refreshRecentHistory, testPriceSource as runPriceSourceTest,
 } from "@/lib/prices";
 import { cronLines, parseCron } from "@/lib/cron";
+import { writeSummary } from "@/lib/market-summary-run";
+import { cleanPersona } from "@/lib/persona";
 import { symbolPage } from "@/lib/symbol-search";
 import { fmtUnits, fmtVND } from "@/lib/format";
 import { currentValue, maturityDate } from "@/lib/savings";
@@ -1327,6 +1330,27 @@ export async function saveStreakCommitment(input: { mode: string; amount: number
   revalidateAll();
   revalidatePath("/settings/streak");
   return { ok: true, message: "Streak commitment saved." };
+}
+
+/** The dashboard card's button: write the market summary now. Each press is billed by Anthropic. */
+export async function summarizeMarket() {
+  const key = getCloudflareContext().env.ANTHROPIC_API_KEY;
+  if (!key) return { ok: false, message: "Set the ANTHROPIC_API_KEY secret first (docs/CLOUDFLARE.md)." };
+  try {
+    await writeSummary(key);
+  } catch (e) {
+    return { ok: false, message: `${(e as Error).message}.` };
+  }
+  revalidatePath("/");
+  return { ok: true, message: "Summary written." };
+}
+
+/** Settings → AI summary: the persona steps, saved after each answer. */
+export async function savePersona(input: unknown) {
+  await db.setPersona(cleanPersona(input));
+  revalidatePath("/");
+  revalidatePath("/settings/ai-summary");
+  return { ok: true, message: "Persona saved. The next summary will use it." };
 }
 
 /** Turn the saved schedule on or off — the header pill's "On schedule" item. */

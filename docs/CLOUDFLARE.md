@@ -23,7 +23,8 @@ Only the local one is a habit: after this first run, `pnpm run deploy` applies p
 migrations to production itself (see [Day to day](#day-to-day)). `db:migrate:remote` stays
 for the times you want the schema moved without shipping code.
 
-There is no application secret to set — see below.
+The app needs no secret to run (see below). One is optional: the Anthropic API key that turns
+on the dashboard's [market summary](#the-market-summary).
 
 ## Authentication is Cloudflare Access
 
@@ -49,6 +50,23 @@ the domain moved onto the zone, and it is gone: a second prompt in front of a do
 already shut, backed by a static secret with no expiry, no rotation and no record of who
 used it. If you find `APP_PASSWORD` in an old `.dev.vars` or a stale secret, delete it —
 nothing reads it.
+
+### The market summary
+
+The dashboard's market summary is written by the Claude API, which needs a key from the
+[Claude Console](https://platform.claude.com/settings/keys). It's billed there, per summary:
+
+```bash
+npx wrangler secret put ANTHROPIC_API_KEY
+```
+
+A deploy keeps the secret. Locally, put `ANTHROPIC_API_KEY=…` in `.dev.vars` (git-ignored).
+Without a key the daily run does nothing and the card's button says what's missing. Web
+search must be allowed for the organization in the Console, or every request fails with a 400.
+
+To fire the daily run under `wrangler dev`, give the tick a time after 15:30 in Vietnam:
+`curl "localhost:8787/cdn-cgi/handler/scheduled?time=<epoch ms>"`. It still needs a stock close
+stored for today.
 
 ### The fund-units API
 

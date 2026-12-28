@@ -15,6 +15,11 @@ export const SETTINGS_SECTIONS = [
     hint: "How much you aim to invest each month",
   },
   {
+    href: "/settings/ai-summary",
+    label: "AI summary",
+    hint: "A few questions that shape its next step",
+  },
+  {
     href: "/settings/price-refresh",
     label: "Price refresh",
     hint: "When the server re-quotes prices",
