@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { SubscriptionsScene } from "@/components/comic/scenes";
 import { SubscriptionsManager } from "@/components/subscriptions-manager";
 
 export default async function SubscriptionsPage() {
@@ -13,5 +15,11 @@ export default async function SubscriptionsPage() {
   // component. The day is read once here and handed down — `todayIso()` is the app's
   // timezone (Asia/Ho_Chi_Minh), which the browser's clock may not agree with, and every
   // renewal figure on the page is measured from it.
-  return <SubscriptionsManager subscriptions={subscriptions} today={db.todayIso()} />;
+  const today = db.todayIso();
+  return (
+    <SubscriptionsManager
+      subscriptions={subscriptions} today={today}
+      scene={(await isComic()) && <SubscriptionsScene subscriptions={subscriptions} today={today} />}
+    />
+  );
 }

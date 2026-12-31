@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { RecurringScene } from "@/components/comic/scenes";
 import { PageHeader } from "@/components/page-header";
 import { SummaryCards } from "@/components/stat-card";
 import { fmtVND } from "@/lib/format";
@@ -55,6 +57,13 @@ export default async function RecurringPage() {
         Fixed amounts invested into a holding or put into savings on a schedule. Due runs are
         booked automatically, and missed dates are backfilled.
       </PageHeader>
+      {(await isComic()) && (
+        <RecurringScene
+          active={active.length}
+          perMonth={perMonth}
+          next={next && daysToNext != null ? { targets: dueNext.map((v) => v.target), days: Number(daysToNext) } : null}
+        />
+      )}
       <SummaryCards
         stats={[
           {

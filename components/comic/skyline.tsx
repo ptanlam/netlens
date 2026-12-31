@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Amt } from "@/components/amt";
 import { CaptainOink } from "@/components/comic/cast";
 import type { NetWorthDay } from "@/components/net-worth-chart";
-import { fmtVND, MONTHS } from "@/lib/format";
+import { fmtDay, fmtVND } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const H = 300;
@@ -19,12 +19,6 @@ const RANGES = [
   { label: "1Y", days: 365 },
   { label: "All", days: Infinity },
 ] as const;
-
-/** "2026-05-06" → "May 6, 2026". Sliced, not parsed, so no timezone can move the day. */
-const longDay = (iso: string) => {
-  const [y, m, d] = iso.split("-");
-  return `${MONTHS[Number(m) - 1]} ${Number(d)}, ${y}`;
-};
 
 /** At most `BUILDINGS` days of the window, evenly spread, always ending on the newest. */
 function sample(points: NetWorthDay[], days: number): NetWorthDay[] {
@@ -114,7 +108,7 @@ export function Skyline({
       <div className="comic-rays relative">
         <div className="relative flex flex-wrap items-start justify-between gap-3 p-4 sm:px-7 sm:pt-5">
           <h2 className="comic-caption bg-white">
-            Net worth. {isToday || !day ? "Today" : longDay(day.date)}
+            Net worth. {isToday || !day ? "Today" : fmtDay(day.date)}
           </h2>
           {city && (
             <div className="flex gap-1.5" role="group" aria-label="How far back">
@@ -176,7 +170,7 @@ export function Skyline({
                     {fell ? "−" : "+"}{fmtVND(Math.abs(todayDelta))}
                   </span>
                   <span className="comic-lettering text-body-lg">
-                    {todayFrom ? `since ${longDay(todayFrom).replace(/, \d+$/, "")}` : "today!"}
+                    {todayFrom ? `since ${fmtDay(todayFrom).replace(/, \d+$/, "")}` : "today!"}
                   </span>
                 </Burst>
               </div>
@@ -208,12 +202,12 @@ export function Skyline({
               value={at}
               onChange={(e) => pick(Number(e.target.value))}
               aria-label="Fly to a day"
-              aria-valuetext={isToday ? "Today" : longDay(day.date)}
+              aria-valuetext={isToday ? "Today" : fmtDay(day.date)}
               className="comic-slider"
             />
             <div className="flex justify-between gap-3 text-body-sm">
-              <span>{longDay(days[0].date)}</span>
-              <span>{longDay(days[last].date)}</span>
+              <span>{fmtDay(days[0].date)}</span>
+              <span>{fmtDay(days[last].date)}</span>
             </div>
           </>
         )}
@@ -221,7 +215,7 @@ export function Skyline({
         {isToday && todayDelta != null && todayDelta !== 0 && (
           <p className={cn("mt-3 text-body font-semibold @3xl:hidden", fell ? "text-destructive" : "text-accent-brand")}>
             <Amt>{fell ? "−" : "+"}{fmtVND(Math.abs(todayDelta))}</Amt>{" "}
-            {todayFrom ? `since ${longDay(todayFrom)}` : "today"}
+            {todayFrom ? `since ${fmtDay(todayFrom)}` : "today"}
           </p>
         )}
         <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,138px),1fr))] gap-2.5 @3xl:grid-cols-[repeat(auto-fit,minmax(150px,1fr))]">

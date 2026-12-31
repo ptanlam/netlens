@@ -686,6 +686,7 @@ function ForecastPanel({
 export function SubscriptionsManager({
   subscriptions,
   today,
+  scene,
 }: {
   subscriptions: Subscription[];
   /** The day every figure here is computed against, fixed by the server. A subscription
@@ -693,6 +694,8 @@ export function SubscriptionsManager({
    *  the client's clock, which may be in a different timezone (and so a different day) from
    *  the one the app keeps its books in. See `APP_TIMEZONE` in lib/db.ts. */
   today: string;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   const rows = React.useMemo<SubRow[]>(
     () =>
@@ -771,6 +774,8 @@ export function SubscriptionsManager({
         aren&apos;t assets, so they stay out of net worth; what they commit you to is a rate
         of spend, quoted here per month and per year.
       </PageHeader>
+
+      {scene}
 
       {soon.length > 0 && (
         <div className="flex items-start gap-2.5 rounded-xl border border-warning-border bg-warning-bg px-5 py-4">

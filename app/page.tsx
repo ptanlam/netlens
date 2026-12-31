@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import * as db from "@/lib/db";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import { summarize, debtOwed, type Payment } from "@/lib/savings";
-import { LOOK_COOKIE, parseLook } from "@/lib/look";
+import { isComic } from "@/lib/look-server";
 import { villainsOf } from "@/lib/villains";
 import { answered, PERSONA_STEPS } from "@/lib/persona";
 import { commitment, streak } from "@/lib/score";
@@ -38,7 +37,7 @@ function jobAlerts(jobs: Awaited<ReturnType<typeof db.jobStatuses>>, now: number
 
 export default async function Dashboard() {
   await connection();
-  const comic = parseLook((await cookies()).get(LOOK_COOKIE)?.value) === "comic";
+  const comic = await isComic();
   // Must land before anything reads transactions — it inserts the due ones.
   await db.materializeRecurring();
 

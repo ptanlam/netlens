@@ -13,6 +13,13 @@ export interface Villains {
   subs: { active: number; monthly: number; yearly: number };
 }
 
+/** Payments or charges, grouped by the debt they're on. */
+export function byDebt<T extends { debt_id: number }>(rows: T[]): Map<number, T[]> {
+  const map = new Map<number, T[]>();
+  for (const r of rows) map.set(r.debt_id, [...(map.get(r.debt_id) ?? []), r]);
+  return map;
+}
+
 export function villainsOf(
   /** Open debts only. */
   debts: Debt[],

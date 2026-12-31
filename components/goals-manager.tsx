@@ -581,6 +581,7 @@ function GoalCard({
   rank,
   isFirst,
   isLast,
+  art,
 }: {
   view: GoalView;
   current: Record<GoalMetric, number>;
@@ -591,6 +592,7 @@ function GoalCard({
   rank: number | null;
   isFirst: boolean;
   isLast: boolean;
+  art?: React.ReactNode;
 }) {
   const { goal, proj } = view;
   const [editOpen, setEditOpen] = React.useState(false);
@@ -613,6 +615,7 @@ function GoalCard({
           {rank != null && (
             <RankControls goalId={goal.id} rank={rank} isFirst={isFirst} isLast={isLast} />
           )}
+        {art && <div className="flex w-20 shrink-0 items-center justify-center max-sm:hidden [&_svg]:h-auto">{art}</div>}
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-body-sm font-semibold">{goal.name}</span>
@@ -770,6 +773,8 @@ export function GoalsManager({
   contributions,
   deposits,
   holdings,
+  scene,
+  art,
 }: {
   goals: GoalView[];
   current: Record<GoalMetric, number>;
@@ -779,6 +784,10 @@ export function GoalsManager({
   deposits: Record<number, Saving[]>;
   /** Holdings earmarked to each fund, keyed by goal id. */
   holdings: Record<number, FundHolding[]>;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
+  /** Who stands for each goal in that look, keyed by goal id. */
+  art?: Record<number, React.ReactNode>;
 }) {
   const active = goals.filter((g) => g.goal.archived === 0);
   const archived = goals.filter((g) => g.goal.archived === 1);
@@ -808,6 +817,8 @@ export function GoalsManager({
         schedules — with market growth counted as zero.
       </PageHeader>
 
+      {scene}
+
       {active.length === 0 && (
         <p className="text-body-sm text-muted-foreground">
           No goals yet. Add one from the button above — a target on net worth, investments, savings or debts,
@@ -831,6 +842,7 @@ export function GoalsManager({
           rank={i + 1}
           isFirst={i === 0}
           isLast={i === active.length - 1}
+          art={art?.[view.goal.id]}
         />
       ))}
 

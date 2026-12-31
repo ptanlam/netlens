@@ -1,5 +1,8 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { GoalsScene } from "@/components/comic/scenes";
+import { GoalArt } from "@/components/comic/goal-art";
 import { GoalsManager, type FundHolding } from "@/components/goals-manager";
 import { project, valueAt, type GoalView } from "@/lib/goals";
 import type { GoalContribution, GoalMetric } from "@/lib/types";
@@ -43,11 +46,14 @@ export default async function GoalsPage() {
     fund: 0,
   } satisfies Record<GoalMetric, number>;
 
+  const comic = await isComic();
   // The heading lives in <GoalsManager>: the design seats a page's primary action beside
   // its title, and "New goal" is a client dialog, so the two have to share a component.
   return (
     <GoalsManager
       goals={views} current={current} contributions={contributions} deposits={deposits} holdings={holdings}
+      scene={comic && <GoalsScene goals={views} />}
+      art={comic ? Object.fromEntries(views.map((v) => [v.goal.id, <GoalArt key={v.goal.id} {...v} />])) : undefined}
     />
   );
 }

@@ -318,6 +318,16 @@ html[data-look="comic"] .comic-figure {
   background: var(--card);
   transform: rotate(45deg) skew(12deg, 12deg);
 }
+/* A scene's balloon always sits beside its speaker. */
+.comic-speech[data-tail="left"] {
+  padding: 14px 20px;
+  border-radius: 26px;
+}
+.comic-speech[data-tail="left"]::before {
+  top: calc(50% - 11px);
+  left: -14px;
+  transform: rotate(-45deg) skew(12deg, 12deg);
+}
 @container (width >= 42rem) {
   .comic-speech::before {
     top: calc(50% - 11px);

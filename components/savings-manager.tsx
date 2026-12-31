@@ -733,12 +733,15 @@ export function SavingsManager({
   savings,
   funds,
   nowMs,
+  scene,
 }: {
   savings: Saving[];
   funds: FundOption[];
   /** Fixed by the server — deposits accrue by the second, so a client-read clock made the
    *  hydrated figures differ from the server's by a rounding step. Same as Debts. */
   nowMs: number;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   const now = React.useMemo(() => new Date(nowMs), [nowMs]);
   const open = savings.filter((d) => d.archived_date == null);
@@ -825,6 +828,8 @@ export function SavingsManager({
         Term deposits — principal, annual rate, and term. Value accrues to maturity
         (simple pays at maturity; compound accrues monthly).
       </PageHeader>
+
+      {scene}
 
       <SummaryCards
         stats={[

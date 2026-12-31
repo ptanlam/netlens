@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { InvestmentsScene } from "@/components/comic/scenes";
 import { InvestmentManager, type HoldingView } from "@/components/investment-manager";
 
 export default async function InvestmentsPage() {
@@ -53,6 +55,11 @@ export default async function InvestmentsPage() {
       sourceKeys={sourceKeys}
       predictions={predictions}
       funds={funds}
+      scene={(await isComic()) && (
+        <InvestmentsScene
+          holdings={holdings.filter((h) => h.inst.archived !== 1).map(({ inst, cost, pnl }) => ({ name: inst.name, cost, pnl }))}
+        />
+      )}
     />
   );
 }

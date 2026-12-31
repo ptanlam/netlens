@@ -143,6 +143,7 @@ export function ForecastView({
   paceSource,
   today,
   portfolioReturns,
+  scene,
 }: {
   /** The full 60-month walk. The picker slices it rather than asking for another one — the
    *  maths is pure and the payload is a few dozen rows either way. */
@@ -154,6 +155,8 @@ export function ForecastView({
   paceSource: ForecastPaceSource;
   today: string;
   portfolioReturns: PortfolioReturns;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   const [horizon, setHorizon] = React.useState<number>(12);
   // Opt-in every visit, and never remembered. A rate left switched on from last week would
@@ -358,6 +361,8 @@ export function ForecastView({
           </>
         )}
       </PageHeader>
+
+      {scene}
 
       <SummaryCards
         stats={[

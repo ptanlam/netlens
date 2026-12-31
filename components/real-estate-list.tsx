@@ -142,7 +142,11 @@ const columns: ColumnDef<EstateRow>[] = [
  * Every Real Estate holding in one table — what net worth books it at beside what it's
  * predicted to be worth — with each row opening its details page, where its comps live.
  */
-export function RealEstateList({ rows }: { rows: EstateRow[] }) {
+export function RealEstateList({ rows, scene }: {
+  rows: EstateRow[];
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
+}) {
   const booked = rows.reduce((a, r) => a + r.booked, 0);
   const predicted = rows.reduce((a, r) => a + (predictedMid(r) ?? r.booked), 0);
   const withPrediction = rows.filter((r) => predictedMid(r) != null).length;
@@ -154,6 +158,8 @@ export function RealEstateList({ rows }: { rows: EstateRow[] }) {
         What your land is worth, estimated from comparable plots near it: listings you pull in
         from Nhà Tốt, or sales you add yourself. Open a plot for its evidence.
       </PageHeader>
+
+      {scene}
 
       <SummaryCards
         stats={[

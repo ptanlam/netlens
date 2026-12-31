@@ -75,3 +75,9 @@ export const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+/** "2026-05-06" → "May 6, 2026". Sliced, not parsed, so no timezone can move the day. */
+export function fmtDay(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${MONTHS[Number(m) - 1]} ${Number(d)}, ${y}`;
+}

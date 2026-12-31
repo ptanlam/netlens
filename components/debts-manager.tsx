@@ -672,6 +672,7 @@ export function DebtsManager({
   charges,
   today,
   nowMs,
+  scene,
 }: {
   debts: Debt[];
   payments: DebtPayment[];
@@ -683,6 +684,8 @@ export function DebtsManager({
    *  hydration disagree with the server render by a rounding step — a real React hydration
    *  error on every load. See the note on `buildDailySeries`. */
   nowMs: number;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   const now = React.useMemo(() => new Date(nowMs), [nowMs]);
   const byDebt = React.useMemo(() => {
@@ -801,6 +804,8 @@ export function DebtsManager({
         flags any card you haven’t paid this month. Record repayments with the wallet
         button, and card purchases with Add charge under Card usage.
       </PageHeader>
+
+      {scene}
 
       {dueThisMonth.length > 0 && (
         <div className="flex items-start gap-2.5 rounded-xl border border-warning-border bg-warning-bg px-5 py-4">

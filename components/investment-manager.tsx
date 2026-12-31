@@ -250,6 +250,7 @@ export function InvestmentManager({
   sourceKeys,
   predictions,
   funds,
+  scene,
 }: {
   holdings: HoldingView[];
   /** Drives the two overview panels. Server-rendered, then replaced by each price tick's
@@ -267,6 +268,8 @@ export function InvestmentManager({
   predictions: PredictedHolding[];
   /** Sinking funds a holding can be earmarked for. */
   funds: FundOption[];
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   // Shared with the dashboard, so arriving here from it costs nothing: the series is
   // already in the module cache. Only the per-holding breakdown is used — the row sparks.
@@ -332,6 +335,8 @@ export function InvestmentManager({
       >
         What you hold now, what it cost and what it&apos;s worth — grouped by asset type.
       </PageHeader>
+
+      {scene && <div className="mb-4">{scene}</div>}
 
       <SummaryCards stats={kpis} />
 

@@ -451,6 +451,11 @@ colour in one and noir in the other.
   same figures. The streak, portfolio chart, calendar and market summary are the classic
   components. `skyline.tsx` replaces the net-worth panel *and* its chart, and draws the same days
   through `useNetWorthDays`. A new dashboard panel has to be added to both looks.
+- **Every other main page opens with a scene** (`components/comic/scenes.tsx`): its character
+  saying one or two things from that page's own figures. The page builds it on the server when
+  `isComic()` (`lib/look-server.ts`) and passes it to its view as `scene`, so views never ask
+  which look is on. What a character says must be true of the rows below it, wraps every ₫ figure
+  in `<Amt>`, and never says buy or sell. Settings and the single-plot/goal pages have none.
 - **The cast** (`components/comic/cast.tsx`) is original; keep it that way, and don't draw
   anyone else's characters. Poses come from your figures (`lib/villains.ts` for the debts and
   subscriptions) and only repeat what the text beside them says.

@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { TransactionsScene } from "@/components/comic/scenes";
 import { PendingUnitsCard, type PendingRow } from "@/components/pending-units";
 import { CorporateActionsCard } from "@/components/corporate-actions";
 import { TransactionsView } from "@/components/transactions-view";
@@ -83,6 +85,7 @@ export default async function TransactionsPage({
       options={options}
       logos={logos}
       initialHolding={initialHolding}
+      scene={(await isComic()) && <TransactionsScene txs={txs} today={db.todayIso()} />}
       banner={pending.length > 0 || missing.length > 0 || missed.length > 0 ? (
         <div className="flex flex-col gap-3">
           {(pending.length > 0 || missing.length > 0) && <PendingUnitsCard pending={pending} missing={missing} />}

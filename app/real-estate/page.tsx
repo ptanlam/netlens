@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { RealEstateScene } from "@/components/comic/scenes";
 import { estimate, type EstateRow } from "@/lib/realestate";
 import { RealEstateList } from "@/components/real-estate-list";
 
@@ -32,5 +34,5 @@ export default async function RealEstatePage() {
       return { name: inst.name, booked: db.holdingValue(inst), property, valuation };
     });
 
-  return <RealEstateList rows={rows} />;
+  return <RealEstateList rows={rows} scene={(await isComic()) && <RealEstateScene rows={rows} />} />;
 }

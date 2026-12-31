@@ -1,5 +1,7 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
+import { isComic } from "@/lib/look-server";
+import { ForecastScene } from "@/components/comic/scenes";
 import { ForecastView } from "@/components/forecast-view";
 import {
   forecast, forecastEvents, forecastPace, MAX_HORIZON_MONTHS,
@@ -56,6 +58,7 @@ export default async function ForecastPage() {
       paceSource={source}
       today={world.today}
       portfolioReturns={portfolioReturns}
+      scene={(await isComic()) && <ForecastScene points={points} />}
     />
   );
 }

@@ -79,6 +79,7 @@ export function TransactionsView({
   logos,
   initialHolding = "All",
   banner,
+  scene,
 }: {
   txs: Tx[];
   options: InstrumentOption[];
@@ -92,6 +93,8 @@ export function TransactionsView({
    *  initial value: the picker below owns it from the first render on, so changing the
    *  filter here doesn't rewrite the URL and the Back button still goes back a page. */
   initialHolding?: string;
+  /** The comic-book look's opening panel (`components/comic/scenes.tsx`); absent in the classic one. */
+  scene?: React.ReactNode;
 }) {
   const today = isoNow();
   const year = today.slice(0, 4);
@@ -333,6 +336,8 @@ export function TransactionsView({
       >
         Every buy and sell across your holdings, and what they add up to over time.
       </PageHeader>
+
+      {scene && <div className="mb-4">{scene}</div>}
 
       {banner && <div className="mb-4">{banner}</div>}
 
