@@ -406,7 +406,8 @@ function SavingActions({ row, funds, all }: { row: SavingRow; funds: FundOption[
   const { saving, archived, matured, cur } = row;
 
   return (
-    <div className="flex justify-end gap-1">
+    // Icon buttons carry their own air, so they take half the cell's padding back.
+    <div className="-mx-2 flex justify-end">
       {!archived && <MovementsDialog saving={saving} held={cur} />}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <IconTooltip label="Edit deposit">
@@ -483,7 +484,8 @@ function DepositCell({ row }: { row: SavingRow }) {
           {archived ? ` · opened ${saving.start_date}` : (
             <>
               {/* On a phone Matures gives way, so its gist rides here. */}
-              <span className="max-sm:hidden"> · opened {saving.start_date}</span>
+              {/* Only where the column is wide enough to show the whole date. */}
+              <span className="max-[1800px]:hidden"> · opened {saving.start_date}</span>
               <span className="sm:hidden"> · {matured ? "matured" : `matures ${maturityDate(saving)}`}</span>
             </>
           )}
@@ -503,7 +505,7 @@ function earmarkColumn(funds: FundOption[]): ColumnDef<SavingRow> {
     id: "earmark",
     header: "Earmark",
     accessorFn: (r) => funds.find((f) => f.id === r.saving.goal_id)?.name ?? "",
-    size: 150,
+    size: 116,
     meta: { phone: false },
     cell: ({ getValue }) => {
       const name = getValue() as string;
@@ -512,14 +514,16 @@ function earmarkColumn(funds: FundOption[]): ColumnDef<SavingRow> {
   };
 }
 
-/** Deposits still at the bank: one line each, sortable, and selectable for bulk actions. */
+/** Deposits still at the bank: one line each, sortable, and selectable for bulk actions.
+ *  With the checkbox column the widths add up to 1082px, what a 1440px screen has beside the
+ *  open sidebar. Widen one and the row's buttons slide off the right edge there. */
 function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>[] {
   return [
     {
       id: "bank",
       header: "Deposit",
       accessorFn: (r) => r.saving.bank ?? "Term deposit",
-      size: 225,
+      size: 185,
       meta: { phone: 158 },
       cell: ({ row }) => <DepositCell row={row.original} />,
     },
@@ -528,19 +532,21 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       id: "matures",
       header: "Matures",
       accessorFn: (r) => maturityDate(r.saving),
-      size: 155,
+      size: 140,
       meta: { phone: false },
       cell: ({ row }) => {
         const { saving, matured, elapsed, daysLeft } = row.original;
         return (
           <div className="grid gap-1">
-            <div className="flex justify-between gap-2 tabular-nums">
-              <span>{maturityDate(saving)}</span>
-              <span className="text-caption text-muted-foreground">
+            <span className="tabular-nums">{maturityDate(saving)}</span>
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <GoalBar progress={elapsed} muted={matured} />
+              </div>
+              <span className="text-caption text-muted-foreground tabular-nums">
                 {matured ? "done" : `${daysLeft}d left`}
               </span>
             </div>
-            <GoalBar progress={elapsed} muted={matured} />
           </div>
         );
       },
@@ -549,7 +555,7 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       id: "principal",
       header: "Principal",
       accessorFn: (r) => r.net,
-      size: 145,
+      size: 146,
       meta: { align: "right", phone: false },
       cell: ({ row }) => <span data-amount className="font-mono tabular-nums">{fmtVND(row.original.net)}</span>,
     },
@@ -557,7 +563,7 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       id: "interest",
       header: "Interest",
       accessorFn: (r) => r.interest,
-      size: 140,
+      size: 130,
       meta: { align: "right", phone: false },
       cell: ({ row }) => (
         <span data-amount className={cn("font-mono tabular-nums", row.original.interest >= 0 ? "text-accent-brand" : "text-destructive")}>
@@ -569,7 +575,7 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       id: "value",
       header: "Value",
       accessorFn: (r) => r.cur,
-      size: 175,
+      size: 177,
       meta: { align: "right", phone: 120 },
       cell: ({ row }) => (
         <div>
@@ -586,7 +592,7 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
       id: "actions",
       header: "",
       enableSorting: false,
-      size: 150,
+      size: 144,
       cell: ({ row }) => <SavingActions row={row.original} funds={funds} all={all} />,
     },
   ];
