@@ -18,6 +18,11 @@ html[data-look="comic"] {
   --comic-ray-2: #ffe680;
   --comic-dot: rgb(255 159 26 / 0.3);
   --comic-figure: #fff;
+  --comic-headline: #1238c9; /* a tile's main figure, and the same when it's a gain or a loss */
+  --comic-gain: #007a2c;
+  --comic-gain-cast: #7be35a;
+  --comic-loss: #d3001c;
+  --comic-loss-cast: #ffb3a8;
   --comic-cyan: #cdf0ff;
   --comic-green: #d3f5bd;
   --comic-yellow: #fff0a8;
@@ -88,6 +93,11 @@ html.dark[data-look="comic"] {
   --comic-ray-2: #2b2660;
   --comic-dot: rgb(160 140 255 / 0.22);
   --comic-figure: #ffd11a;
+  --comic-headline: #ffd11a;
+  --comic-gain: #6cf07f;
+  --comic-gain-cast: #0b7a30;
+  --comic-loss: #ff7a70;
+  --comic-loss-cast: #8f0f1c;
   --comic-cyan: #0f3448;
   --comic-green: #17391f;
   --comic-yellow: #453408;
@@ -166,9 +176,26 @@ html[data-look="comic"] {
     font-weight: 600;
   }
   /* The one figure a tile or panel is about: as heavy and as slanted as the titles. */
-  :is(.font-mono, .tabular-nums, [data-amount]):is(.text-body-lg, .text-display-xs, .text-\[34px\], .summary-figure) {
+  :is(.font-mono, .tabular-nums, [data-amount]):is(.text-body-lg, .text-display-xs, .sm\:text-\[34px\], .summary-figure) {
     font-weight: 900;
     font-style: italic;
+    /* Printed like a page title: solid colour over a misprinted shadow. Never white by day,
+       when it's the paper that is light. */
+    color: var(--comic-headline);
+    text-shadow: 0.07em 0.08em 0 var(--comic-title);
+    &.text-accent-brand {
+      color: var(--comic-gain);
+      text-shadow: 0.07em 0.08em 0 var(--comic-gain-cast);
+    }
+    &.text-destructive {
+      color: var(--comic-loss);
+      text-shadow: 0.07em 0.08em 0 var(--comic-loss-cast);
+    }
+  }
+  /* On a burst's own bright fill, in ink. */
+  .comic-burst .text-display-xs[data-amount] {
+    color: inherit;
+    text-shadow: none;
   }
   .font-semibold:not(.font-mono, .tabular-nums, [data-amount]) {
     font-weight: 700;
@@ -501,82 +528,6 @@ html[data-look="comic"][data-mask] [data-amount]::before {
   letter-spacing: -0.08em;
 }
 
-/* A headline figure, digit by digit (`components/comic/slam.tsx`). The outline and the hard
-   shadow are a copy behind all the digits, or each one's outline would cover its neighbour. */
-.comic-digits {
-  --fill: var(--comic-figure);
-  --cast: var(--comic-title);
-  --edge: 0.13em;
-  --gap: 0.045em;
-  isolation: isolate;
-  white-space: pre;
-  .comic-figure > * > & {
-    --edge: 0.16em;
-    --gap: 0;
-  }
-  .text-accent-brand > * > & {
-    --fill: #35d95a;
-    --cast: #0b8f33;
-  }
-  .text-destructive > * > & {
-    --fill: #ff5a50;
-    --cast: #a3000f;
-  }
-}
-.comic-digit {
-  position: relative;
-  display: inline-block;
-  color: var(--fill);
-  margin-right: var(--gap);
-  text-indent: 0;
-  text-shadow: none;
-  -webkit-text-stroke: 0;
-  &::before {
-    content: attr(data-char);
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    color: var(--comic-ink);
-    -webkit-text-stroke: var(--edge) var(--comic-ink);
-    text-shadow: 0.085em 0.1em 0 var(--cast);
-  }
-}
-/* No fill mode past the end: a digit that keeps a transform keeps its outline in front. */
-@keyframes comic-slam {
-  from {
-    opacity: 0;
-    transform: translateY(-0.7em) scale(2) rotate(-16deg);
-  }
-  55% {
-    opacity: 1;
-    transform: translateY(0.04em) scale(0.86) rotate(3deg);
-  }
-  80% {
-    transform: scale(1.08);
-  }
-}
-@keyframes comic-pop {
-  from {
-    color: #ffd11a;
-    transform: translateY(-0.12em) scale(1.45) rotate(-8deg);
-  }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
-  /* Below the fold, so the entrance is kept until it's scrolled to. */
-  .comic-digits[data-waiting] {
-    opacity: 0;
-    > .comic-digit {
-      animation: none;
-    }
-  }
-  .comic-digit {
-    animation: comic-slam 0.42s calc(var(--order) * 34ms) ease-out backwards;
-    &[data-new] {
-      animation: comic-pop 0.32s ease-out;
-    }
-  }
-}
-
 /* A panel is two boxes: the outline is the outer one showing round the inner, because a
    border can't follow a slanted `clip-path`. */
 .comic-panel {
@@ -766,14 +717,7 @@ html[data-look="comic"][data-mask] [data-amount]::before {
   [data-look="comic"] .summary-figure {
     font-size: 13px;
     letter-spacing: -0.05em;
-  }
-  /* Too small to outline: the colour alone. */
-  [data-look="comic"] .summary-figure .comic-digit {
-    margin-right: 0;
-    color: inherit;
-    &::before {
-      content: none;
-    }
+    text-shadow: none !important; /* smaller than the shadow is worth, whatever its colour */
   }
   [data-look="comic"] [data-stat-tile] > :first-child {
     font-size: 15px;

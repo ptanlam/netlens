@@ -7,7 +7,6 @@ import { pie, polar, radialArc } from "@tanstack/charts/polar";
 import { Chart } from "@tanstack/charts/react";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
-import { Slam } from "@/components/comic/slam";
 import { say } from "@/components/comic/say";
 import type { HoldingPnlPoint, LivePayload } from "@/lib/types";
 import { fmtMilVND, fmtSigned } from "@/lib/format";
@@ -290,7 +289,7 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
             {(slice?.type ?? "Total").toUpperCase()}
           </span>
           <span data-amount className={cn("font-mono tabular-nums", comic ? "text-body-lg font-black" : "text-body")}>
-            <Slam>{fmtMilVND(slice ? slice.value : total)}</Slam>
+            {fmtMilVND(slice ? slice.value : total)}
           </span>
           {slice && (
             <span className="font-mono text-caption tabular-nums text-faint">

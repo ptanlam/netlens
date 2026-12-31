@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Slam } from "@/components/comic/slam";
 import { Amt } from "@/components/amt";
 import { Swipe, TerraPlot, TheDrip, TheLoan, Ticker } from "@/components/comic/cast";
 import { GoalArt } from "@/components/comic/goal-art";
@@ -67,7 +66,7 @@ export function ComicDashboard({
                 data-amount={!s.unmask || undefined}
                 className={cn("comic-kpi text-display-xs font-black whitespace-nowrap", s.tone === "gain" && "text-accent-brand", s.tone === "loss" && "text-destructive")}
               >
-                <Slam>{s.value}</Slam>
+                {s.value}
               </div>
               <div data-amount={s.subAmount || undefined} className="text-body">{s.sub}</div>
             </div>

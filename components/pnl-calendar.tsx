@@ -13,7 +13,6 @@ import {
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
 import { scaleThreshold } from "d3-scale";
-import { Slam } from "@/components/comic/slam";
 import { say } from "@/components/comic/say";
 import type { HoldingPnlPoint, PnlDayStatus, PnlPoint } from "@/lib/types";
 import { BIL_FROM, fmtMil, fmtVND, MONTHS } from "@/lib/format";
@@ -831,7 +830,7 @@ export function PnlCalendar({
               {/* A fixed slot (up to "−₫1.234.567.890"), so stepping months doesn't shove the
                   Month/Year toggle beside it back and forth as the figure's length changes. */}
               <div data-amount className={cn("mt-1 min-w-[15ch] font-mono text-body font-semibold tabular-nums", periodTotal < 0 ? "text-destructive" : "text-accent-brand")}>
-                <Slam>{fmtSigned(periodTotal)}</Slam>
+                {fmtSigned(periodTotal)}
               </div>
             </div>
           )}
@@ -909,7 +908,7 @@ export function PnlCalendar({
               </div>
               {selHas && (
                 <div data-amount className={cn("font-mono text-body-lg tracking-[-0.01em] tabular-nums", selCell!.delta < 0 ? "text-destructive" : "text-accent-brand")}>
-                  <Slam>{fmtSigned(selCell!.delta)}</Slam>
+                  {fmtSigned(selCell!.delta)}
                 </div>
               )}
             </div>

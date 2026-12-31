@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Slam } from "@/components/comic/slam";
 import { Amt } from "@/components/amt";
 import { BURST } from "@/components/comic/burst";
 import { CaptainOink } from "@/components/comic/cast";
@@ -134,7 +133,7 @@ export function Skyline({
 
         <div className="relative px-5 pt-1 pb-2 sm:px-8">
           <div data-amount className="comic-figure" style={{ "--chars": fmtVND(shown).length } as React.CSSProperties}>
-            <Slam>{fmtVND(shown)}</Slam>
+            {fmtVND(shown)}
           </div>
         </div>
         {landDelta !== 0 && isToday && (
@@ -239,7 +238,7 @@ export function Skyline({
 /** An action burst with its words in the middle. */
 export function Burst({ children, className, fill }: { children: React.ReactNode; className?: string; fill: string }) {
   return (
-    <div className={cn("relative grid shrink-0 place-items-center text-(--comic-ink)", className)}>
+    <div className={cn("comic-burst relative grid shrink-0 place-items-center text-(--comic-ink)", className)}>
       <svg aria-hidden viewBox="0 0 200 120" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
         <path d={`M${BURST}z`} fill={fill} stroke="var(--comic-ink)" strokeWidth={4} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
       </svg>

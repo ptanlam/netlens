@@ -455,9 +455,8 @@ bright colour in one and a violet night in the other.
   buttons, tabs, table heads, tags, tile labels. Shantell Sans is the words, in capitals inside a scene's
   balloon and a caption. Grandstander is every figure (`--font-mono`), never light, and 900 italic for
   the one figure a tile is about; it has its own face because a 7 in Bangers reads as a 1.
-- **A headline figure is wrapped in `<Slam>`** (`components/comic/slam.tsx`): bright fill, ink outline
-  and hard shadow, with digits that slam in one by one when it's first seen; after that only the digits that
-  change pop. It draws the plain text in the classic look, and stays still under reduced motion.
+- **A headline figure** (a tile's or panel's main one) is a solid bright colour over a hard shadow,
+  by CSS alone (`--comic-headline`, `--comic-gain`, `--comic-loss`). Never white by day, and never animated.
 - **Colour**: dotted sky-blue paper under a yellow masthead by day, violet by night. Summary tiles
   (`data-stat-tile`) take turns through the `--comic-*` tints, nav icons are coloured per section
   (`data-nav-disc`), and a tag or letter tile with its own colour carries `data-tinted` + `--tint`.
