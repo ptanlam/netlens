@@ -68,18 +68,20 @@ already shut, backed by a static secret with no expiry, no rotation and no recor
 used it. If you find `APP_PASSWORD` in an old `.dev.vars` or a stale secret, delete it —
 nothing reads it.
 
-### The market summary
+### The market summary and the chat
 
-The dashboard's market summary is written by an open-weight model (`MODEL` in
-`lib/market-summary-run.ts`) on Workers AI, through the `AI` binding, so there's no key to set.
-A summary takes roughly 450 of the account's 10,000 free Neurons a day. On the Workers Free plan
+The dashboard's market summary and the Chat page's answers are written by an open-weight model
+(`MODEL` in `lib/ai.ts`) on Workers AI, through the `AI` binding, so there's no key to set.
+A summary takes roughly 450 of the account's 10,000 free Neurons a day and a chat question about
+140, more as your records grow. They share that allowance, which resets at 07:00 in Vietnam. On the Workers Free plan
 a call past that fails; on Workers Paid it's billed. Before changing the model, check it isn't on
 the [paid-only list](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
-Workers AI has no local simulation: a summary written under `pnpm preview` runs on the
-account, with your Wrangler login, and `pnpm dev` can't write one (`next.config.ts`).
+Workers AI has no local simulation: a summary or an answer written under `pnpm preview` runs
+on the account, with your Wrangler login, and counts toward its allowance. `pnpm dev` can't write
+either (`next.config.ts`).
 
-To fire the scheduled run under `wrangler dev`, give the tick a time after the one set in
+To fire the scheduled summary under `wrangler dev`, give the tick a time after the one set in
 Settings → AI summary (15:30 in Vietnam by default):
 `curl "localhost:8787/cdn-cgi/handler/scheduled?time=<epoch ms>"`. On "Trading days" from 14:45 on, it
 still needs a stock close stored for today.

@@ -340,7 +340,7 @@ model on Workers AI (`gpt-oss-120b`, the `AI` binding, no key): the news on Viet
 the last trading session, a line on what it did to your holdings, and one next step. **The news
 comes first**; the holdings only say which markets matter to you. The pure half is
 `lib/market-summary.ts` (self-check: `node scripts/check-market-summary.mjs`), and the reads
-and the model call are `lib/market-summary-run.ts`.
+are `lib/market-summary-run.ts`. The model call itself is `askModel` in `lib/ai.ts`, shared with the chat.
 
 - **The model can't browse.** `lib/news.ts` fetches publishers' RSS feeds and hands it the
   window's stories, numbered, those naming a stock you hold first. It cites the numbers;
@@ -370,6 +370,33 @@ and the model call are `lib/market-summary-run.ts`.
 - **Storage is `meta`** (`market_summary`, `market_summary_tried_at`, `market_summary_schedule`, `ai_persona`, `job:summary`),
   latest summary only. `env.AI` is passed in because a cron tick never goes through the adapter.
 - ₫ figures in the prose are wrapped by `splitAmounts`, so "Hide amounts" covers them.
+
+## Chat
+
+`/chat` answers questions about your own money, in the language you ask in, with the market
+summary's model (`askModel`). The pure half is `lib/chat.ts` (self-check:
+`node scripts/check-chat.mjs`), the reads and the prompt are `lib/chat-run.ts`, the action is
+`askChat` and the page is `components/chat-view.tsx`.
+
+- **The app does the sums, the model copies them.** `chatFacts` writes every figure it may use as
+  finished, formatted text, worked out by the same helpers the pages use. To let it answer
+  something new, add a line there. Don't hand it raw rows to add up.
+- **A figure the app didn't send is flagged.** `strayFigures` checks each amount in a reply
+  against the facts and your own questions, and the page warns under the reply. Percentages
+  aren't checked.
+- **Read-only.** It has no tools and writes nothing, and the prompt rules out buy, sell or hold
+  advice on a named security. The page itself runs `materializeRecurring` first, like the others,
+  so its answers agree with them.
+- **Nothing is stored.** The conversation is a module-level store in the browser: it survives
+  moving between pages and goes on a reload. Each request sends the last 10 messages, the question
+  included, and `cleanChat` bounds and checks them on the server, since they come from a client.
+- **What's sent** is more than the summary sends: hand-valued holdings, deposits, debts, card
+  spending, subscriptions, goals and the latest 30 transactions, but never your notes. If you add
+  a field, update the note under the question box.
+- **What it can't answer:** past net worth, recurring rules and land estimates. The prompt has it
+  name the page that can.
+- "Hide amounts" goes through `splitFigures`, which is wider than `splitAmounts` because a reply
+  can be in Vietnamese ("5 triệu"). In the comic look its scene shows only until the first question.
 
 ## Precious metals
 

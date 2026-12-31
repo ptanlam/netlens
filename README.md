@@ -11,6 +11,7 @@ and gold.
 
 - **Dashboard:** net worth today and over time, profit and loss, a monthly investing streak,
   and an optional AI summary of the market news that affects what you hold.
+- **Chat:** ask an AI model about your own figures. It's read-only, and conversations aren't saved.
 - **Investments and transactions:** holdings by asset type, every buy, sell and dividend, and
   CSV export.
 - **Recurring rules:** regular buys, deposits and top-ups, on a fixed interval or a cron
@@ -26,7 +27,7 @@ and gold.
 Next.js 16 and React 19 (TypeScript), Tailwind CSS 4, Base UI components, and TanStack Charts
 and Table. It's deployed to Cloudflare Workers with
 [OpenNext](https://opennext.js.org/cloudflare), and uses D1 for storage, R2 for nightly backups,
-Workers AI for the market summary and Cron Triggers for scheduled work.
+Workers AI for the market summary and chat, and Cron Triggers for scheduled work.
 
 ## Run it locally
 
