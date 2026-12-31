@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { Slam } from "@/components/comic/slam";
 import { say } from "@/components/comic/say";
 import { fmtVND } from "@/lib/format";
 import {
@@ -266,7 +267,7 @@ export function StreakCard({ streak }: { streak: Streak | null }) {
         <div className="min-w-0 flex-[1_1_180px]">
           <div className="flex items-baseline gap-2">
             <span className="font-mono text-[28px] leading-none sm:text-[34px] font-semibold tracking-[-0.02em] tabular-nums">
-              {current}
+              <Slam>{String(current)}</Slam>
             </span>
             <span className="text-body-sm text-muted-foreground">
               {current === 1 ? "month" : "months"} in a row

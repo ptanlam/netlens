@@ -54,10 +54,10 @@ html[data-look="comic"] {
   --pane-2: #cfe4f7;
   --muted-foreground: #3f423f;
   --faint: #5d615b;
-  --accent-brand: #0f6a2c;
-  --positive-strong: #0f5a26;
-  --destructive: #a81c22;
-  --chart-negative: #a81c22;
+  --accent-brand: #006f28;
+  --positive-strong: #005c21;
+  --destructive: #c4001a;
+  --chart-negative: #c4001a;
   --negative-strong: #8d1218;
   --input: var(--comic-line);
   --field-border: var(--comic-line);
@@ -496,6 +496,87 @@ html[data-look="comic"] .comic-figure {
   font-size-adjust: none;
 }
 
+/* The heavier face draws the hidden-amount smudge wider than its box, which cut it off square. */
+html[data-look="comic"][data-mask] [data-amount]::before {
+  letter-spacing: -0.08em;
+}
+
+/* A headline figure, digit by digit (`components/comic/slam.tsx`). The outline and the hard
+   shadow are a copy behind all the digits, or each one's outline would cover its neighbour. */
+.comic-digits {
+  --fill: var(--comic-figure);
+  --cast: var(--comic-title);
+  --edge: 0.13em;
+  --gap: 0.045em;
+  isolation: isolate;
+  white-space: pre;
+  .comic-figure > * > & {
+    --edge: 0.16em;
+    --gap: 0;
+  }
+  .text-accent-brand > * > & {
+    --fill: #35d95a;
+    --cast: #0b8f33;
+  }
+  .text-destructive > * > & {
+    --fill: #ff5a50;
+    --cast: #a3000f;
+  }
+}
+.comic-digit {
+  position: relative;
+  display: inline-block;
+  color: var(--fill);
+  margin-right: var(--gap);
+  text-indent: 0;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+  &::before {
+    content: attr(data-char);
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    color: var(--comic-ink);
+    -webkit-text-stroke: var(--edge) var(--comic-ink);
+    text-shadow: 0.085em 0.1em 0 var(--cast);
+  }
+}
+/* No fill mode past the end: a digit that keeps a transform keeps its outline in front. */
+@keyframes comic-slam {
+  from {
+    opacity: 0;
+    transform: translateY(-0.7em) scale(2) rotate(-16deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0.04em) scale(0.86) rotate(3deg);
+  }
+  80% {
+    transform: scale(1.08);
+  }
+}
+@keyframes comic-pop {
+  from {
+    color: #ffd11a;
+    transform: translateY(-0.12em) scale(1.45) rotate(-8deg);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Below the fold, so the entrance is kept until it's scrolled to. */
+  .comic-digits[data-waiting] {
+    opacity: 0;
+    > .comic-digit {
+      animation: none;
+    }
+  }
+  .comic-digit {
+    animation: comic-slam 0.42s calc(var(--order) * 34ms) ease-out backwards;
+    &[data-new] {
+      animation: comic-pop 0.32s ease-out;
+    }
+  }
+}
+
 /* A panel is two boxes: the outline is the outer one showing round the inner, because a
    border can't follow a slanted `clip-path`. */
 .comic-panel {
@@ -685,6 +766,14 @@ html[data-look="comic"] .comic-figure {
   [data-look="comic"] .summary-figure {
     font-size: 13px;
     letter-spacing: -0.05em;
+  }
+  /* Too small to outline: the colour alone. */
+  [data-look="comic"] .summary-figure .comic-digit {
+    margin-right: 0;
+    color: inherit;
+    &::before {
+      content: none;
+    }
   }
   [data-look="comic"] [data-stat-tile] > :first-child {
     font-size: 15px;

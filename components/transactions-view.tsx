@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { Slam } from "@/components/comic/slam";
 import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { areaY, defineChart, lineY, rect, ruleY } from "@tanstack/charts";
@@ -511,7 +512,7 @@ function SummaryTile({
           month label as well as an amount, so it's the widest thing in the grid — the whole
           row steps down rather than letting that one tile wrap. */}
       <div data-amount={!unmask || undefined} className={cn("summary-figure mt-1.5 font-mono text-body font-semibold tracking-[-0.01em] whitespace-nowrap tabular-nums sm:text-body-lg", valueCls)}>
-        {value}
+        <Slam>{value}</Slam>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Slam } from "@/components/comic/slam";
 import { cn } from "@/lib/utils";
 
 /** A tile whose figure means something good or bad gets washed and coloured by that sign;
@@ -65,7 +66,7 @@ export function SummaryCards({ stats, className }: { stats: Stat[]; className?: 
                 tone,
               )}
             >
-              {s.value}
+              <Slam>{s.value}</Slam>
             </div>
             {s.sub && (
               <div data-amount={s.subAmount || undefined} className={cn("text-body-sm font-semibold", tone ?? "text-muted-foreground")}>{s.sub}</div>

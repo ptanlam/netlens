@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { Slam } from "@/components/comic/slam";
 import { Amt } from "@/components/amt";
 import { BURST } from "@/components/comic/burst";
 import { CaptainOink } from "@/components/comic/cast";
@@ -133,7 +134,7 @@ export function Skyline({
 
         <div className="relative px-5 pt-1 pb-2 sm:px-8">
           <div data-amount className="comic-figure" style={{ "--chars": fmtVND(shown).length } as React.CSSProperties}>
-            {fmtVND(shown)}
+            <Slam>{fmtVND(shown)}</Slam>
           </div>
         </div>
         {landDelta !== 0 && isToday && (
