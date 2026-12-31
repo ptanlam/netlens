@@ -12,6 +12,8 @@ import { curveMonotoneX } from "d3-shape";
 import { fmtMil, fmtVND } from "@/lib/format";
 import { PanelHead } from "@/components/panel-head";
 import { bareAxis, CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
+import { halftone, inkBase, inkLine, swatch, wash } from "@/components/comic/ink";
+import { useLook } from "@/lib/look";
 import { DateRange, defaultWindow } from "@/components/date-range";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +122,9 @@ function axisFmt(max: number): (v: number) => string {
   return (v) => (v === 0 ? "0" : `${+(v / 1e3).toFixed(1)}k`);
 }
 
+/** The comic-book ink that stands for a chart's own line colour. */
+const inkOf = (stroke: string) => (stroke.includes("negative") ? "loss" : stroke.includes("positive") ? "gain" : "value");
+
 /**
  * A headline "over time" line chart driven by a date-range picker. `series` is the
  * full daily (ascending) series; the picker slices it. Shared by Savings, Debts and the
@@ -152,6 +157,7 @@ export function ValueOverTime({
   /** Draw a rounded line through fewer days. Each point is still that day's real figure. */
   smooth?: boolean;
 }) {
+  const comic = useLook() === "comic";
   // Only offer the interest view when there is interest to see — an all-credit debt
   // list, say, accrues none, and an empty second view is just a dead pill.
   const split = series.some((p) => p.base !== undefined && (p.v > p.base || (p.interest ?? 0) > 0));
@@ -211,11 +217,11 @@ export function ValueOverTime({
               {metric === "total" && (
                 <div className="flex items-center gap-3.5 text-caption text-muted-foreground">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: areaFill, boxShadow: `inset 0 0 0 1px ${stroke}` }} />
+                    <span className="h-2.5 w-2.5 rounded-[3px]" style={comic ? swatch(inkOf(stroke), true) : { background: areaFill, boxShadow: `inset 0 0 0 1px ${stroke}` }} />
                     {baseLabel}
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: bandFill ?? areaFill }} />
+                    <span className="h-2.5 w-2.5 rounded-[3px]" style={comic ? swatch(inkOf(stroke)) : { background: bandFill ?? areaFill }} />
                     {bandLabel}
                   </span>
                 </div>
@@ -290,7 +296,9 @@ function ChartSvg({
   // curves with a band between them or a single filled line.
   const split = pts.some((p) => p.base !== undefined);
   const baseOf = (p: SeriesPoint) => p.base ?? 0;
-  const curve = smooth ? SMOOTH : undefined;
+  const comic = useLook() === "comic";
+  const curve = smooth || comic ? SMOOTH : undefined;
+  const ink = inkOf(stroke);
 
   // `fmtMil` rounds to whole millions, which collapses an interest-only axis (tens of
   // thousands) to a column of "0mil" — so the unit follows the size of the series. It
@@ -312,14 +320,14 @@ function ChartSvg({
           // Without a split, one wash under the value line. With one, the wash stops at the
           // principal and the band above it — between the two curves — is the interest
           // sitting inside the balance.
-          areaY(rows, { x: "at", y1: 0, y2: split ? baseOf : "v", fill: areaFill, fillOpacity: 1, curve }),
+          areaY(rows, { x: "at", y1: 0, y2: split ? baseOf : "v", fill: comic ? wash(ink) : areaFill, fillOpacity: 1, curve }),
           ...(split
             ? [
                 areaY(rows, {
                   x: "at",
                   y1: baseOf,
                   y2: "v",
-                  fill: bandFill ?? areaFill,
+                  fill: comic ? halftone(ink) : (bandFill ?? areaFill),
                   fillOpacity: 1,
                   curve,
                 }),
@@ -336,6 +344,7 @@ function ChartSvg({
             : []),
           ruleY([0], { stroke: "var(--grid-strong)", strokeWidth: 1 }),
           lineY(rows, { x: "at", y: "v", stroke, strokeWidth: 2, curve }),
+          ...(comic ? [inkBase(), ...inkLine(rows, (p) => p.v, ink, { curve })] : []),
         ],
         // A real time scale, so the ticks land on months and years the reader recognises
         // instead of on every Nth sample — which is what an index-shaped axis gives you
@@ -375,7 +384,7 @@ function ChartSvg({
           },
         },
       }),
-    [rows, split, curve, stroke, areaFill, bandFill, tipLabel, baseLabel, bandLabel, fmtTick],
+    [rows, split, curve, comic, ink, stroke, areaFill, bandFill, tipLabel, baseLabel, bandLabel, fmtTick],
   );
 
   if (rows.length < 2) {

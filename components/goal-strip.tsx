@@ -69,11 +69,13 @@ export function GoalMetricTag({ metric, className }: { metric: GoalMetric; class
   return (
     <Badge
       variant="tag"
+      data-tinted=""
       className={className}
       style={{
+        "--tint": c,
         background: `color-mix(in oklch, ${c} 15%, transparent)`,
         color: `color-mix(in oklch, ${c} 78%, var(--foreground))`,
-      }}
+      } as React.CSSProperties}
     >
       {GOAL_METRIC_LABELS[metric]}
     </Badge>

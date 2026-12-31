@@ -49,6 +49,7 @@ export function SummaryCards({ stats, className }: { stats: Stat[]; className?: 
         return (
           <div
             key={s.label}
+            data-stat-tile
             className={cn(
               "card-surface panel-body-sm flex flex-col gap-2",
               odd && i === stats.length - 1 && "sm:col-span-2 lg:col-span-1",

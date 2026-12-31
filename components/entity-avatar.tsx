@@ -49,6 +49,7 @@ export function EntityAvatar({
   return (
     <span
       aria-hidden
+      data-tinted={color ? "" : undefined}
       className={cn(
         box,
         "font-semibold",
@@ -63,10 +64,11 @@ export function EntityAvatar({
       // drives both and the pair stays legible when the theme flips.
       style={
         color
-          ? {
+          ? ({
+              "--tint": color,
               background: `color-mix(in oklch, ${color} 18%, transparent)`,
               color: `color-mix(in oklch, ${color} 72%, var(--foreground))`,
-            }
+            } as React.CSSProperties)
           : undefined
       }
     >

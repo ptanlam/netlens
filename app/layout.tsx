@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { Toaster } from '@/components/ui/sonner';
 import { Nav } from '@/components/nav';
 import { PullToRefresh } from '@/components/pull-to-refresh';
+import { InkDefs } from '@/components/comic/ink';
 import { NavProgress } from '@/components/nav-progress';
 import { ThemeProvider } from '@/components/theme-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -126,6 +127,8 @@ export default async function RootLayout({
                   <feGaussianBlur stdDeviation='4' />
                 </filter>
               </svg>
+              {/* What the comic-book charts are printed with. */}
+              {look === 'comic' && <InkDefs />}
               <Nav />
               {/* Mounted here rather than in the nav: the gesture belongs to the page, and
                   this is the one place every route passes through. */}

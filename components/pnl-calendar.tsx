@@ -17,6 +17,9 @@ import type { HoldingPnlPoint, PnlDayStatus, PnlPoint } from "@/lib/types";
 import { BIL_FROM, fmtMil, fmtVND, MONTHS } from "@/lib/format";
 import { PanelHead } from "@/components/panel-head";
 import { bareAxis, CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
+import { halftone } from "@/components/comic/ink";
+import { PnlCalendarGrid } from "@/components/comic/pnl-calendar-grid";
+import { useLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
 import { MASKED_FIGURE, useMasked } from "@/lib/mask";
 
@@ -186,6 +189,7 @@ const MIN_BAR = 0.015;
  */
 function ContribChart({ rows }: { rows: { name: string; pnl: number }[] }) {
   const masked = useMasked();
+  const comic = useLook() === "comic";
   const data = React.useMemo(() => {
     const max = Math.max(1, ...rows.map((r) => Math.abs(r.pnl)));
     return rows.map((r) => {
@@ -209,9 +213,11 @@ function ContribChart({ rows }: { rows: { name: string; pnl: number }[] }) {
             x1: 0,
             x2: "share",
             y: "name",
-            fill: (r) => (r.pnl < 0 ? "var(--chart-negative)" : "var(--accent-brand)"),
+            fill: comic
+              ? (r) => halftone(r.pnl < 0 ? "loss" : "gain")
+              : (r) => (r.pnl < 0 ? "var(--chart-negative)" : "var(--accent-brand)"),
             radius: 3,
-            maxThickness: 14,
+            maxThickness: comic ? 20 : 14,
           }),
           // The figure starts a pixel gap past x = 1, where the widest bar ends, so the money
           // reads down one column however long the bars are. It is offset in pixels rather
@@ -272,13 +278,13 @@ function ContribChart({ rows }: { rows: { name: string; pnl: number }[] }) {
           },
         },
       }),
-    [data, masked],
+    [data, masked, comic],
   );
 
   return (
     <Chart
       definition={definition}
-      height={Math.max(48, data.length * 26)}
+      height={Math.max(48, data.length * (comic ? 32 : 26))}
       initialWidth={620}
       className="w-full"
       style={CHART_HOST_STYLE}
@@ -343,6 +349,7 @@ export function PnlCalendar({
     return { min: series[0].date.slice(0, 7), max: series[series.length - 1].date.slice(0, 7) };
   }, [series]);
 
+  const comic = useLook() === "comic";
   const [view, setView] = React.useState<"month" | "year">("month");
   const masked = useMasked();
   const [month, setMonth] = React.useState<string | null>(null);
@@ -836,7 +843,15 @@ export function PnlCalendar({
         // Full width at the foot of the dashboard, so on a wide panel the per-holding
         // breakdown moves beside the calendar rather than under it. Stacked, a calendar
         // stretched to 1100px was all empty cell with the breakdown a screen further down.
-        <div className="@5xl:grid @5xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @5xl:gap-8">
+        <div className={comic ? undefined : "@5xl:grid @5xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] @5xl:gap-8"}>
+          {comic ? (
+            <PnlCalendarGrid
+              cells={cells}
+              columns={view === "year" ? { keys: YEAR_COLS, heads: false } : { keys: WEEKDAYS, heads: true }}
+              selected={selKey}
+              onSelect={setSelected}
+            />
+          ) : (
           <div className="min-w-0">
           {view !== "year" && <WeekdayHead />}
           <Chart
@@ -871,8 +886,9 @@ export function PnlCalendar({
           />
           <StatusKey />
           </div>
+          )}
 
-          <div className="mt-[22px] min-w-0 border-t border-divider pt-[22px] @5xl:mt-0 @5xl:border-t-0 @5xl:border-l @5xl:pt-0 @5xl:pl-8">
+          <div className={cn("mt-[22px] min-w-0 border-t border-divider pt-[22px]", !comic && "@5xl:mt-0 @5xl:border-t-0 @5xl:border-l @5xl:pt-0 @5xl:pl-8")}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-caption text-muted-foreground">

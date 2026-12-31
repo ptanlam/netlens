@@ -56,7 +56,8 @@ export function ComicDashboard({
     <div className="@container"><div className="flex flex-col gap-3">
       <Skyline {...skyline} />
 
-      <Strip className={rest}>
+      {/* Short panels, so they already share a line on an upright tablet, before the slants. */}
+      <Strip className={cn(rest, "@2xl:flex-row")}>
         {kpis.map((s, i) => (
           <Panel key={s.label} cut={i === 0 ? "start" : i === kpis.length - 1 ? "end" : "mid"} tint={(["cyan", "green", "yellow"] as const)[i % 3]}>
             <span className="comic-caption self-start">{s.label}</span>

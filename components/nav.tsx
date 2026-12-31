@@ -172,7 +172,7 @@ function NavPill({
 }) {
   return (
     <Link href={href} onClick={onClick} data-active={isActive(pathname, href)} className={ROW}>
-      <span className={DISC}>
+      <span data-nav-disc className={DISC}>
         <Icon />
       </span>
       {label}
@@ -319,7 +319,7 @@ function RailLink({
 }) {
   return (
     <Link href={href} data-active={isActive(pathname, href)} title={label} className={ROW}>
-      <span className={DISC}>
+      <span data-nav-disc className={DISC}>
         <Icon />
       </span>
       <span data-rail-label className='min-w-0 truncate'>{label}</span>

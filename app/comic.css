@@ -23,14 +23,35 @@ html[data-look="comic"] {
   --comic-yellow: #fff0a8;
   --comic-violet: #e6dcff;
   --comic-pink: #ffd2cd;
+  --comic-value: #38a7f5;    /* the main line of a chart */
+  --comic-gold: #ffd11a;     /* the line it's measured against */
+  --color-hue-violet: #b69cff; /* chart-5 is yellow here, and the Forecast page says violet */
+  --comic-ground: #38a7f5;   /* the tint under the main line */
+
+  /* Asset types, in printing ink. */
+  --chart-1: #7bd9ff;
+  --chart-2: #9fe870;
+  --chart-3: #ff9a9d;
+  --chart-4: #b69cff;
+  --chart-5: #ffd11a;
+  --chart-ink: var(--comic-value);
+  --chart-gold: var(--comic-gold);
 
   --font-mono: var(--font-comic-figures);
   --font-inter: var(--font-comic-words);
   --font-wise: var(--font-comic-lettering);
   font-synthesis-style: none;
 
-  --background: #ffffff;
-  --header-bg: rgb(255 255 255 / 0.9);
+  /* The page is sky-blue newsprint, so the white panels stand off it, under a yellow masthead. */
+  --background: #d9f1ff;
+  --comic-paper-dot: rgb(56 167 245 / 0.28);
+  --comic-title: #ff6a5e;    /* the misprinted colour behind a page title */
+  --comic-on: #ffd11a;       /* the nav row you're on */
+  --header-bg: #ffd11a;
+  --pane: #e4f0fb;
+  --warning-bg: #ffe680;
+  --warning-border: var(--comic-line);
+  --pane-2: #cfe4f7;
   --muted-foreground: #3f423f;
   --faint: #5d615b;
   --accent-brand: #0f6a2c;
@@ -61,25 +82,34 @@ html[data-look="comic"] {
 
 html.dark[data-look="comic"] {
   --comic-line: #f3f3ec;
-  --comic-far: #33373e;
-  --comic-block: #3b3f47;
-  --comic-block-2: #24272c;
-  --comic-ray: #1d1f23;
-  --comic-ray-2: #292c31;
-  --comic-dot: rgb(140 146 156 / 0.22);
+  --comic-far: #3c3a78;
+  --comic-block: #4b46a0;
+  --comic-block-2: #2c2866;
+  --comic-ray: #1d1a44;
+  --comic-ray-2: #2b2660;
+  --comic-dot: rgb(160 140 255 / 0.22);
   --comic-figure: #ffd11a;
-  --comic-cyan: #1b1d21;
-  --comic-green: #202326;
-  --comic-yellow: #25272b;
-  --comic-violet: #1e1f24;
-  --comic-pink: #1f2124;
+  --comic-cyan: #0f3448;
+  --comic-green: #17391f;
+  --comic-yellow: #453408;
+  --comic-violet: #33245f;
+  --comic-pink: #4d1d2b;
+  --comic-value: #ffd11a;
+  --comic-gold: #c9cac4;
+  --comic-ground: #7a6cff;
 
-  --background: #08090a;
-  --header-bg: rgb(8 9 10 / 0.9);
-  --card: #17181b;
-  --popover: #17181b;
-  --menu-surface: #17181b;
-  --pane-strong: #17181b;
+  --background: #0c0a1f;
+  --comic-paper-dot: rgb(122 108 255 / 0.2);
+  --comic-title: #7a5cff;
+  --comic-on: #5a3fd6;
+  --header-bg: #2b1f66;
+  --card: #18162f;
+  --popover: #18162f;
+  --menu-surface: #18162f;
+  --pane-strong: #18162f;
+  --pane: #29264d;
+  --warning-bg: #453408;
+  --pane-2: #383466;
   --muted-foreground: #c9cac4;
   --faint: #a3a69e;
   --accent-brand: #9fe870;
@@ -108,6 +138,8 @@ html.dark[data-look="comic"] {
 html[data-look="comic"] {
   body {
     font-size: 17px;
+    background-image: radial-gradient(circle, var(--comic-paper-dot) 30%, transparent 34%);
+    background-size: 13px 13px;
   }
 
   /* Figures keep a face of their own: a 7 in the lettering reads as a 1. */
@@ -125,6 +157,7 @@ html[data-look="comic"] {
   h1.font-display {
     line-height: 1;
     font-size: 48px;
+    text-shadow: 3px 3px 0 var(--comic-title);
   }
   /* Panel and dialog titles are lettered, unless they're a figure or a date. */
   [data-slot="dialog-title"],
@@ -158,8 +191,69 @@ html[data-look="comic"] {
     translate: 3px 3px;
     box-shadow: none;
   }
+  /* Segmented switches, steppers and date boxes: outlined, with the pressed one in yellow. */
+  .bg-pane.rounded-full:is(button:not(.cursor-help), input, label, div.p-1, span.tabular-nums) {
+    background: var(--card);
+    box-shadow: inset 0 0 0 3px var(--comic-line);
+  }
+  .bg-pane.rounded-full.p-1 > .bg-card.text-foreground {
+    background: #ffd11a;
+    color: #0e0f0c;
+    box-shadow: 0 0 0 3px var(--comic-line);
+  }
   [data-side-rail] {
     border-right: 4px solid var(--comic-line);
+    background: var(--card);
+  }
+  /* Each part of the app has its own colour in the nav. */
+  [data-nav-disc] {
+    border: 2px solid var(--comic-ink);
+    background: #7bd9ff;
+    color: var(--comic-ink);
+  }
+  nav > :nth-child(2) [data-nav-disc] {
+    background: #9fe870;
+  }
+  nav > :nth-child(3) [data-nav-disc] {
+    background: #ff9a9d;
+  }
+  nav > :nth-child(4) [data-nav-disc] {
+    background: #b69cff;
+  }
+  a[data-active="true"]:has(> [data-nav-disc]) {
+    background: var(--comic-on);
+    box-shadow: inset 0 0 0 3px var(--comic-line);
+  }
+  /* Figures in a row take turns through the tints. */
+  [data-stat-tile] {
+    border: 3px solid var(--comic-line);
+    background: var(--comic-cyan);
+    &:nth-child(5n + 2) {
+      background: var(--comic-yellow);
+    }
+    &:nth-child(5n + 3) {
+      background: var(--comic-green);
+    }
+    &:nth-child(5n + 4) {
+      background: var(--comic-violet);
+    }
+    &:nth-child(5n + 5) {
+      background: var(--comic-pink);
+    }
+  }
+  .card-surface[data-stat-tile] {
+    border-width: 4px;
+  }
+  /* A tag or letter tile in its own colour, flat out. The classic pale-on-pale can't carry
+     yellow text. Its colours are inline styles, hence the `!important`. */
+  [data-tinted] {
+    background: var(--tint) !important;
+    color: var(--comic-ink) !important;
+    outline: 2px solid var(--comic-ink);
+  }
+  [data-slot="table-header"] tr {
+    background: var(--comic-yellow);
+    box-shadow: inset 0 0 0 3px var(--comic-line);
   }
   [data-app-header] {
     border-bottom: 4px solid var(--comic-line);
@@ -167,13 +261,46 @@ html[data-look="comic"] {
   svg text {
     font-family: var(--font-comic-figures), sans-serif;
   }
-  /* Bars and the calendar's squares, drawn by the chart library. */
+  /* Charts (`components/comic/ink.tsx` draws the lines): inked bars and slices, a dotted
+     grid, and a burst on a line's latest figure. */
   [data-ts-key] rect {
     rx: 0;
   }
-  [data-ts-key^="pnl-day"] rect {
+  .ts-chart__arc path,
+  .ts-chart__bar rect,
+  .ts-chart__bar path {
     stroke: var(--comic-line);
-    stroke-width: 1.5px;
+    stroke-width: 3px;
+  }
+  .ts-chart__arc path {
+    stroke-width: 4px;
+  }
+  .ts-chart__grid line {
+    stroke-width: 2.5px;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 8;
+    stroke-opacity: 0.45;
+  }
+  /* The margins are measured in the classic font, and this one is wider: tighten it to fit. */
+  .ts-chart__axes text {
+    letter-spacing: -0.05em;
+    font-weight: 700;
+    fill: var(--foreground);
+  }
+  [data-ts-key^="pnl-bar-figure"] {
+    font-size: 12.5px;
+    letter-spacing: -0.03em;
+  }
+  [data-ts-key^="ink-over-line"] path,
+  [data-ts-key^="ink-over-stops"] path {
+    marker-end: url(#comic-burst);
+  }
+  [data-ts-key^="ink-over-stops"] path {
+    marker-mid: url(#comic-stop);
+  }
+  /* The ring sits on its burst, so the chart paints no card of its own. */
+  .comic-ring [data-ts-key="background"] {
+    fill: transparent;
   }
 
   /* The model's panel, inside Ticker's speech balloon: the balloon is the edge, so the
@@ -374,5 +501,88 @@ html[data-look="comic"] .comic-figure {
 @media (prefers-reduced-motion: no-preference) {
   .comic-fly {
     animation: comic-fly 0.9s ease-in-out infinite alternate;
+  }
+}
+
+/* A square of the P&L calendar. */
+.comic-day {
+  border: 3px solid var(--comic-line);
+  color: var(--foreground);
+  &[data-dir="up"] {
+    background: var(--comic-green);
+  }
+  &[data-dir="down"] {
+    background: var(--comic-pink);
+  }
+  &[data-dir] {
+    cursor: pointer;
+  }
+  &[data-dir]:hover {
+    translate: 0 -2px;
+  }
+  /* Lifted off the page, so the one the breakdown is about stands out. */
+  &[aria-pressed="true"] {
+    z-index: 1;
+    rotate: -2deg;
+    scale: 1.06;
+    outline: 3px solid var(--comic-line);
+    box-shadow: 7px 7px 0 var(--comic-line);
+  }
+  /* A month's square is wide, so the same tilt would swing its corners out of the panel. */
+  .grid-cols-4 > &[aria-pressed="true"] {
+    rotate: -1deg;
+    scale: 1.02;
+  }
+  &:not([data-dir]) {
+    border-color: color-mix(in srgb, var(--comic-line) 25%, transparent);
+    color: var(--muted-foreground);
+  }
+}
+.comic-day-figure {
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 900;
+  [data-dir="up"] > * > & {
+    color: var(--accent-brand);
+  }
+  [data-dir="down"] > * > & {
+    color: var(--destructive);
+  }
+  [data-big] > * > & {
+    font-size: 23px;
+    color: var(--comic-ink);
+  }
+}
+.comic-status {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--comic-line);
+  background: #38a7f5;
+  &[data-status="partial"] {
+    background: #ff9f1a;
+  }
+}
+@media (width < 40rem) {
+  /* "Best month" is a month and a full amount in half a phone's width. */
+  .summary-figure {
+    font-size: 13px;
+    letter-spacing: -0.04em;
+  }
+  .comic-day {
+    border-width: 2px;
+    /* No room for a burst, so the square itself lights up. */
+    &[data-big] {
+      color: var(--comic-ink);
+    }
+    &[data-big][data-dir="up"] {
+      background: #ffd11a;
+    }
+    &[data-big][data-dir="down"] {
+      background: #ff6a5e;
+    }
+  }
+  .comic-day-figure,
+  [data-big] > * > .comic-day-figure {
+    font-size: 14px;
   }
 }

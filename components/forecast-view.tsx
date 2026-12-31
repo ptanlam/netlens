@@ -14,6 +14,8 @@ import { PageHeader } from "@/components/page-header";
 import { PanelHead } from "@/components/panel-head";
 import { SummaryCards } from "@/components/stat-card";
 import { bareAxis, CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
+import { halftone, inkBase, inkLine, wash } from "@/components/comic/ink";
+import { useLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 /** The horizons the picker offers. Past five years nearly every deposit has matured and every
@@ -225,6 +227,7 @@ export function ForecastView({
     return [...groups];
   }, [horizonEvents]);
 
+  const comic = useLook() === "comic";
   const definition = React.useMemo(
     () =>
       defineChart({
@@ -239,8 +242,8 @@ export function ForecastView({
             x: "at",
             y1: 0,
             y2: "floor",
-            fill: "var(--chart-gold)",
-            fillOpacity: 0.09,
+            fill: comic ? wash("value") : "var(--chart-gold)",
+            fillOpacity: comic ? 1 : 0.09,
           }),
           // The gap between contracted and committed, drawn as a gap rather than as a
           // second slab: its height is exactly the part of the future that depends on you
@@ -249,10 +252,10 @@ export function ForecastView({
             x: "at",
             y1: "floor",
             y2: "net",
-            positiveFill: "var(--chart-positive)",
-            positiveFillOpacity: 0.2,
-            negativeFill: "var(--chart-negative)",
-            negativeFillOpacity: 0.18,
+            positiveFill: comic ? halftone("gain") : "var(--chart-positive)",
+            positiveFillOpacity: comic ? 1 : 0.2,
+            negativeFill: comic ? halftone("loss") : "var(--chart-negative)",
+            negativeFillOpacity: comic ? 1 : 0.18,
             stroke: "var(--chart-ink)",
             strokeWidth: 2,
             // Dashed, and the one on top: the contracted line is the promise, the solid ink
@@ -307,6 +310,15 @@ export function ForecastView({
                 }),
               ]
             : []),
+          ...(comic
+            ? [
+                inkBase(),
+                ...inkLine(pts, (p) => p.floor, "gold", { dashed: true }),
+                ...(drawBand ? inkLine(pts, (p) => p.p50, "violet", { dashed: true }) : []),
+                ...(drawRate ? inkLine(pts, (p) => p.grown, "gain", { dashed: true }) : []),
+                ...inkLine(pts, (p) => p.net, "value"),
+              ]
+            : []),
         ],
         scales: {
           x: { scale: scaleUtc, axis: bareAxis<Date>() },
@@ -323,7 +335,7 @@ export function ForecastView({
         maxFocusDistance: Number.POSITIVE_INFINITY,
         tooltip: { use: tooltip, content: (focused) => tip(focused[0]?.datum, scope) },
       }),
-    [pts, drawRate, drawBand, scope],
+    [pts, drawRate, drawBand, scope, comic],
   );
 
   if (!now || !end) return null;

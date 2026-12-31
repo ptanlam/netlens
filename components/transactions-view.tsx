@@ -38,6 +38,8 @@ import {
 import { EntityAvatar } from "@/components/entity-avatar";
 import { DateRange, defaultWindow } from "@/components/date-range";
 import { bucketOf, type Bucket } from "@/components/pnl-chart";
+import { inkBase, inkLine, wash } from "@/components/comic/ink";
+import { useLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 const TYPE_COLORS: Record<string, string> = {
@@ -496,12 +498,12 @@ function SummaryTile({
   // Wise's sage feature card, one per figure: separate tiles on the white panel rather
   // than one box ruled into cells.
   return (
-    <div className="rounded-2xl bg-pane px-4 py-3.5 sm:px-5 sm:py-4">
+    <div data-stat-tile className="rounded-2xl bg-pane px-4 py-3.5 sm:px-5 sm:py-4">
       <div className="text-body-sm text-muted-foreground">{label}</div>
       {/* Same label/figure recipe as <StatCard>, one step smaller: "Best month" carries a
           month label as well as an amount, so it's the widest thing in the grid — the whole
           row steps down rather than letting that one tile wrap. */}
-      <div data-amount={!unmask || undefined} className={cn("mt-1.5 font-mono text-body font-semibold tracking-[-0.01em] whitespace-nowrap tabular-nums sm:text-body-lg", valueCls)}>
+      <div data-amount={!unmask || undefined} className={cn("summary-figure mt-1.5 font-mono text-body font-semibold tracking-[-0.01em] whitespace-nowrap tabular-nums sm:text-body-lg", valueCls)}>
         {value}
       </div>
     </div>
@@ -593,6 +595,7 @@ function CumulativeChart({
     return out;
   }, [txs, from, to, timeframe]);
 
+  const comic = useLook() === "comic";
   const definition = React.useMemo(
     () =>
       defineChart({
@@ -602,8 +605,9 @@ function CumulativeChart({
             y: false,
             marker: { radius: 4.5, fill: "var(--card)", stroke: "var(--chart-gold)", strokeWidth: 2 },
           }),
-          areaY(pts, { x: "at", y1: 0, y2: "v", key: "key", fill: "rgb(var(--gold-rgb) / 0.15)", fillOpacity: 1 }),
+          areaY(pts, { x: "at", y1: 0, y2: "v", key: "key", fill: comic ? wash("gold") : "rgb(var(--gold-rgb) / 0.15)", fillOpacity: 1 }),
           lineY(pts, { x: "at", y: "v", key: "key", stroke: "var(--chart-gold)", strokeWidth: 2 }),
+          ...(comic ? [inkBase(), ...inkLine(pts, (p) => p.v, "gold")] : []),
         ],
         // Fixed to the window, not to the transactions: an empty stretch at either end is
         // information — it is when you weren't buying.
@@ -617,6 +621,7 @@ function CumulativeChart({
           y: {
             scale: scaleLinear,
             nice: true,
+            grid: comic,
             axis: bareAxis<number>({ format: (v) => (v === 0 ? "₫0" : milVND(v)) }),
           },
         },
@@ -644,7 +649,7 @@ function CumulativeChart({
           },
         },
       }),
-    [pts, from, to, timeframe],
+    [pts, from, to, timeframe, comic],
   );
 
   const pill = (active: boolean) =>

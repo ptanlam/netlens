@@ -20,6 +20,8 @@ import {
 import { CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { Amt } from "@/components/amt";
+import { halftone, type Ink } from "@/components/comic/ink";
+import { useLook } from "@/lib/look";
 
 /**
  * The two portfolio panels — what you hold, split by type and listed one per row.
@@ -42,6 +44,15 @@ export const TYPE_COLORS: Record<string, string> = {
   "Precious Metals": "var(--chart-5)",
 };
 export const typeColor = (t: string) => TYPE_COLORS[t] ?? "var(--chart-5)";
+
+/** The same slots as printed ink, for the comic-book ring. */
+const TYPE_INKS: Record<string, Ink> = {
+  Funds: "funds",
+  Stocks: "stocks",
+  Crypto: "crypto",
+  "Real Estate": "land",
+  "Precious Metals": "metal",
+};
 
 /** Sentinel for the Holdings filter's "no filter" option — Base UI's Select needs a real
  *  value, and "" is indistinguishable from a cleared selection. */
@@ -112,6 +123,8 @@ function Trend({ dir }: { dir: Direction }) {
 const RING = 26;
 /** The donut is a fixed square — a ring reads by its shape, not by its width. */
 const SIZE = 172;
+/** The comic-book ring is bigger and bolder, to stand up to its outline. */
+const COMIC = { ring: 46, size: 224 };
 export function AllocationCard({ payload }: { payload: LivePayload }) {
   const total = payload.allocation.reduce((a, x) => a + x.value, 0) || 1;
   const rows = React.useMemo(() => {
@@ -161,6 +174,10 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
   // of state either way, so the two always agree about what is highlighted.
   const [active, setActive] = React.useState<string | null>(null);
 
+  const comic = useLook() === "comic";
+  const size = comic ? COMIC.size : SIZE;
+  const ring = comic ? COMIC.ring : RING;
+
   const slice = active ? rows.find((r) => r.type === active) ?? null : null;
   const held = active ? byType.get(active) ?? [] : [];
 
@@ -173,7 +190,7 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
             radialArc(slices, {
               key: (s) => s.type,
               // A ring, not a wheel: the hole is where the total lives.
-              innerRadius: ({ radius }) => Math.max(0, radius - RING),
+              innerRadius: ({ radius }) => Math.max(0, radius - ring),
               outerRadius: ({ radius }) => radius,
               // Dimming the rest is how one slice steps forward without moving. Mixed
               // toward the card rather than given an opacity so the ring keeps one flat
@@ -181,7 +198,9 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
               fill: (s) =>
                 active && active !== s.type
                   ? `color-mix(in srgb, ${s.color} 25%, var(--card))`
-                  : s.color,
+                  : comic
+                    ? halftone(TYPE_INKS[s.type] ?? "metal")
+                    : s.color,
             }),
           ],
           scales: { angle: null, radius: null },
@@ -233,7 +252,7 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
         },
       },
     });
-  }, [rows, byType, active]);
+  }, [rows, byType, active, comic, ring]);
 
   return (
     <div className="relative flex h-full flex-col card-surface panel-body">
@@ -242,11 +261,18 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
         info="Current value by asset type, with its share of the portfolio and its gain or loss against cost. Hover a slice for the holdings inside it."
         className="mb-5"
       />
-      <div className="relative mb-[22px] flex justify-center">
+      <div className={cn("relative mb-[22px] flex justify-center", comic && "comic-ring comic-frame comic-rays py-7")}>
+        {comic && (
+          // The ring's hard shadow, and the paper in its hole.
+          <svg aria-hidden width={size} height={size} className="absolute overflow-visible">
+            <circle cx={size / 2 + 8} cy={size / 2 + 8} r={size / 2} fill="var(--comic-ink)" />
+            <circle cx={size / 2} cy={size / 2} r={size / 2 - ring} fill="var(--card)" />
+          </svg>
+        )}
         <Chart
           definition={definition}
-          width={SIZE}
-          height={SIZE}
+          width={size}
+          height={size}
           style={CHART_HOST_STYLE}
           ariaLabel="Portfolio allocation by asset type"
           onFocusChange={(point) => setActive(point?.datum.type ?? null)}
@@ -258,7 +284,7 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
           <span className="font-mono text-caption tracking-[0.08em] text-faint">
             {(slice?.type ?? "Total").toUpperCase()}
           </span>
-          <span data-amount className="font-mono text-body tabular-nums">
+          <span data-amount className={cn("font-mono tabular-nums", comic ? "text-body-lg font-black" : "text-body")}>
             {fmtMilVND(slice ? slice.value : total)}
           </span>
           {slice && (

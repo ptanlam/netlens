@@ -1,7 +1,7 @@
 /** The app's look: the classic Wise design, or "Comic book".
  *
  *  Separate from light and dark, which `next-themes` owns: comic book is printed in colour
- *  by day and goes noir at night. Device-local like the theme, but kept in a cookie rather
+ *  by day and goes to a violet night. Device-local like the theme, but kept in a cookie rather
  *  than localStorage, because the dashboard draws different panels for it: the server has
  *  to know, or every load would paint the classic page first. The restyling is CSS keyed
  *  off `data-look` on <html> (`app/comic.css`).

@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Amt } from "@/components/amt";
+import { BURST } from "@/components/comic/burst";
 import { CaptainOink } from "@/components/comic/cast";
 import type { NetWorthDay } from "@/components/net-worth-chart";
 import { fmtDay, fmtVND } from "@/lib/format";
@@ -233,15 +234,6 @@ export function Skyline({
     </section>
   );
 }
-
-const BURST = (() => {
-  const n = 28;
-  return Array.from({ length: n }, (_, i) => {
-    const a = (Math.PI * 2 * i) / n - 0.2;
-    const r = (i % 2 ? 0.8 : 1) * (1 - 0.09 * (((i * 3) % 4) / 3));
-    return `${(100 + 97 * r * Math.sin(a)).toFixed(0)} ${(60 - 57 * r * Math.cos(a)).toFixed(0)}`;
-  }).join("L");
-})();
 
 /** An action burst with its words in the middle. */
 export function Burst({ children, className, fill }: { children: React.ReactNode; className?: string; fill: string }) {

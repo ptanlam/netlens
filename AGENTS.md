@@ -439,14 +439,18 @@ A row's avatar shows, in order: a logo you **uploaded** in the holding form, a *
 
 A second look, chosen per device in the header's theme menu or Settings → Appearance. It is
 **not a third theme**: light and dark still come from `next-themes`, and comic book is in
-colour in one and noir in the other.
+bright colour in one and a violet night in the other.
 
 - **`lib/look.ts` keeps it in a cookie** (`pf.look`), not localStorage, because the server draws
   a different dashboard for it. `app/layout.tsx` puts `data-look="comic"` on `<html>`; changing
   it calls `setLook` and then `router.refresh()`.
 - **Every page** is restyled by `app/comic.css` alone, which swaps tokens and a few shared
-  shapes under `html[data-look="comic"]`. Don't branch on the look in a component for that.
+  shapes under `html[data-look="comic"]`. Don't branch on the look in a
+  component for that; the charts, the P&L calendar and the opening scenes are the exceptions (below).
   Figures use their own font there (`--font-mono`), because a 7 in the lettering reads as a 1.
+- **Colour**: dotted sky-blue paper under a yellow masthead by day, violet by night. Summary tiles
+  (`data-stat-tile`) take turns through the `--comic-*` tints, nav icons are coloured per section
+  (`data-nav-disc`), and a tag or letter tile with its own colour carries `data-tinted` + `--tint`.
 - **The dashboard** is `components/comic/comic-dashboard.tsx`, fed by `DashboardCharts` with the
   same figures. The streak, portfolio chart, calendar and market summary are the classic
   components. `skyline.tsx` replaces the net-worth panel *and* its chart, and draws the same days
@@ -456,6 +460,13 @@ colour in one and noir in the other.
   `isComic()` (`lib/look-server.ts`) and passes it to its view as `scene`, so views never ask
   which look is on. What a character says must be true of the rows below it, wraps every ₫ figure
   in `<Amt>`, and never says buy or sell. Settings and the single-plot/goal pages have none.
+- **Charts are inked** (`components/comic/ink.tsx`): halftone fills, a line with an ink outline and a
+  burst on its latest figure. A line chart adds `inkBase()` and `inkLine()` to its marks when
+  `useLook()` says comic, on top of its own marks, which keep the focus and tooltip. The patterns
+  live once in the root layout (`InkDefs`). Asset-type colours (`--chart-1…5`) are brighter there.
+- **The P&L calendar's grid** is its own component there (`pnl-calendar-grid.tsx`), fed the same cells: a burst (on a
+  phone, a bright square) marks a move of about half the biggest one on screen or more, and the
+  caption names that figure.
 - **The cast** (`components/comic/cast.tsx`) is original; keep it that way, and don't draw
   anyone else's characters. Poses come from your figures (`lib/villains.ts` for the debts and
   subscriptions) and only repeat what the text beside them says.

@@ -13,6 +13,8 @@ import { bucketOf, type Bucket } from "@/components/pnl-chart";
 import { DateRange, defaultWindow } from "@/components/date-range";
 import { PanelHead } from "@/components/panel-head";
 import { bareAxis, CHART_HOST_STYLE, CHART_MOTION, CHART_THEME } from "@/components/ui/chart";
+import { halftone, inkBase, inkLine, wash } from "@/components/comic/ink";
+import { useLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 const TIMEFRAMES: Bucket[] = ["Daily", "Weekly", "Monthly", "Yearly"];
@@ -243,6 +245,7 @@ export function PortfolioChart({
  */
 function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
 
+  const comic = useLook() === "comic";
   const boxRef = React.useRef<HTMLDivElement>(null);
   const height = useBoxHeight(boxRef, 250);
 
@@ -277,14 +280,15 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
             x: "at",
             y1: 0,
             y2: "v",
-            positiveFill: green,
-            negativeFill: red,
-            fillOpacity: 0.13,
+            positiveFill: comic ? halftone("gain") : green,
+            negativeFill: comic ? halftone("loss") : red,
+            fillOpacity: comic ? 1 : 0.13,
             stroke: ink,
             strokeWidth: 2,
             comparisonStroke: "var(--grid-strong)",
             comparisonStrokeWidth: 1,
           }),
+          ...(comic ? [inkBase(), ...inkLine(pts, (p) => p.v, "value")] : []),
         ],
         scales: {
           x: { scale: scaleUtc, axis: bareAxis<Date>() },
@@ -312,18 +316,18 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
           x: "at",
           y1: 0,
           y2: (p) => Math.min(p.v, p.cost ?? p.v),
-          fill: green,
-          fillOpacity: 0.09,
+          fill: comic ? wash("value") : green,
+          fillOpacity: comic ? 1 : 0.09,
         }),
         hasCost
           ? differenceY(pts, {
               x: "at",
               y1: "cost",
               y2: "v",
-              positiveFill: green,
-              positiveFillOpacity: 0.2,
-              negativeFill: red,
-              negativeFillOpacity: 0.18,
+              positiveFill: comic ? halftone("gain") : green,
+              positiveFillOpacity: comic ? 1 : 0.2,
+              negativeFill: comic ? halftone("loss") : red,
+              negativeFillOpacity: comic ? 1 : 0.18,
               stroke: ink,
               strokeWidth: 2,
               comparisonStroke: gold,
@@ -331,6 +335,13 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
               comparisonStrokeDasharray: "5 4",
             })
           : lineY(pts, { x: "at", y: "v", stroke: ink, strokeWidth: 2 }),
+        ...(comic
+          ? [
+              inkBase(),
+              ...(hasCost ? inkLine(pts, (p) => p.cost, "gold", { dashed: true }) : []),
+              ...inkLine(pts, (p) => p.v, "value"),
+            ]
+          : []),
       ],
       scales: {
         x: { scale: scaleUtc, axis: bareAxis<Date>() },
@@ -347,7 +358,7 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
       maxFocusDistance: Number.POSITIVE_INFINITY,
       tooltip: { use: tooltip, content: (points) => tip(points[0]?.datum, metric) },
     });
-  }, [pts, metric, hasCost, ink, gold, green, red]);
+  }, [pts, metric, hasCost, comic, ink, gold, green, red]);
 
   if (!pts.length) {
     return (
