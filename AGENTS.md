@@ -373,30 +373,33 @@ are `lib/market-summary-run.ts`. The model call itself is `askModel` in `lib/ai.
 
 ## Chat
 
-`/chat` answers questions about your own money, in the language you ask in, with the market
-summary's model (`askModel`). The pure half is `lib/chat.ts` (self-check:
-`node scripts/check-chat.mjs`), the reads and the prompt are `lib/chat-run.ts`, the action is
-`askChat` and the page is `components/chat-view.tsx`.
+A floating window, opened by the round button in the corner of every page, answers questions about
+your own money, in the language you ask in, with the market summary's model (`askModel`). The pure
+half is `lib/chat.ts` (self-check: `node scripts/check-chat.mjs`), the reads and the prompt are
+`lib/chat-run.ts`, the action is `askChat` and the window is `components/chat-window.tsx`.
 
+- **The window isn't modal**, so the page behind it still scrolls and clicks. It's mounted in the
+  root layout, so it stays open from page to page, and it sits under the dialogs (`z-[45]`). On a
+  phone it fills the screen below the header, which keeps "Hide amounts" in reach.
 - **The app does the sums, the model copies them.** `chatFacts` writes every figure it may use as
   finished, formatted text, worked out by the same helpers the pages use. To let it answer
   something new, add a line there. Don't hand it raw rows to add up.
 - **A figure the app didn't send is flagged.** `strayFigures` checks each amount in a reply
   against the facts and your own questions, and the page warns under the reply. Percentages
   aren't checked.
-- **Read-only.** It has no tools and writes nothing, and the prompt rules out buy, sell or hold
-  advice on a named security. The page itself runs `materializeRecurring` first, like the others,
-  so its answers agree with them.
+- **Read-only.** It has no tools, and the prompt rules out buy, sell or hold advice on a named
+  security. `askChat` does run `materializeRecurring` first, as the pages do, so its answers
+  agree with them.
 - **Nothing is stored.** The conversation is a module-level store in the browser: it survives
   moving between pages and goes on a reload. Each request sends the last 10 messages, the question
   included, and `cleanChat` bounds and checks them on the server, since they come from a client.
 - **What's sent** is more than the summary sends: hand-valued holdings, deposits, debts, card
   spending, subscriptions, goals and the latest 30 transactions, but never your notes. If you add
-  a field, update the note under the question box.
+  a field, update the note at the top of the window.
 - **What it can't answer:** past net worth, recurring rules and land estimates. The prompt has it
   name the page that can.
 - "Hide amounts" goes through `splitFigures`, which is wider than `splitAmounts` because a reply
-  can be in Vietnamese ("5 triệu"). In the comic look its scene shows only until the first question.
+  can be in Vietnamese ("5 triệu").
 
 ## Precious metals
 

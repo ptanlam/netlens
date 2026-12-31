@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Bangers, Figtree, Grandstander, Inter, Shantell_Sans } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Toaster } from '@/components/ui/sonner';
+import { ChatWindow } from '@/components/chat-window';
 import { Nav } from '@/components/nav';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { InkDefs } from '@/components/comic/ink';
@@ -141,6 +142,8 @@ export default async function RootLayout({
               <main className='relative z-10 mx-auto w-full max-w-[1200px] flex-1 pt-5 pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pt-6 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] sm:pl-[max(1.625rem,env(safe-area-inset-left))] sm:pr-[max(1.625rem,env(safe-area-inset-right))] xl:max-w-[1400px] 2xl:max-w-[1640px]'>
                 {children}
               </main>
+              {/* Here so it stays open, with its conversation, from page to page. */}
+              <ChatWindow />
               <Toaster position='top-center' />
             </TooltipProvider>
           </TableConfigProvider>

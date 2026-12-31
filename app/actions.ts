@@ -1346,11 +1346,13 @@ export async function summarizeMarket() {
   return { ok: true, message: "Summary written." };
 }
 
-/** The Chat page: answer the last message. It writes nothing, so there is nothing to revalidate. */
+/** The chat window: answer the last message. */
 export async function askChat(input: unknown): Promise<{ ok: true; reply: ChatMessage } | { ok: false; message: string }> {
   const messages = cleanChat(input);
   if (!messages) return { ok: false, message: "Type a question first." };
   try {
+    // Books what's due first, as the pages do, so an answer agrees with the page you'd check it on.
+    if (await db.materializeRecurring()) revalidateAll();
     return { ok: true, reply: await answer(getCloudflareContext().env.AI, messages) };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : String(e)).replace(/\.$/, "");

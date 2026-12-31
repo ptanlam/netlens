@@ -11,7 +11,8 @@ and gold.
 
 - **Dashboard:** net worth today and over time, profit and loss, a monthly investing streak,
   and an optional AI summary of the market news that affects what you hold.
-- **Chat:** ask an AI model about your own figures. It's read-only, and conversations aren't saved.
+- **Chat:** a floating window on every page where you ask an AI model about your own figures.
+  It's read-only, and conversations aren't saved.
 - **Investments and transactions:** holdings by asset type, every buy, sell and dividend, and
   CSV export.
 - **Recurring rules:** regular buys, deposits and top-ups, on a fixed interval or a cron

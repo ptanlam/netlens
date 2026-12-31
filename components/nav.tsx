@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/base-ui/dialog';
 import {
-  Menu, Settings, ChevronsLeft, MessageCircle,
+  Menu, Settings, ChevronsLeft,
   LayoutDashboard, TrendingUp, ArrowLeftRight, Repeat, PiggyBank, LandPlot, CreditCard, CalendarSync, Target, LineChart,
   type LucideIcon,
 } from 'lucide-react';
@@ -36,8 +36,8 @@ interface NavLink {
 }
 
 interface NavSection {
-  /** Null for the opening group: Dashboard and Chat are each about all of your money, so no
-   *  heading would tell them apart from the groups below. */
+  /** Null for the opening group — Dashboard is the whole of it, and a heading over one row
+   *  is a label pretending to be structure. */
   label: string | null;
   links: NavLink[];
 }
@@ -45,10 +45,7 @@ interface NavSection {
 const SECTIONS: NavSection[] = [
   {
     label: null,
-    links: [
-      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/chat', label: 'Chat', icon: MessageCircle },
-    ],
+    links: [{ href: '/', label: 'Dashboard', icon: LayoutDashboard }],
   },
   {
     label: 'Money in',

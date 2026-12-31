@@ -70,7 +70,7 @@ nothing reads it.
 
 ### The market summary and the chat
 
-The dashboard's market summary and the Chat page's answers are written by an open-weight model
+The dashboard's market summary and the chat window's answers are written by an open-weight model
 (`MODEL` in `lib/ai.ts`) on Workers AI, through the `AI` binding, so there's no key to set.
 A summary takes roughly 450 of the account's 10,000 free Neurons a day and a chat question about
 140, more as your records grow. They share that allowance, which resets at 07:00 in Vietnam. On the Workers Free plan
