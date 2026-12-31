@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { areaY, defineChart, lineY, rect, ruleY } from "@tanstack/charts";
 import { crosshair } from "@tanstack/charts/crosshair";
@@ -336,7 +337,10 @@ export function TransactionsView({
           </>
         }
       >
-        Every buy and sell across your holdings, and what they add up to over time.
+        {say(
+          <>Every buy and sell across your holdings, and what they add up to over time.</>,
+          <>No move goes unrecorded. Here’s every buy and sell across your holdings, and what they add up to over time.</>,
+        )}
       </PageHeader>
 
       {scene && <div className="mb-4">{scene}</div>}
@@ -345,7 +349,10 @@ export function TransactionsView({
 
       <div className="card-surface panel-body">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <PanelHead title="Activity" info="Every transaction across all holdings, inside the selected date range." />
+          <PanelHead title="Activity" info={say(
+          "Every transaction across all holdings, inside the selected date range.",
+          "Every move you made, across all your holdings, inside the dates you picked.",
+        )} />
           <div className="flex flex-wrap items-center justify-end gap-3">
             <DateRange
               from={from}
@@ -443,7 +450,7 @@ export function TransactionsView({
             data={filtered}
             initialSorting={[{ id: "date", desc: true }]}
             pageSize={PER_PAGE}
-            emptyMessage="No transactions in this range."
+            emptyMessage={say("No transactions in this range.", "A quiet chapter: no transactions in this range.")}
             storageKey="activity"
             selection={TX_SELECTION}
           />
@@ -1062,7 +1069,7 @@ function DeployedByMonth({
   if (!plan.series.length || (only !== null && !plan.series.includes(only))) {
     return (
       <p className="py-10 text-center text-body-sm text-muted-foreground">
-        Nothing bought or sold in this range.
+        {say("Nothing bought or sold in this range.", "A quiet chapter: nothing bought or sold in this range.")}
       </p>
     );
   }

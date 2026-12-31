@@ -13,6 +13,7 @@ import {
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
 import { scaleThreshold } from "d3-scale";
+import { say } from "@/components/comic/say";
 import type { HoldingPnlPoint, PnlDayStatus, PnlPoint } from "@/lib/types";
 import { BIL_FROM, fmtMil, fmtVND, MONTHS } from "@/lib/format";
 import { PanelHead } from "@/components/panel-head";
@@ -738,7 +739,10 @@ export function PnlCalendar({
         <div className="flex flex-wrap items-center gap-5">
           <PanelHead
             title="P&amp;L calendar"
-            info="Change in unrealized P&L — by day in month view, by month in year view. Select a cell for the per-holding breakdown."
+            info={say(
+          "Change in unrealized P&L — by day in month view, by month in year view. Select a cell for the per-holding breakdown.",
+          "Every square is a day in the story, or a month in year view, with the change in your unrealized P&L. Pick one to see which holdings did it.",
+        )}
           />
           {active && (
             // Wrapping, and a tighter gap below `sm`: four controls plus the native month
@@ -921,7 +925,10 @@ export function PnlCalendar({
                 splits this into two JSX text nodes, and the split eats the space that opens
                 the second one — "any dayin the calendar". */}
             <div className="mt-4 text-caption text-faint">
-              {`Click any ${unit} in the calendar to inspect its per-holding P&L · gains right, losses left`}
+              {say(
+                `Click any ${unit} in the calendar to inspect its per-holding P&L · gains right, losses left`,
+                `Whodunnit? Click any ${unit} to see each holding’s P&L. Gains go right, losses go left.`,
+              )}
             </div>
           </div>
         </div>

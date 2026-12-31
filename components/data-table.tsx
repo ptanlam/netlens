@@ -44,6 +44,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { say } from "@/components/comic/say";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -262,7 +263,7 @@ export function DataTable<TData extends RowData>({
   data,
   initialSorting = [],
   pageSize,
-  emptyMessage = "Nothing here yet.",
+  emptyMessage = say("Nothing here yet.", "A blank page. For now."),
   storageKey,
   selection,
 }: {
@@ -270,7 +271,7 @@ export function DataTable<TData extends RowData>({
   data: TData[];
   initialSorting?: SortingState;
   pageSize?: number;
-  emptyMessage?: string;
+  emptyMessage?: React.ReactNode;
   /** When set, sorting / order / pinning / sizing / page size are saved on the server, per
    *  key, for every device (`components/table-config.tsx`). */
   storageKey?: string;

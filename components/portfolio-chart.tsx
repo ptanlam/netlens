@@ -7,6 +7,7 @@ import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { scaleUtc } from "d3-scale";
+import { say } from "@/components/comic/say";
 import type { PnlPoint } from "@/lib/types";
 import { fmtMil, fmtVND } from "@/lib/format";
 import { bucketOf, type Bucket } from "@/components/pnl-chart";
@@ -137,8 +138,8 @@ export function PortfolioChart({
   const title = metric === "value" ? "Portfolio value over time" : "P&L over time";
   const sub =
     metric === "value"
-      ? "Estimated from cached daily prices, anchored to current holdings"
-      : "Estimated unrealized P&L, anchored to current holdings";
+      ? say("Estimated from cached daily prices, anchored to current holdings", "The story so far, estimated from saved daily prices and anchored to what you hold now.")
+      : say("Estimated unrealized P&L, anchored to current holdings", "The ups and downs so far: your estimated unrealized P&L, anchored to what you hold now.");
 
   const mk = (active: boolean) =>
     cn(
@@ -363,7 +364,7 @@ function ChartSvg({ pts, metric }: { pts: Point[]; metric: Metric }) {
   if (!pts.length) {
     return (
       <p className="py-10 text-center text-body-sm text-muted-foreground">
-        No history yet — add transactions to see the curve.
+        {say("No history yet — add transactions to see the curve.", "The story hasn’t started yet. Add transactions to see the curve.")}
       </p>
     );
   }

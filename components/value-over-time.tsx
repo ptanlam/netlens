@@ -144,7 +144,7 @@ export function ValueOverTime({
   smooth = false,
 }: {
   title: string;
-  subtitle: string;
+  subtitle: React.ReactNode;
   series: SeriesPoint[];
   stroke: string;
   areaFill: string;
@@ -153,7 +153,7 @@ export function ValueOverTime({
   tipLabel: string;
   baseLabel?: string;
   bandLabel?: string;
-  emptyMessage: string;
+  emptyMessage: React.ReactNode;
   /** Draw a rounded line through fewer days. Each point is still that day's real figure. */
   smooth?: boolean;
 }) {

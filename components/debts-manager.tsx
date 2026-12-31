@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { CheckCheck, Pencil, Plus, RotateCcw, TriangleAlert, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -796,6 +797,7 @@ export function DebtsManager({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Debts" actions={<AddDebtDialog />}>
+        {say(<>
         Loans and credit accounts. <span className="italic">Fixed</span> charges interest on
         the original amount, <span className="italic">Flexible</span> recomputes on the
         remaining balance, and <span className="italic">Credit</span>{" "}
@@ -803,6 +805,12 @@ export function DebtsManager({
             two JSX text nodes, and the split eats the space that opened the first one. */}
         flags any card you haven’t paid this month. Record repayments with the wallet
         button, and card purchases with Add charge under Card usage.
+        </>, <>
+          Know your enemies. <strong>Fixed</strong> loans charge interest on everything you borrowed.{" "}
+          <strong>Flexible</strong> ones charge it on what’s left. <strong>Credit</strong> sounds the alarm
+          about any card you haven’t paid this month. Fight back with the wallet button to record a
+          repayment, and log card purchases with Add charge under Card usage.
+        </>)}
       </PageHeader>
 
       {scene}
@@ -842,7 +850,10 @@ export function DebtsManager({
       {series.length > 1 && (
         <ValueOverTime
           title="Debt owed over time"
-          subtitle="Outstanding balance as interest accrues and payments post"
+          subtitle={say(
+          "Outstanding balance as interest accrues and payments post",
+          "The battle so far: what you still owe, as interest creeps up and your payments hit back.",
+        )}
           series={series}
           stroke="var(--chart-negative)"
           areaFill="rgb(var(--negative-rgb) / 0.13)"
@@ -850,14 +861,14 @@ export function DebtsManager({
           tipLabel="Owed"
           baseLabel="Remaining principal"
           bandLabel="Interest"
-          emptyMessage="No debt history yet."
+          emptyMessage={say("No debt history yet.", "No battles on record yet.")}
         />
       )}
 
       {/* "Add debt" moved up to the page header — the design keeps one create button per
           view, beside the title. */}
       <p className="text-caption text-muted-foreground">
-        Sorted by interest rate — tackle the highest-rate debts first.
+        {say("Sorted by interest rate — tackle the highest-rate debts first.", "Biggest villains on top: sorted by interest rate, so tackle the highest first.")}
       </p>
 
       <div className="overflow-hidden card-surface panel-body">
@@ -865,7 +876,7 @@ export function DebtsManager({
           columns={columns}
           data={active}
           initialSorting={[{ id: "rate", desc: true }]}
-          emptyMessage={settled.length > 0 ? "Nothing outstanding — every debt is settled." : "No debts yet."}
+          emptyMessage={settled.length > 0 ? say("Nothing outstanding — every debt is settled.", "Victory! Every debt is settled.") : say("No debts yet.", "Not a villain in sight: no debts yet.")}
           pageSize={10}
           storageKey="debts"
           selection={ACTIVE_SELECTION}

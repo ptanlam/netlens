@@ -134,6 +134,15 @@ html.dark[data-look="comic"] {
   }
 }
 
+/* A text with a narrator's version (`components/comic/say.tsx`) shows one of the two. */
+.say-comic,
+html[data-look="comic"] .say-plain {
+  display: none;
+}
+html[data-look="comic"] .say-comic {
+  display: inline;
+}
+
 html[data-look="comic"] {
   body {
     font-size: 15.5px;
@@ -183,6 +192,7 @@ html[data-look="comic"] {
   /* The lettering leans out of its box, and a truncating label would clip the last letter. */
   a:has(> [data-nav-disc]) > .truncate,
   [data-slot="table-head"] .truncate,
+  .truncate.text-body-lg.font-semibold:not(.font-mono, .tabular-nums, [data-amount]),
   [data-rail-wordmark] {
     padding-right: 0.18em;
   }

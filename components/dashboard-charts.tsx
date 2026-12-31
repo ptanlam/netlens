@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Download, TriangleAlert } from "lucide-react";
+import { say } from "@/components/comic/say";
 import { AddTxDialog } from "@/components/add-tx-dialog";
 import type { InstrumentOption } from "@/components/tx-form";
 import type { Goal, LivePayload, Payload } from "@/lib/types";
@@ -157,7 +158,10 @@ export function DashboardCharts({
           </>
         }
       >
-        Net worth, holdings and daily P&amp;L, priced from the latest close.
+        {say(
+          <>Net worth, holdings and daily P&amp;L, priced from the latest close.</>,
+          <>The story so far: your net worth, holdings and daily P&amp;L, priced from the latest close.</>,
+        )}
       </PageHeader>
 
       {alerts.map((a) => {

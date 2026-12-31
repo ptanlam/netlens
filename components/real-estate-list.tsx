@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { ChevronRight } from "lucide-react";
 import { LAND_USE_LABELS } from "@/lib/types";
@@ -155,8 +156,10 @@ export function RealEstateList({ rows, scene }: {
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
       <PageHeader title="Real estate">
-        What your land is worth, estimated from comparable plots near it: listings you pull in
-        from Nhà Tốt, or sales you add yourself. Open a plot for its evidence.
+        {say(
+          <>What your land is worth, estimated from comparable plots near it: listings you pull in from Nhà Tốt, or sales you add yourself. Open a plot for its evidence.</>,
+          <>Every plot has a story, and the neighbours know it. Your land is priced from comparable plots nearby: listings you pull in from Nhà Tốt, or sales you add yourself. Open a plot to see the evidence.</>,
+        )}
       </PageHeader>
 
       {scene}
@@ -183,13 +186,16 @@ export function RealEstateList({ rows, scene }: {
       <section className="flex flex-col gap-3 overflow-hidden card-surface panel-body">
         <PanelHead
           title="Plots"
-          info="Each Real Estate holding. Booked is what net worth counts; the estimate is the middle of the prediction, with its range beneath. Add a holding on Investments with the asset type Real Estate to see it here."
+          info={say(
+          "Each Real Estate holding. Booked is what net worth counts; the estimate is the middle of the prediction, with its range beneath. Add a holding on Investments with the asset type Real Estate to see it here.",
+          "Every plot on Terra’s beat. Booked is what net worth counts. The estimate is the middle of the prediction, with its range beneath. Want another plot here? Add a holding on Investments with the asset type Real Estate.",
+        )}
         />
         <DataTable
           columns={columns}
           data={rows}
           initialSorting={[{ id: "booked", desc: true }]}
-          emptyMessage="No Real Estate holdings yet. Add one on Investments with the asset type Real Estate."
+          emptyMessage={say("No Real Estate holdings yet. Add one on Investments with the asset type Real Estate.", "No land on the map yet. Add a holding on Investments with the asset type Real Estate, and Terra Plot gets to work.")}
           storageKey="real-estate-plots"
         />
       </section>

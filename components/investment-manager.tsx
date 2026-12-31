@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Archive, ArchiveRestore, ArrowRight, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Collapsible } from "@animate-ui/react/primitives/base-ui/collapsible";
+import { say } from "@/components/comic/say";
 import type { FundOption, Instrument, LivePayload } from "@/lib/types";
 import { deleteHolding, setHoldingArchived } from "@/app/actions";
 import { fmtUnits, fmtVND } from "@/lib/format";
@@ -333,7 +334,10 @@ export function InvestmentManager({
           </>
         }
       >
-        What you hold now, what it cost and what it&apos;s worth — grouped by asset type.
+        {say(
+          <>What you hold now, what it cost and what it&apos;s worth — grouped by asset type.</>,
+          <>Meet the whole team, grouped by asset type: what you hold now, what it cost and what it’s worth.</>,
+        )}
       </PageHeader>
 
       {scene && <div className="mb-4">{scene}</div>}
@@ -358,14 +362,14 @@ export function InvestmentManager({
 
       <div className="mt-8 mb-4">
         <h2 className="text-display-xs leading-[1.3] font-semibold tracking-[-0.02em]">Holdings</h2>
-        <div className="mt-1 text-body-sm text-muted-foreground">Select a holding for its price source and history</div>
+        <div className="mt-1 text-body-sm text-muted-foreground">{say("Select a holding for its price source and history", "Pick a holding to see its price source and history")}</div>
       </div>
 
       {active.length === 0 ? (
         <p className="text-body-sm text-muted-foreground">
           {archived.length > 0
-            ? "No active holdings — they're all archived."
-            : "No holdings yet — add one to start tracking."}
+            ? say("No active holdings — they're all archived.", "The whole team has retired: every holding is archived.")
+            : say("No holdings yet — add one to start tracking.", "Every team starts with one. Add a holding to start tracking.")}
         </p>
       ) : (
         <div className="flex flex-col gap-4">

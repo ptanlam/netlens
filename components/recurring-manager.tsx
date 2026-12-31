@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -709,7 +710,7 @@ export function RecurringManager({
       columns={columns}
       data={rules}
       initialSorting={[{ id: "next", desc: false }]}
-      emptyMessage="No recurring rules yet."
+      emptyMessage={say("No recurring rules yet.", "No rules on patrol yet.")}
       pageSize={20}
       storageKey="recurring"
       selection={SELECTION}

@@ -6,6 +6,7 @@ import {
   Archive, ArchiveRestore, ArrowRight, ChevronDown, ChevronUp, Minus, Pencil, Plus, ShoppingCart, Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { say } from "@/components/comic/say";
 import {
   GOAL_METRICS, GOAL_METRIC_LABELS, TARGET_CURRENCIES,
   type Goal, type GoalContribution, type GoalMetric, type Saving, type TargetCurrency,
@@ -811,24 +812,28 @@ export function GoalsManager({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Goals" actions={addGoalDialog}>
-        A target on a figure you already track — or a sinking fund you pay into by hand.
-        Progress is read live from your data, and the projection uses the money you put in —
-        your recurring rules or your 6-month average, whichever is higher, and repayment
-        schedules — with market growth counted as zero.
+        {say(
+          <>A target on a figure you already track — or a sinking fund you pay into by hand. Progress is read live from your data, and the projection uses the money you put in — a goal&apos;s monthly plan if it has one, otherwise your recent pace or your savings rules — and repayment schedules, with market growth counted as zero.</>,
+          <>Choose your mission: aim for a figure you already track, or fill a sinking fund by hand. Progress comes live from your data. Arrival dates use the money you put in (your monthly plan if you set one, otherwise your recent pace or your savings rules) and your repayment schedules. Market growth counts as zero, so no mission relies on luck.</>,
+        )}
       </PageHeader>
 
       {scene}
 
       {active.length === 0 && (
         <p className="text-body-sm text-muted-foreground">
-          No goals yet. Add one from the button above — a target on net worth, investments, savings or debts,
-          or a sinking fund you pay into by hand.
+          {say(
+            "No goals yet. Add one from the button above — a target on net worth, investments, savings or debts, or a sinking fund you pay into by hand.",
+            "The mission board is empty. Add one from the button above: a target on net worth, investments, savings or debts, or a sinking fund you pay into by hand.",
+          )}
         </p>
       )}
       {active.length > 1 && (
         <p className="text-caption text-muted-foreground">
-          Ranked in your order — the arrows move a goal up or down, and the dashboard follows
-          the same order.
+          {say(
+            "Ranked in your order — the arrows move a goal up or down, and the dashboard follows the same order.",
+            "You give the orders. The arrows move a mission up or down, and the dashboard follows.",
+          )}
         </p>
       )}
       {active.map((view, i) => (

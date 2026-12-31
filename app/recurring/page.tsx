@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { say } from "@/components/comic/say";
 import * as db from "@/lib/db";
 import { isComic } from "@/lib/look-server";
 import { RecurringScene } from "@/components/comic/scenes";
@@ -54,8 +55,10 @@ export default async function RecurringPage() {
         title="Recurring"
         actions={<AddRecurringDialog instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} />}
       >
-        Fixed amounts invested into a holding or put into savings on a schedule. Due runs are
-        booked automatically, and missed dates are backfilled.
+        {say(
+          <>Fixed amounts invested into a holding or put into savings on a schedule. Due runs are booked automatically, and missed dates are backfilled.</>,
+          <>Set it once and it never sleeps. Each rule puts a fixed amount into a holding or your savings, right on schedule. Due runs book themselves, and missed dates are filled in.</>,
+        )}
       </PageHeader>
       {(await isComic()) && (
         <RecurringScene

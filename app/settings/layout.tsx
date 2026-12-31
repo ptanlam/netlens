@@ -1,3 +1,4 @@
+import { say } from "@/components/comic/say";
 import { SettingsNav } from "@/components/settings-nav";
 import { PageHeader } from "@/components/page-header";
 
@@ -7,7 +8,10 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   return (
     <div>
       <PageHeader title="Settings" className="mb-6">
-        How Netlens fetches and displays your data.
+        {say(
+          <>How Netlens fetches and displays your data.</>,
+          <>Welcome to the secret lab. Here’s where you tune how Netlens fetches and displays your data.</>,
+        )}
       </PageHeader>
 
       <div className="flex flex-col gap-4 sm:gap-6 lg:flex-row lg:gap-8">

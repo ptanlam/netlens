@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { say } from "@/components/comic/say";
 import { summarizeMarket } from "@/app/actions";
 import { Amt } from "@/components/amt";
 import { fetchStatus, usePriceStatus } from "@/components/live-prices";
@@ -74,7 +75,10 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
             {summary ? `Market news since ${day(summary.since)}` : "Market news"}
           </>
         }
-        info="Written by an open-weight AI model from news headlines, read against your holdings, at the time set in Settings. It can be wrong: check the sources."
+        info={say(
+          "Written by an open-weight AI model from news headlines, read against your holdings, at the time set in Settings. It can be wrong: check the sources.",
+          "Ticker’s notes come from an open-weight AI model. It reads the news headlines against your holdings, at the time set in Settings. Even Ticker can be wrong, so check the sources.",
+        )}
         actions={
           <Button type="button" size="sm" variant="outline" disabled={busy} onClick={run}>
             {busy ? "Writing…" : summary ? "Rewrite" : "Summarize"}
@@ -140,8 +144,10 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
         </>
       ) : (
         <p className="mt-3 max-w-[760px] text-body-sm text-muted-foreground">
-          AI writes this at the time set in Settings: the news on stocks, bonds,
-          crypto and gold, what it did to your holdings, and one next step. Press Summarize to have one now.{" "}
+          {say(
+            "AI writes this at the time set in Settings: the news on stocks, bonds, crypto and gold, what it did to your holdings, and one next step. Press Summarize to have one now.",
+            "Ticker’s warming up. At the time set in Settings, AI writes the news on stocks, bonds, crypto and gold, what it did to your holdings, and one next step. Can’t wait? Press Summarize to have one now.",
+          )}{" "}
           <Link href="/settings/ai-summary" className="underline hover:text-foreground">
             {personaComplete ? "Review your persona" : "Answer a few questions first"}
           </Link>{" "}

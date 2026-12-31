@@ -3,6 +3,7 @@
 import * as React from "react";
 import { CreditCard, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { say } from "@/components/comic/say";
 import {
   CARD_CATEGORIES, CARD_CATEGORY_LABELS, type CardCategory, type CardCharge, type Debt,
 } from "@/lib/types";
@@ -182,7 +183,7 @@ export function ChargesDialog({
         <div className="max-h-64 overflow-y-auto">
           {history.length === 0 ? (
             <p className="text-body-sm text-muted-foreground">
-              No charges recorded yet. A refund is a payment: record it with the wallet button.
+              {say("No charges recorded yet.", "Swipe hasn’t struck yet: no charges recorded.")} A refund is a payment: record it with the wallet button.
             </p>
           ) : (
             history.map((c) => <ChargeRow key={c.id} charge={c} before={c.date < debt.start_date} />)
@@ -308,7 +309,7 @@ function Categories({ charges, label }: { charges: CardCharge[]; label: string }
     <div>
       <div className="text-body-sm font-semibold">{label}</div>
       {rows.length === 0 ? (
-        <p className="mt-3 text-body-sm text-muted-foreground">Nothing charged yet this month.</p>
+        <p className="mt-3 text-body-sm text-muted-foreground">{say("Nothing charged yet this month.", "Swipe’s been quiet: nothing charged yet this month.")}</p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2.5">
           {rows.slice(0, 6).map((r) => (
@@ -345,7 +346,10 @@ export function CardUsage({ cards, today }: { cards: UsageCard[]; today: string 
     <div className="card-surface panel-body">
       <PanelHead
         title="Card usage"
-        info="Counted from the charges you record with Add charge. A charge on or after the card's balance date adds to what you owe. An earlier one is already in that balance, so it only shows up here. Utilisation is the balance over the limit, and keeping it under 30% is the usual advice."
+        info={say(
+          "Counted from the charges you record with Add charge. A charge on or after the card's balance date adds to what you owe. An earlier one is already in that balance, so it only shows up here. Utilisation is the balance over the limit, and keeping it under 30% is the usual advice.",
+          "What Swipe has been up to, counted from the charges you record with Add charge. A charge on or after the card’s balance date adds to what you owe. An earlier one is already in that balance, so it only shows up here. Utilisation is the balance over the limit, and the usual advice is to keep it under 30%.",
+        )}
       />
       <div className="mt-5 divide-y divide-divider-soft">
         {cards.map((c) => <CardLine key={c.debt.id} card={c} today={today} />)}

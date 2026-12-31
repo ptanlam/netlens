@@ -7,6 +7,7 @@ import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { scaleUtc } from "d3-scale";
+import { say } from "@/components/comic/say";
 import { fmtMil, fmtVND, MONTHS } from "@/lib/format";
 import { applyGrowth, type ForecastEvent, type ForecastEventKind, type ForecastPaceSource, type ForecastPoint, type GrownPoint } from "@/lib/forecast";
 import { MIN_MONTHS, PATHS, simulateBand, type PortfolioReturns } from "@/lib/volatility";
@@ -350,6 +351,7 @@ export function ForecastView({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Forecast">
+        {say(<>
         Where the decisions you&apos;ve already made leave you. Deposits accrue, loans amortise,
         and money keeps arriving at the pace you&apos;ve been adding it —{" "}
         {historical ? (
@@ -372,6 +374,25 @@ export function ForecastView({
             this is a floor rather than a bet.
           </>
         )}
+        </>, <>
+          Meanwhile, in the future... This is where the decisions you’ve already made lead. Deposits grow,
+          loans shrink, and money keeps arriving at the pace you’ve been adding it.{" "}
+          {historical ? (
+            <>
+              On top of that, you’re seeing <strong>the range your current holdings’ own past returns would give</strong>.
+              That’s how wild they have been, not a prophecy.
+            </>
+          ) : assumed ? (
+            <>
+              On top of that, this page is <strong>assuming {rate}%/yr on investments</strong>. That’s your
+              assumption and nobody else’s.
+            </>
+          ) : (
+            <>
+              <strong>Investments are assumed to return nothing</strong>, so this is a floor, not a bet.
+            </>
+          )}
+        </>)}
       </PageHeader>
 
       {scene}
@@ -420,14 +441,14 @@ export function ForecastView({
           title={`${SCOPE_LABEL[scope]}, projected`}
           info={
             scope === "savings"
-              ? "Two lines: your deposits, each at its own rate until it matures (dashed), and the same plus what your \"open a deposit\" rules add each month, at no interest (solid). Deposits you open by hand aren't projected."
+              ? say("Two lines: your deposits, each at its own rate until it matures (dashed), and the same plus what your \"open a deposit\" rules add each month, at no interest (solid). Deposits you open by hand aren't projected.", "Two paths. Dashed: your deposits, each at its own rate until it matures. Solid: the same, plus what your \"open a deposit\" rules add each month, at no interest. Deposits you open by hand aren’t projected.")
               : scope === "investments"
-              ? "What you hold today, held flat (dashed), and the same plus your monthly buying (solid). A rate or the historical range, if you pick one, applies here."
+              ? say("What you hold today, held flat (dashed), and the same plus your monthly buying (solid). A rate or the historical range, if you pick one, applies here.", "Two paths. Dashed: what you hold today, standing still. Solid: the same, plus your monthly buying. If you pick a rate or the historical range, it applies here.")
               : historical
-              ? `Two lines as usual — what you hold adding nothing more (dashed gold), and the same plus your monthly pace (solid) — plus a violet band: ${PATHS.toLocaleString("en-US")} simulated paths, each month drawing a return at random from what each holding actually did in a past month, weighted by today's mix. The band holds the middle 80% of paths; the dashed violet line is the median. Holdings move independently in the simulation, so it understates how much they fall together in a crash.`
+              ? say(`Two lines as usual — what you hold adding nothing more (dashed gold), and the same plus your monthly pace (solid) — plus a violet band: ${PATHS.toLocaleString("en-US")} simulated paths, each month drawing a return at random from what each holding actually did in a past month, weighted by today's mix. The band holds the middle 80% of paths; the dashed violet line is the median. Holdings move independently in the simulation, so it understates how much they fall together in a crash.`, `The two usual paths: what you hold adding nothing more (dashed gold), and the same plus your monthly pace (solid). Then the violet band: ${PATHS.toLocaleString("en-US")} possible futures, each month drawing a return at random from what each holding actually did in a past month, weighted by today’s mix. The band holds the middle 80% of them, and the dashed violet line is the median. Holdings move independently here, so it understates how much they fall together in a crash.`)
               : assumed
-              ? `Three bands: what you hold adding nothing more (dashed gold), the same plus your monthly pace (solid), and on top of that ${rate}%/yr assumed on investments. Only the top band is an assumption — read one line down to see the figure without it.`
-              : "Two lines: what you hold if you add nothing more from today (dashed), and the same plus your monthly pace (solid). Investments are held flat — no market return is assumed either way."
+              ? say(`Three bands: what you hold adding nothing more (dashed gold), the same plus your monthly pace (solid), and on top of that ${rate}%/yr assumed on investments. Only the top band is an assumption — read one line down to see the figure without it.`, `Three bands: what you hold adding nothing more (dashed gold), the same plus your monthly pace (solid), and on top of that ${rate}%/yr assumed on investments. Only the top band is guesswork. Read one line down to see the figure without it.`)
+              : say("Two lines: what you hold if you add nothing more from today (dashed), and the same plus your monthly pace (solid). Investments are held flat — no market return is assumed either way.", "Two paths. Dashed: what you hold if you add nothing more from today. Solid: the same, plus your monthly pace. Investments stand still on both, with no market return assumed.")
           }
           actions={
             <div className="flex gap-0.5 rounded-full bg-pane p-1">
@@ -528,10 +549,10 @@ export function ForecastView({
           )}
           <span className="text-caption text-faint">
             {historical
-              ? "Everything in violet comes from your holdings' past — it's a spread, not a promise."
+              ? say("Everything in violet comes from your holdings' past — it's a spread, not a promise.", "Everything in violet comes from your holdings’ past. It’s a spread, not a promise.")
               : assumed
-                ? "Everything above the solid line is this assumption — nothing else on the page uses it."
-                : "Nothing is assumed. The rest of the app reads 0% too."}
+                ? say("Everything above the solid line is this assumption — nothing else on the page uses it.", "Above the solid line lies the unknown: it’s all this assumption, and nothing else on the page uses it.")
+                : say("Nothing is assumed. The rest of the app reads 0% too.", "No crystal ball here: nothing is assumed. The rest of the app reads 0% too.")}
           </span>
         </div>
         )}
@@ -595,7 +616,7 @@ export function ForecastView({
 
       {pace === 0 && savingsPace === 0 && (
         <div className="rounded-xl border border-warning-border bg-warning-bg px-5 py-4 text-body-sm">
-          <span className="font-semibold">No pace, so nothing is projected.</span>{" "}
+          <span className="font-semibold">{say("No pace, so nothing is projected.", "The next page is blank: no pace, so nothing is projected.")}</span>{" "}
           <span className="text-muted-foreground">
             You haven&apos;t bought anything in the last 6 months, and nothing is committed. The
             line above is only what you already hold. Record a purchase, set a recurring rule, or
@@ -607,11 +628,14 @@ export function ForecastView({
       <div className="card-surface panel-body">
         <PanelHead
           title="What's already scheduled"
-          info="Every dated event inside the window — the things that make the line change shape. A projection you can't interrogate is a decoration."
+          info={say(
+          "Every dated event inside the window — the things that make the line change shape. A projection you can't interrogate is a decoration.",
+          "Coming up in future issues: every dated event inside the window. These are what make the line change shape.",
+        )}
         />
         {byMonth.length === 0 ? (
           <p className="py-6 text-body-sm text-muted-foreground">
-            Nothing scheduled in the next {horizon > 60 ? `${horizon / 12} years` : `${horizon} months`} —no deposit matures, no debt clears
+            {say("Nothing scheduled", "No plot twists")} in the next {horizon > 60 ? `${horizon / 12} years` : `${horizon} months`}: no deposit matures, no debt clears
             and no goal falls due.
           </p>
         ) : (

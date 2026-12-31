@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { Ban, CalendarClock, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { defineChart, rect } from "@tanstack/charts";
@@ -660,7 +661,10 @@ function ForecastPanel({
     <div className="card-surface panel-body">
       <PanelHead
         title="Committed spend, next 12 months"
-        info="Every charge falling in each calendar month, split by subscription and including the current month in full — charges it has already taken as well as the ones still ahead. Cancelled plans bill nothing."
+        info={say(
+          "Every charge falling in each calendar month, split by subscription and including the current month in full — charges it has already taken as well as the ones still ahead. Cancelled plans bill nothing.",
+          "Every drip, month by month, split by subscription. The current month counts in full: charges it has already taken, and the ones still ahead. Cancelled plans bill nothing.",
+        )}
       />
       <ChipLegendStyle />
       <div
@@ -770,9 +774,10 @@ export function SubscriptionsManager({
     // what you're worth, and a list of plans with every price smudged out is no list at all.
     <div data-unmask className="flex flex-col gap-4">
       <PageHeader title="Subscriptions" actions={<AddSubscriptionDialog today={today} />}>
-        Everything on a recurring charge — streaming, software, insurance, the gym. They
-        aren&apos;t assets, so they stay out of net worth; what they commit you to is a rate
-        of spend, quoted here per month and per year.
+        {say(
+          <>Everything on a recurring charge — streaming, software, insurance, the gym. They aren&apos;t assets, so they stay out of net worth; what they commit you to is a rate of spend, quoted here per month and per year.</>,
+          <>Small drips fill big buckets. Streaming, software, insurance, the gym: here’s everything that charges you again and again. They aren’t assets, so they stay out of net worth. What they cost you is shown per month and per year.</>,
+        )}
       </PageHeader>
 
       {scene}
@@ -828,8 +833,10 @@ export function SubscriptionsManager({
       )}
 
       <p className="text-caption text-muted-foreground">
-        Sorted by what each costs a month — the top of this list is where cancelling one
-        actually changes something.
+        {say(
+          "Sorted by what each costs a month — the top of this list is where cancelling one actually changes something.",
+          "Biggest leaks on top: sorted by what each costs a month. Cancelling one up here makes the most difference.",
+        )}
       </p>
 
       <div className="overflow-hidden card-surface panel-body">
@@ -838,7 +845,7 @@ export function SubscriptionsManager({
           data={active}
           initialSorting={[{ id: "monthly", desc: true }]}
           emptyMessage={
-            cancelled.length > 0 ? "Nothing billing — every subscription is cancelled." : "No subscriptions yet."
+            cancelled.length > 0 ? say("Nothing billing — every subscription is cancelled.", "All the taps are off: every subscription is cancelled.") : say("No subscriptions yet.", "Not a drip to be heard: no subscriptions yet.")
           }
           storageKey="subscriptions"
           selection={ACTIVE_SELECTION}

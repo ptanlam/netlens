@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ExternalLink, Loader2, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { say } from "@/components/comic/say";
 import {
   COMP_KINDS, LAND_USE_LABELS, ROAD_ACCESS_LABELS, goalIdOfProperty,
   type Property, type PropertyComp, type PropertyIndexPoint, type PropertyValuation,
@@ -533,11 +534,14 @@ export function ValuationList({ holding, rows }: { holding: string; rows: Proper
     <section className="flex flex-col gap-3 card-surface panel-body">
       <PanelHead
         title="Booked values"
-        info="What net worth has counted this plot at, and from when. Each value applies from its date until the next; undoing one puts the plot back on the one before."
+        info={say(
+          "What net worth has counted this plot at, and from when. Each value applies from its date until the next; undoing one puts the plot back on the one before.",
+          "The plot’s story so far: what net worth counted it at, and from when. Each value holds from its date until the next one. Undo one and the plot goes back to the value before.",
+        )}
       />
       {rows.length === 0 && (
         <p className="text-body-sm text-muted-foreground">
-          Nothing booked yet. Net worth counts the value set on the holding.
+          {say("Nothing booked yet.", "Chapter one is still blank.")} Net worth counts the value set on the holding.
         </p>
       )}
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
@@ -687,7 +691,10 @@ export function IndexPanel({ holding, points }: { holding: string; points: Prope
     <section className="flex flex-col gap-3 card-surface panel-body">
       <PanelHead
         title="Area index"
-        info="Any consistent price series for the area around this plot, e.g. the district's average ₫/m² from a listing site's price page. Only the change between two dates is used, so the unit doesn't matter as long as it stays the same."
+        info={say(
+          "Any consistent price series for the area around this plot, e.g. the district's average ₫/m² from a listing site's price page. Only the change between two dates is used, so the unit doesn't matter as long as it stays the same.",
+          "The word on the street: any consistent price series for the area around this plot, like the district’s average ₫/m² from a listing site’s price page. Only the change between two dates is used, so any unit works as long as you keep to it.",
+        )}
       />
       <div className="grid gap-3">
         <p className="text-caption text-muted-foreground">

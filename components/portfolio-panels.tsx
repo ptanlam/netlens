@@ -7,6 +7,7 @@ import { pie, polar, radialArc } from "@tanstack/charts/polar";
 import { Chart } from "@tanstack/charts/react";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { portal } from "@tanstack/charts/tooltip/portal";
+import { say } from "@/components/comic/say";
 import type { HoldingPnlPoint, LivePayload } from "@/lib/types";
 import { fmtMilVND, fmtSigned } from "@/lib/format";
 import { readMasked } from "@/lib/mask";
@@ -258,7 +259,10 @@ export function AllocationCard({ payload }: { payload: LivePayload }) {
     <div className="relative flex h-full flex-col card-surface panel-body">
       <PanelHead
         title="Allocation"
-        info="Current value by asset type, with its share of the portfolio and its gain or loss against cost. Hover a slice for the holdings inside it."
+        info={say(
+          "Current value by asset type, with its share of the portfolio and its gain or loss against cost. Hover a slice for the holdings inside it.",
+          "Who’s on the team: each asset type’s current value, its share of the portfolio, and its gain or loss against cost. Hover a slice to unmask the holdings inside.",
+        )}
         className="mb-5"
       />
       <div className={cn("relative mb-[22px] flex justify-center", comic && "comic-ring comic-frame comic-rays py-7")}>
@@ -475,7 +479,10 @@ export function HoldingsListCard({
       <div className="h-full card-surface panel-body">
         <PanelHead title="Top holdings" />
         <p className="py-8 text-center text-body-sm text-muted-foreground">
-          No holdings with a value yet — set live quantities or holding values to see them here.
+          {say(
+            "No holdings with a value yet — set live quantities or holding values to see them here.",
+            "No heavy hitters yet. Set live quantities or holding values to see them here.",
+          )}
         </p>
       </div>
     );
@@ -488,7 +495,10 @@ export function HoldingsListCard({
     <div className="flex h-full flex-col card-surface panel-body">
       <PanelHead
         title="Top holdings"
-        info="Every position with a value or a realised move, largest first — as many at a time as the panel has room for. The full list, grouped by asset type, is below. The spark is that holding's gain or loss over the last 12 months, month by month (buys and sells don't move it); the second figure is its total gain or loss against cost."
+        info={say(
+          "Every position with a value or a realised move, largest first — as many at a time as the panel has room for. The full list, grouped by asset type, is below. The spark is that holding's gain or loss over the last 12 months, month by month (buys and sells don't move it); the second figure is its total gain or loss against cost.",
+          "The heavy hitters: every position with a value or a realised move, largest first, as many as the panel has room for. The full list, grouped by asset type, is below. The little line is that holding’s gain or loss over the last 12 months, month by month (buys and sells don’t move it). The second figure is its total gain or loss against cost.",
+        )}
         className="mb-3"
       />
 

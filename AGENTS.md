@@ -447,6 +447,10 @@ bright colour in one and a violet night in the other.
 - **Every page** is restyled by `app/comic.css` alone, which swaps tokens and a few shared
   shapes under `html[data-look="comic"]`. Don't branch on the look in a
   component for that; the charts, the P&L calendar and the opening scenes are the exceptions (below).
+- **Two voices.** Page intros, panel notes and empty states are written twice with
+  `say(plain, comic)` (`components/comic/say.tsx`); the CSS shows one. The narrator's version keeps every
+  fact and warning of the plain one, so change both together. Labels, buttons, forms and errors
+  are said once, plainly.
 - **Three faces, each with a job.** Bangers letters anything short that names a thing: titles, nav,
   buttons, tabs, table heads, tags, tile labels. Shantell Sans is the words, in capitals inside a scene's
   balloon and a caption. Grandstander is every figure (`--font-mono`), never light, and 900 italic for

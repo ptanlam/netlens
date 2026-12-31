@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { Menu } from "@animate-ui/react/primitives/base-ui/menu";
 import { Archive, ArchiveRestore, ArrowDownUp, Pencil, Plus, Target, Trash2 } from "lucide-react";
@@ -831,8 +832,10 @@ export function SavingsManager({
           </>
         }
       >
-        Term deposits — principal, annual rate, and term. Value accrues to maturity
-        (simple pays at maturity; compound accrues monthly).
+        {say(
+          <>Term deposits — principal, annual rate, and term. Value accrues to maturity (simple pays at maturity; compound accrues monthly).</>,
+          <>This is where money goes to train. Every term deposit has its principal, its annual rate and its term, and it grows until it matures. Simple interest pays out at the end. Compound interest builds every month.</>,
+        )}
       </PageHeader>
 
       {scene}
@@ -852,7 +855,10 @@ export function SavingsManager({
       {series.length > 1 && (
         <ValueOverTime
           title="Savings value over time"
-          subtitle="Estimated total as deposits accrue interest toward maturity"
+          subtitle={say(
+          "Estimated total as deposits accrue interest toward maturity",
+          "Watch it grow: the estimated total as your deposits earn interest on the way to maturity.",
+        )}
           series={series}
           stroke="var(--chart-positive)"
           areaFill="rgb(var(--positive-rgb) / 0.13)"
@@ -860,7 +866,7 @@ export function SavingsManager({
           tipLabel="Value"
           baseLabel="Principal"
           bandLabel="Interest"
-          emptyMessage="No deposit history yet."
+          emptyMessage={say("No deposit history yet.", "No growth rings yet. They start with your first deposit.")}
         />
       )}
 
@@ -888,8 +894,8 @@ export function SavingsManager({
           columns={activeCols}
           data={shown}
           initialSorting={[{ id: "matures", desc: false }]}
-          emptyMessage={earmark !== "all" ? "No deposits match this filter."
-            : inactive.length > 0 ? "Nothing at the bank — every deposit is archived." : "No deposits yet."}
+          emptyMessage={earmark !== "all" ? say("No deposits match this filter.", "No deposits answer to that filter.")
+            : inactive.length > 0 ? say("Nothing at the bank — every deposit is archived.", "The vault is empty: every deposit is archived.") : say("No deposits yet.", "The vault is empty. Add your first deposit.")}
           pageSize={10}
           storageKey="savings"
           selection={activeSelection}

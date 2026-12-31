@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { say } from "@/components/comic/say";
 import { fmtVND } from "@/lib/format";
 import {
   LEVERS,
@@ -179,10 +180,16 @@ export function StreakCard({ streak }: { streak: Streak | null }) {
       <div className="card-surface panel-body">
         <PanelHead
           title="Streak"
-          info="Counts the months you cleared your own monthly commitment. It needs one first — a recurring rule, a monthly plan on a goal, or an amount you set in Settings."
+          info={say(
+          "Counts the months you cleared your own monthly commitment. It needs one first — a recurring rule, a monthly plan on a goal, or an amount you set in Settings.",
+          "Counts the months you kept your own promise. You have to make one first: a recurring rule, a monthly plan on a goal, or an amount you set in Settings.",
+        )}
         />
         <div className="mt-3 text-body-sm text-muted-foreground">
-          Set a monthly commitment and this starts counting the months you clear it.
+          {say(
+            "Set a monthly commitment and this starts counting the months you clear it.",
+            "Every streak starts with a promise. Set a monthly commitment, and this counts the months you clear it.",
+          )}
         </div>
         <div className="mt-2.5 flex gap-3 text-caption">
           <Link href="/settings/streak" className="text-accent-brand hover:underline">
@@ -229,11 +236,18 @@ export function StreakCard({ streak }: { streak: Streak | null }) {
         title="Streak"
         info={
           <>
+            {say(<>
             Consecutive months you invested at least your monthly commitment. Only what you
             bought into investments counts; sales aren&apos;t subtracted, and deposits don&apos;t
             count. Market movement is excluded — so a good month for prices is not a month you
             invested. A short month still counts if
             the 3-month average clears the bar.
+            </>, <>
+              How many months in a row you kept your promise: investing at least your monthly
+              commitment. Only what you bought into investments counts. Sales aren’t subtracted, and
+              deposits don’t count. The market’s mood doesn’t count either, so a good month for prices
+              is not a month you invested. A short month is saved if the 3-month average clears the bar.
+            </>)}
           </>
         }
         actions={

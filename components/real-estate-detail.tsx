@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { say } from "@/components/comic/say";
 import type { ColumnDef } from "@/components/data-table";
 import { ChevronLeft, ExternalLink, MapPin } from "lucide-react";
 import {
@@ -162,8 +163,8 @@ export function RealEstateDetail({
         <BackLink goal={!!goal} />
         <PageHeader title={title}>
           {goal
-            ? "Where do you want to buy, and how big? Once the app knows, it can price the apartment from listings nearby."
-            : "Where is it? Once the app knows the location and size of the plot, it can price it from comparable plots nearby."}
+            ? say("Where do you want to buy, and how big? Once the app knows, it can price the apartment from listings nearby.", "Where’s the new headquarters, and how big? Once the app knows, listings nearby can price the apartment.")
+            : say("Where is it? Once the app knows the location and size of the plot, it can price it from comparable plots nearby.", "X marks the spot, but where is it? Once the app knows the location and size of the plot, comparable plots nearby can price it.")}
         </PageHeader>
         <section className="card-surface panel-body">
           <PropertyForm holding={holding.name} />
@@ -270,8 +271,8 @@ export function RealEstateDetail({
         <PanelHead
           title="Prediction"
           info={goal
-            ? "The weighted median ₫/m² of the apartment listings you added × the area you want. Asking prices are discounted, as for land. The range is the comps' middle half."
-            : "The weighted median ₫/m² of nearby comps × your area, shrunk toward what you paid while the evidence is thin. The range is the comps' middle half. Net worth only moves when you book a value."}
+            ? say("The weighted median ₫/m² of the apartment listings you added × the area you want. Asking prices are discounted, as for land. The range is the comps' middle half.", "The case file: the weighted median ₫/m² of the apartment listings you added × the area you want. Asking prices get a discount, as for land. The range is the middle half of the comps.")
+            : say("The weighted median ₫/m² of nearby comps × your area, shrunk toward what you paid while the evidence is thin. The range is the comps' middle half. Net worth only moves when you book a value.", "The case file: the weighted median ₫/m² of nearby comps × your area. While the evidence is thin, it’s pulled toward what you paid. The range is the middle half of the comps. Net worth only moves when you book a value.")}
         />
         <p className="text-body-sm text-muted-foreground">{basisLine(v, property, anchor, index.length > 0)}</p>
         <div className="grid gap-4 md:grid-cols-[280px_minmax(0,1fr)] md:items-start">
@@ -280,8 +281,9 @@ export function RealEstateDetail({
             <div className="text-body-sm font-semibold">Carrying the most weight</div>
             {used.length === 0 ? (
               <p className="text-body-sm text-muted-foreground">
-                No comps count yet. Use <span className="font-semibold text-foreground">Find listings nearby</span>,
-                or add a plot with the same land use yourself.
+                {say("No comps count yet.", "No witnesses yet.")} Use{" "}
+                <span className="font-semibold text-foreground">Find listings nearby</span>, or add a plot with
+                the same land use yourself.
               </p>
             ) : (
               <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -311,14 +313,17 @@ export function RealEstateDetail({
       <section className="flex flex-col gap-3 overflow-hidden card-surface panel-body">
         <PanelHead
           title={`Comps · ${rows.length}`}
-          info={`Every comp you added to this plot counts, with the share of the estimate it carries: nearer, fresher and more alike count more — one ${property.radius_km} km out counts half as much as one next door. Comps aren't shared between plots. ₫/m² is as counted: asking prices discounted, old comps carried forward by the area index. Only a different land use keeps a comp out.`}
+          info={say(
+            `Every comp you added to this plot counts, with the share of the estimate it carries: nearer, fresher and more alike count more — one ${property.radius_km} km out counts half as much as one next door. Comps aren't shared between plots. ₫/m² is as counted: asking prices discounted, old comps carried forward by the area index. Only a different land use keeps a comp out.`,
+            `Every comp you added to this plot is a witness, and the share shows how much each one is believed. Nearer, fresher and more alike count more: one ${property.radius_km} km out counts half as much as one next door. Plots don’t share witnesses. ₫/m² is as counted: asking prices discounted, old comps carried forward by the area index. Only a different land use keeps a comp out.`,
+          )}
         />
         <DataTable
           columns={compColumns}
           data={rows}
           initialSorting={[{ id: "weight", desc: true }]}
           pageSize={rows.length > 20 ? 20 : undefined}
-          emptyMessage="No comps for this plot yet."
+          emptyMessage={say("No comps for this plot yet.", "No witnesses for this plot yet.")}
           storageKey="real-estate-plot-comps"
         />
       </section>
