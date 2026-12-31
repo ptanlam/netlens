@@ -112,7 +112,9 @@ export function NetWorthPanel({
 
   return (
     <section className="@container flex flex-col gap-6 rounded-3xl bg-hero p-6 text-hero-foreground sm:gap-8 sm:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Tall enough for the badge from the start (it wraps under the title on a phone), so
+          the panel doesn't grow when the history lands. */}
+      <div className="flex min-h-[59px] flex-wrap content-start items-center justify-between gap-3 @md:min-h-7">
         <div className="flex items-center gap-2">
           <span className="text-body font-semibold">Net worth</span>
           <IconTooltip label={`How this is built: ${formula}. Priced from the latest close each feed has settled.`}>

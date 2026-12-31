@@ -60,6 +60,9 @@ function draw(values: number[], at: number) {
  * city, one building per sampled day. Move across it (or drag the slider) and Captain Oink
  * flies to that day, whose own figure and parts replace today's. This stands in for both the
  * net-worth panel and the "Net worth over time" chart, and draws the same points as the chart.
+ *
+ * The panel keeps one height, so the page below never moves: what only today has (or only a
+ * loaded history has) turns `invisible` rather than leaving.
  */
 export function Skyline({
   points,
@@ -68,6 +71,7 @@ export function Skyline({
   todayDelta,
   todayFrom,
   landDelta,
+  loading,
   message,
 }: {
   points: NetWorthDay[];
@@ -78,6 +82,8 @@ export function Skyline({
   todayFrom: string | null;
   /** What land at its estimate would add; 0 for none. */
   landDelta: number;
+  /** The history is on its way, so its room is kept. */
+  loading: boolean;
   /** In place of the city while there's no history to draw. */
   message: string | null;
 }) {
@@ -93,7 +99,11 @@ export function Skyline({
   const isToday = at === last;
   const day = days[at];
   const shown = isToday || !day ? net : day.v;
-  const parts = isToday || !day ? todayParts : day.parts;
+  // Every day lists the same parts and sizes its figure for the longest one.
+  const labels = [todayParts, ...points.map((p) => p.parts)].reduce((a, b) => (b.length > a.length ? b : a)).map((p) => p.label);
+  const dayParts = isToday || !day ? todayParts : day.parts;
+  const parts = labels.map((label) => ({ label, value: dayParts.find((p) => p.label === label)?.value ?? 0 }));
+  const chars = React.useMemo(() => Math.max(...[net, ...points.map((p) => p.v)].map((v) => fmtVND(v).length)), [net, points]);
   const fell = isToday ? (todayDelta ?? 0) < 0 : at > 0 && day.v < days[at - 1].v;
   // Clear of the buildings under him, not just his own.
   const altitude = city ? Math.max(...city.heights.slice(Math.max(0, at - 3), at + 4)) + 10 : LOW;
@@ -108,11 +118,11 @@ export function Skyline({
     <section aria-label="Net worth" className="@container comic-frame overflow-hidden">
       <div className="comic-rays relative">
         <div className="relative flex flex-wrap items-start justify-between gap-3 p-4 sm:px-7 sm:pt-5">
-          <h2 className="comic-caption bg-white">
+          <h2 className="comic-caption bg-white whitespace-nowrap @max-[340px]:text-body-sm!">
             Net worth. {isToday || !day ? "Today" : fmtDay(day.date)}
           </h2>
-          {city && (
-            <div className="flex gap-1.5" role="group" aria-label="How far back">
+          {(city || loading) && (
+            <div className={cn("flex gap-1.5", !city && "invisible")} role="group" aria-label="How far back">
               {RANGES.map((r) => (
                 <button
                   key={r.label}
@@ -132,12 +142,12 @@ export function Skyline({
         </div>
 
         <div className="relative px-5 pt-1 pb-2 sm:px-8">
-          <div data-amount className="comic-figure" style={{ "--chars": fmtVND(shown).length } as React.CSSProperties}>
+          <div data-amount className="comic-figure" style={{ "--chars": chars } as React.CSSProperties}>
             {fmtVND(shown)}
           </div>
         </div>
-        {landDelta !== 0 && isToday && (
-          <div className="relative px-4 pt-2 sm:px-7">
+        {landDelta !== 0 && (
+          <div className={cn("relative px-4 pt-2 sm:px-7", !isToday && "invisible")}>
             <Link href="/real-estate" className="comic-caption inline-block bg-white underline-offset-2 hover:underline">
               Predicted <Amt className="font-semibold">{fmtVND(net + landDelta)}</Amt> with land at its estimate
             </Link>
@@ -186,7 +196,7 @@ export function Skyline({
             </div>
           </div>
         ) : (
-          <div className="relative grid min-h-56 place-items-center gap-3 p-6 text-center">
+          <div className="relative grid place-items-center gap-3 p-6 text-center" style={{ minHeight: H }}>
             <CaptainOink width={196} worried={fell} />
             {message && <p className="comic-caption bg-white">{message}</p>}
           </div>
@@ -194,28 +204,28 @@ export function Skyline({
       </div>
 
       <div className="border-t-4 border-(--comic-line) bg-card px-4 pt-1 pb-5 sm:px-6">
-        {city && (
-          <>
+        {(city || loading) && (
+          <div className={cn(!city && "invisible")}>
             <input
               type="range"
               min={0}
-              max={last}
-              value={at}
+              max={Math.max(0, last)}
+              value={Math.max(0, at)}
               onChange={(e) => pick(Number(e.target.value))}
               aria-label="Fly to a day"
-              aria-valuetext={isToday ? "Today" : fmtDay(day.date)}
+              aria-valuetext={isToday || !day ? "Today" : fmtDay(day.date)}
               className="comic-slider"
             />
             <div className="flex justify-between gap-3 text-body-sm">
-              <span>{fmtDay(days[0].date)}</span>
-              <span>{fmtDay(days[last].date)}</span>
+              <span>{day ? fmtDay(days[0].date) : "\u00a0"}</span>
+              <span>{day && fmtDay(days[last].date)}</span>
             </div>
-          </>
+          </div>
         )}
         {/* The burst needs the wide sky, so a narrow panel says the move here. */}
-        {isToday && todayDelta != null && todayDelta !== 0 && (
-          <p className={cn("mt-3 text-body font-semibold @3xl:hidden", fell ? "text-destructive" : "text-accent-brand")}>
-            <Amt>{fell ? "−" : "+"}{fmtVND(Math.abs(todayDelta))}</Amt>{" "}
+        {(loading || (todayDelta != null && todayDelta !== 0)) && (
+          <p className={cn("mt-3 text-body font-semibold @3xl:hidden", (loading || !isToday) && "invisible", fell ? "text-destructive" : "text-accent-brand")}>
+            <Amt>{fell ? "−" : "+"}{fmtVND(Math.abs(todayDelta ?? 0))}</Amt>{" "}
             {todayFrom ? `since ${fmtDay(todayFrom)}` : "today"}
           </p>
         )}

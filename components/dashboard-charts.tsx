@@ -330,6 +330,7 @@ function ComicBody({
         todayDelta,
         todayFrom,
         landDelta,
+        loading: !history.series && !error,
         message: error
           ? `Couldn't load history: ${error}`
           : history.series ? "The city starts the day after your first record." : "Loading the city...",
