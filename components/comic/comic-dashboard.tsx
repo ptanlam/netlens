@@ -168,7 +168,7 @@ function Goals({ goals }: { goals: GoalView[] }) {
               <span className="flex w-24 shrink-0 justify-center"><GoalArt goal={goal} proj={proj} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span className="comic-lettering min-w-0 truncate text-body-lg group-hover:underline">{goal.name}</span>
+                  <span className="comic-lettering min-w-0 text-body-lg group-hover:underline">{goal.name}</span>
                   <span className="text-body-sm">{pct}%, {STATUS_LABELS[proj.status].toLowerCase()}</span>
                 </span>
                 <span className="block h-5 border-[3px] border-(--comic-line) bg-card">

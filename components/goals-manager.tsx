@@ -296,7 +296,7 @@ function LinkedDeposits({ deposits }: { deposits: Saving[] }) {
           key={s.id}
           className="flex items-center justify-between gap-3 border-b border-divider py-1.5 last:border-b-0"
         >
-          <span className="min-w-0 truncate font-mono text-caption text-muted-foreground">
+          <span className="min-w-0 font-mono text-caption text-muted-foreground">
             {s.bank ?? "Deposit"}
             <span className="text-faint">
               {" · "}
@@ -341,7 +341,7 @@ function LinkedHoldings({ holdings }: { holdings: FundHolding[] }) {
           key={h.name}
           className="flex items-center justify-between gap-3 border-b border-divider py-1.5 last:border-b-0"
         >
-          <span className="min-w-0 truncate font-mono text-caption text-muted-foreground">
+          <span className="min-w-0 font-mono text-caption text-muted-foreground">
             {h.name}
             <span className="text-faint">
               {" · "}
@@ -477,7 +477,7 @@ function FundPanel({
               key={c.id}
               className="flex items-center justify-between gap-3 border-b border-divider py-1.5 last:border-b-0"
             >
-              <span className="min-w-0 truncate font-mono text-caption text-muted-foreground">
+              <span className="min-w-0 font-mono text-caption text-muted-foreground">
                 {c.date}
                 {c.note && <span className="text-faint"> · {c.note}</span>}
               </span>

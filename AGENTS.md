@@ -454,7 +454,11 @@ bright colour in one and a violet night in the other.
 - **Three faces, each with a job.** Bangers letters anything short that names a thing: titles, nav,
   buttons, tabs, table heads, tags, tile labels. Shantell Sans is the words, in capitals inside a scene's
   balloon and a caption. Grandstander is every figure (`--font-mono`), never light, and 900 italic for
-  the one figure a tile is about; it has its own face because a 7 in Bangers reads as a 1.
+  the one figure a tile is about; it has its own face because a 7 in Bangers reads as a 1. In a table a
+  column's figure is 800 italic, as tall as the words beside it (`--comic-cell-figure`).
+- **Nothing in a table is cut off.** Names and second lines wrap (`whitespace-normal`, not `truncate`), and a
+  column is sized for its longest tag or nine digits in this look, whose type is the wider one. The
+  widths of a table add up to at most 1084px, what a 1440px screen has.
 - **A headline figure** (a tile's or panel's main one) is a solid bright colour over a hard shadow,
   by CSS alone (`--comic-headline`, `--comic-gain`, `--comic-loss`). Never white by day, and never animated.
 - **Colour**: dotted sky-blue paper under a yellow masthead by day, violet by night. Summary tiles

@@ -283,7 +283,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "name",
     header: "Subscription",
     accessorFn: (r) => r.sub.name,
-    size: 180,
+    size: 195,
     meta: { phone: 152 },
     cell: ({ row }) => {
       const s = row.original.sub;
@@ -291,8 +291,8 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
         <div className="flex items-center gap-2.5">
           <EntityAvatar name={s.name} color={CATEGORY_COLORS[s.category]} />
           <div className="min-w-0">
-            <div className="truncate font-semibold">{s.name}</div>
-            <div className="truncate text-caption text-muted-foreground">
+            <div className="whitespace-normal font-semibold">{s.name}</div>
+            <div className="whitespace-normal text-caption text-muted-foreground">
               <Amt>{fmtVND(s.amount)}</Amt> / {BILLING_CYCLE_UNITS[s.cycle]}
               {s.payment_method ? ` · ${s.payment_method}` : ""}
             </div>
@@ -320,9 +320,10 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
       const r = row.original;
       if (r.cancelled)
         return (
-          <span className="text-muted-foreground tabular-nums">
-            Cancelled {r.sub.cancelled_date}
-          </span>
+          <div className="text-muted-foreground">
+            <div className="tabular-nums">{r.sub.cancelled_date}</div>
+            <div className="text-caption">cancelled</div>
+          </div>
         );
       return (
         <div>
@@ -338,7 +339,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "monthly",
     header: "Per month",
     accessorFn: (r) => r.monthly,
-    size: 130,
+    size: 138,
     meta: { align: "right", phone: 128 },
     cell: ({ row }) => (
       // A cancelled plan costs nothing from here on, so it loses the emphasis — the figure
@@ -358,7 +359,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
     id: "yearly",
     header: "Per year",
     accessorFn: (r) => r.yearly,
-    size: 125,
+    size: 140,
     meta: { align: "right", phone: false },
     cell: ({ row }) => (
       <span data-amount className="font-mono tabular-nums text-muted-foreground">

@@ -157,7 +157,7 @@ export function GoalStrip({ goals }: { goals: GoalView[] }) {
               {/* The rank you set on /goals — the rail is ordered by it, so showing the
                   number is what makes that order legible rather than arbitrary. */}
               <span className="shrink-0 font-mono text-caption text-faint tabular-nums">{i + 1}</span>
-              <span className="truncate text-body font-semibold">{goal.name}</span>
+              <span className="min-w-0 text-body font-semibold">{goal.name}</span>
               {/* First thing to go when the row gets tight: the bar below already carries
                   this goal's metric as its colour, so the tag is the redundant copy. */}
               <GoalMetricTag metric={goal.metric} className="hidden @3xl:inline-flex" />

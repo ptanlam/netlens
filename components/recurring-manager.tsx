@@ -468,7 +468,7 @@ function RuleCell({ rule, deposits }: { rule: RecurringRule; deposits: DepositOp
   const ended = endedReason(rule, deposits);
   return (
     <div className="min-w-0">
-      <div className="flex min-w-0 items-center gap-2 font-semibold">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
         {/* Armed or not, at a glance: an active rule's dot rings, a paused one's is still
             and grey. Keyed on the state so resuming starts the ring from its first beat. */}
         <span
@@ -479,9 +479,8 @@ function RuleCell({ rule, deposits }: { rule: RecurringRule; deposits: DepositOp
             rule.active ? "animate-live-ring bg-accent-brand" : "bg-disabled-foreground",
           )}
         />
-        {/* The name keeps its width; the badges beside it are what get clipped. */}
-        <span className="max-w-full shrink-0 truncate">{ruleTarget(rule, deposits)}</span>
-        <span className="flex min-w-0 gap-1 overflow-hidden">
+        <span className="min-w-0 whitespace-normal">{ruleTarget(rule, deposits)}</span>
+        <span className="flex flex-wrap gap-1">
           {!rule.active && <Badge variant="secondary">paused</Badge>}
           {ended && <Badge variant="warning">{ended}</Badge>}
         </span>
@@ -585,7 +584,7 @@ function ruleColumns(
       id: "rule",
       header: "Rule",
       accessorFn: (r) => ruleTarget(r.rule, deposits),
-      size: 240,
+      size: 200,
       // Phone: just this and the actions (~300px between them); per month rides in the cell.
       meta: { phone: 180 },
       cell: ({ row }) => <RuleCell rule={row.original.rule} deposits={deposits} />,
@@ -636,7 +635,7 @@ function ruleColumns(
       id: "since",
       header: "Since",
       accessorFn: (r) => r.rule.start_date,
-      size: 120,
+      size: 126,
       meta: { phone: false },
       cell: ({ getValue }) => <span className="tabular-nums">{getValue() as string}</span>,
     },

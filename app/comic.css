@@ -80,6 +80,7 @@ html[data-look="comic"] {
   --text-display-xs: 30px;
   --text-display-xs--line-height: 36px;
   --text-display-xs--letter-spacing: 0;
+  --comic-cell-figure: 15px; /* a table column's own figure */
   --text-field: 15.5px;
   --text-field--line-height: 22px;
 }
@@ -141,6 +142,7 @@ html.dark[data-look="comic"] {
     --text-body-lg--line-height: 27px;
     --text-display-xs: 25px;
     --text-display-xs--line-height: 31px;
+    --comic-cell-figure: 13px; /* nine digits fill a phone's column */
   }
 }
 
@@ -219,14 +221,26 @@ html[data-look="comic"] {
   /* The lettering leans out of its box, and a truncating label would clip the last letter. */
   a:has(> [data-nav-disc]) > .truncate,
   [data-slot="table-head"] .truncate,
-  .truncate.text-body-lg.font-semibold:not(.font-mono, .tabular-nums, [data-amount]),
   [data-rail-wordmark] {
     padding-right: 0.18em;
   }
   /* The second line of a table cell has a column to fit in. */
-  [data-slot="table-cell"] .text-caption {
-    font-size: 11.5px;
+  [data-slot="table-cell"] .text-caption:not(.group\/badge) {
+    font-size: 12px;
     letter-spacing: -0.02em;
+  }
+  /* Figures in a table stand as tall as the words beside them, and a column's own figure
+     leans like the lettering of its head. Transactions marks its figures as captions, so a
+     figure straight in the cell counts too. */
+  [data-slot="table-cell"] :is(.font-mono, .tabular-nums, [data-amount]) {
+    font-size-adjust: 0.62;
+    &:not(.text-caption, .text-caption *),
+    [data-slot="table-cell"] > & {
+      font-size: var(--comic-cell-figure);
+      letter-spacing: 0;
+      font-weight: 800;
+      font-style: italic;
+    }
   }
   /* A balloon is all capitals, so its figures stand as tall as they do. */
   .comic-speech[data-tail="left"] [data-amount],

@@ -89,7 +89,7 @@ function ChargeRow({ charge, before }: { charge: CardCharge; before: boolean }) 
       <span data-amount className="shrink-0 font-mono font-semibold tabular-nums">
         {fmtVND(charge.amount)}
       </span>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground">
+      <span className="min-w-0 flex-1 text-muted-foreground">
         {catLabel(charge.category)}
         {charge.note ? ` · ${charge.note}` : ""}
         {before ? " · in opening balance" : ""}
@@ -231,7 +231,7 @@ function CardLine({ card, today }: { card: UsageCard; today: string }) {
     <div className="grid grid-cols-2 gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center lg:gap-6">
       <div className="col-span-2 min-w-0 lg:col-span-1">
         <div className="flex items-center justify-between gap-3">
-          <div className="truncate text-body font-semibold">{debt.lender ?? "Credit card"}</div>
+          <div className="min-w-0 text-body font-semibold">{debt.lender ?? "Credit card"}</div>
           <div className="lg:hidden">
             <ChargesDialog debt={debt} charges={charges} owed={owed} today={today} />
           </div>

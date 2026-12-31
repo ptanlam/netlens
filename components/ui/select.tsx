@@ -89,7 +89,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
-          className={cn("relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl floating-menu p-1 text-popover-foreground data-[align-trigger=true]:animate-none", className )}
+          className={cn("relative isolate z-50 max-h-(--available-height) w-max max-w-(--available-width) min-w-[max(--spacing(36),var(--anchor-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl floating-menu p-1 text-popover-foreground data-[align-trigger=true]:animate-none", className )}
           {...props}
         >
           <SelectScrollUpButton />

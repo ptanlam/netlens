@@ -656,7 +656,7 @@ export function ForecastView({
                           className="size-[9px] shrink-0 translate-y-[-1px] rounded-[2px]"
                           style={{ background: KIND_COLOR[e.kind] }}
                         />
-                        <span className="truncate text-body-sm">{e.label}</span>
+                        <span className="min-w-0 text-body-sm">{e.label}</span>
                         {/* The kind is spelled out from `sm` only. On a phone the row has
                             just enough width for the name and the amount, and the swatch
                             already says which kind it is. */}

@@ -289,7 +289,7 @@ function PaymentRow({ payment }: { payment: DebtPayment }) {
       <span data-amount className="font-mono font-semibold tabular-nums text-accent-brand">
         −{fmtVND(payment.amount)}
       </span>
-      <span className="flex-1 truncate text-muted-foreground">{payment.note}</span>
+      <span className="min-w-0 flex-1 text-muted-foreground">{payment.note}</span>
       <IconTooltip label="Edit payment">
         <Button
           variant="ghost"
@@ -509,14 +509,14 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "debt",
     header: "Debt",
     enableSorting: false,
-    size: 170,
+    size: 160,
     meta: { phone: 150 },
     cell: ({ row }) => {
       const d = row.original.debt;
       return (
         <div>
-          <div className="truncate font-semibold">{d.lender ?? "Loan"}</div>
-          <div className="truncate text-caption text-muted-foreground">
+          <div className="whitespace-normal font-semibold">{d.lender ?? "Loan"}</div>
+          <div className="whitespace-normal text-caption text-muted-foreground">
             <Amt>{fmtVND(d.principal)}</Amt> · {row.original.isCredit ? `since ${d.start_date}` : `${d.term_months}mo`}
             {/* The Rate column gives way on a phone; the list is sorted by it, so it stays. */}
             <span className="sm:hidden"> · {d.rate}%</span>
@@ -529,7 +529,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "rate",
     header: "Rate",
     accessorFn: (r) => r.debt.rate,
-    size: 100,
+    size: 88,
     meta: { align: "right", phone: false },
     cell: ({ row }) => <span className="font-mono tabular-nums">{row.original.debt.rate}%</span>,
   },
@@ -537,7 +537,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "kind",
     header: "Type",
     enableSorting: false,
-    size: 100,
+    size: 114,
     meta: { phone: false },
     cell: ({ row }) => typeBadge(row.original.debt),
   },
@@ -545,7 +545,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "due",
     header: "Due date",
     accessorFn: (r) => r.maturityMs,
-    size: 130,
+    size: 126,
     meta: { phone: false },
     cell: ({ row }) =>
       row.original.isCredit ? (
@@ -558,7 +558,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "owed",
     header: "Owed",
     accessorFn: (r) => r.owed,
-    size: 150,
+    size: 140,
     meta: { align: "right", phone: 130 },
     cell: ({ row }) => (
       // Nothing outstanding isn't a liability, so it loses the red.
@@ -574,7 +574,7 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "paid",
     header: "Paid",
     accessorFn: (r) => r.paid,
-    size: 120,
+    size: 140,
     meta: { align: "right", phone: false },
     cell: ({ row }) => (
       <span data-amount={row.original.paid ? true : undefined} className="font-mono tabular-nums text-muted-foreground">
@@ -586,11 +586,11 @@ const columns: ColumnDef<DebtRow>[] = [
     id: "note",
     header: "Note",
     enableSorting: false,
-    // Narrow: a note is a glance, and the width went to the bulk-select checkboxes.
-    size: 86,
+    // Narrow, so a note wraps. A longer word than the column breaks instead of being cut.
+    size: 120,
     meta: { phone: false },
     cell: ({ row }) => (
-      <span className="block truncate text-body-sm text-muted-foreground">
+      <span className="block text-body-sm wrap-anywhere whitespace-normal text-muted-foreground">
         {row.original.debt.note}
       </span>
     ),

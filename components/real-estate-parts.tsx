@@ -465,7 +465,7 @@ export function FindListingsDialog({ property }: { property: Property }) {
                       aria-label={l.title}
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-body-sm">{l.title}</div>
+                      <div className="text-body-sm">{l.title}</div>
                       <div className="text-caption text-muted-foreground tabular-nums">
                         {fmtKm(l.distanceKm)} · {l.place || fmtLatLng(l)} · {l.date}
                       </div>

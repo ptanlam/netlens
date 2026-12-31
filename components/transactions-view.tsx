@@ -199,7 +199,7 @@ export function TransactionsView({
       {
         accessorKey: "date",
         header: "Date",
-        size: 110,
+        size: 120,
         meta: { phone: false },
         cell: ({ row }) => (
           <span className="font-mono text-caption text-muted-foreground tabular-nums">{row.original.date}</span>
@@ -208,8 +208,8 @@ export function TransactionsView({
       {
         accessorKey: "instrument",
         header: "Holding",
-        size: 250,
-        meta: { phone: 112 },
+        size: 216,
+        meta: { phone: 106 },
         cell: ({ row }) => {
           const kind = txKind(row.original);
           return (
@@ -223,9 +223,9 @@ export function TransactionsView({
                 />
               </span>
               <div className="min-w-0">
-                <div className="truncate text-body-sm font-semibold">{row.original.instrument}</div>
+                <div className="whitespace-normal text-body-sm font-semibold">{row.original.instrument}</div>
                 {/* On a phone the Date and Type columns give way, so their gist rides here. */}
-                <div className="truncate font-mono text-caption text-muted-foreground tabular-nums sm:hidden">
+                <div className="whitespace-normal font-mono text-caption text-muted-foreground tabular-nums sm:hidden">
                   {row.original.date}
                   {kind !== "buy" && <span className="font-sans text-accent-brand"> · {TX_KIND_LABEL[kind]}</span>}
                 </div>
@@ -237,7 +237,8 @@ export function TransactionsView({
       {
         id: "type",
         header: "Type",
-        size: 90,
+        // Wide enough for the longest tag, "Units adjustment".
+        size: 156,
         meta: { phone: false },
         enableSorting: false,
         cell: ({ row }) => {
@@ -283,7 +284,7 @@ export function TransactionsView({
         accessorKey: "amount",
         header: "Amount",
         size: 160,
-        meta: { align: "right", phone: 108 },
+        meta: { align: "right", phone: 118 },
         cell: ({ row }) => (
           <span data-amount className="font-mono text-caption tabular-nums">{fmtVND(row.original.amount)}</span>
         ),

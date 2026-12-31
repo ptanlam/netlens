@@ -140,7 +140,7 @@ function HoldingRow({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <EntityAvatar name={inst.name} color={typeColor(inst.asset_type)} logo={instrumentLogo(inst)} />
-              <span className="truncate text-body-sm font-semibold">{inst.name}</span>
+              <span className="text-body-sm font-semibold">{inst.name}</span>
               {/* The group heading above already names the type; a phone has no room to repeat it. */}
               <Badge variant="tag" className="max-sm:hidden">{inst.asset_type}</Badge>
               {estate && (
@@ -380,7 +380,7 @@ export function InvestmentManager({
               <div className="flex items-center justify-between gap-3 px-1 pb-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span className="size-[9px] shrink-0 rounded-[2px]" style={{ background: typeColor(group.type) }} />
-                  <span className="truncate text-body-sm font-semibold">{group.type}</span>
+                  <span className="text-body-sm font-semibold">{group.type}</span>
                   <span className="shrink-0 text-caption text-faint max-sm:hidden">
                     {group.holdings.length} holding{group.holdings.length === 1 ? "" : "s"}
                   </span>

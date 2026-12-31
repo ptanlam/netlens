@@ -373,7 +373,7 @@ function MovementRow({ movement, pending, onDelete }: { movement: SavingMovement
       <span data-amount className={cn("font-mono font-semibold tabular-nums", out ? "text-destructive" : "text-accent-brand")}>
         {out ? "−" : "+"}{fmtVND(Math.abs(movement.amount))}
       </span>
-      <span className="flex-1 truncate text-muted-foreground">{movement.note}</span>
+      <span className="min-w-0 flex-1 text-muted-foreground">{movement.note}</span>
       <IconTooltip label={out ? "Delete withdrawal" : "Delete top-up"}>
         <Button variant="ghost" size="icon-sm" aria-label="Delete movement" disabled={pending} onClick={onDelete}>
           <Trash2 className="size-3.5 text-destructive" />
@@ -469,10 +469,9 @@ function DepositCell({ row }: { row: SavingRow }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <EntityAvatar name={label} color="var(--chart-4)" size="sm" className="max-sm:hidden" />
       <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-1.5">
-          {/* The name keeps its width; the badges beside it are what get clipped. */}
-          <span className="max-w-full shrink-0 truncate font-semibold">{label}</span>
-          <span className="flex min-w-0 gap-1 overflow-hidden max-sm:hidden">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span className="whitespace-normal font-semibold">{label}</span>
+          <span className="flex flex-wrap gap-1 max-sm:hidden">
             {!archived && matured && <Badge variant="warning">Matured</Badge>}
             {saving.rolled_from != null && <Badge variant="tag">Rollover</Badge>}
             {!archived && saving.auto_rollover === 1 && <Badge variant="tag">Auto-renews</Badge>}
@@ -480,7 +479,7 @@ function DepositCell({ row }: { row: SavingRow }) {
             {!archived && saving.rate === 0 && <Badge variant="warning">Rate not set</Badge>}
           </span>
         </div>
-        <div className="truncate text-caption text-muted-foreground tabular-nums">
+        <div className="whitespace-normal text-caption text-muted-foreground tabular-nums">
           {saving.rate}% · {fmtTerm(saving.term_months, saving.term_unit)}
           {archived ? ` · opened ${saving.start_date}` : (
             <>
@@ -492,7 +491,7 @@ function DepositCell({ row }: { row: SavingRow }) {
           )}
         </div>
         {/* The Value column is what a phone keeps; this is how much of it is interest. */}
-        <div className="truncate text-caption text-accent-brand sm:hidden">
+        <div className="whitespace-normal text-caption text-accent-brand sm:hidden">
           <Amt>{row.interest >= 0 ? "+" : ""}{fmtVND(row.interest)}</Amt> interest
         </div>
       </div>
@@ -510,7 +509,7 @@ function earmarkColumn(funds: FundOption[]): ColumnDef<SavingRow> {
     meta: { phone: false },
     cell: ({ getValue }) => {
       const name = getValue() as string;
-      return name ? <span className="truncate">{name}</span> : <span className="text-muted-foreground">—</span>;
+      return name ? <span className="whitespace-normal">{name}</span> : <span className="text-muted-foreground">—</span>;
     },
   };
 }
@@ -582,7 +581,7 @@ function activeColumns(funds: FundOption[], all: Saving[]): ColumnDef<SavingRow>
         <div>
           <div data-amount className="font-mono font-semibold tabular-nums">{fmtVND(row.original.cur)}</div>
           {!row.original.matured && (
-            <div className="truncate text-caption text-muted-foreground max-sm:hidden">
+            <div className="whitespace-normal text-caption text-muted-foreground max-sm:hidden">
               <Amt>{fmtVND(row.original.matVal)}</Amt> at maturity
             </div>
           )}

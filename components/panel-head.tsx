@@ -35,12 +35,11 @@ export function PanelHead({
     <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5", className)}>
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className={cn(
-            "truncate",
+          className={
             tone === "title"
               ? "text-body-lg font-semibold tracking-[-0.01em]"
-              : "text-body-sm text-muted-foreground",
-          )}
+              : "text-body-sm text-muted-foreground"
+          }
         >
           {title}
         </span>

@@ -131,7 +131,7 @@ export function MarketSummaryCard({ summary, personaComplete }: { summary: Marke
               <summary className="w-fit cursor-pointer hover:text-foreground">Sources ({summary.sources.length})</summary>
               <ul className="mt-1.5 space-y-1">
                 {summary.sources.map((s) => (
-                  <li key={s.url} className="truncate">
+                  <li key={s.url}>
                     <a href={s.url} target="_blank" rel="noreferrer" className="underline hover:text-foreground">{s.title}</a>
                   </li>
                 ))}

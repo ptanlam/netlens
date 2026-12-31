@@ -43,14 +43,14 @@ const compColumns: ColumnDef<PlotComp>[] = [
       const c = row.original.comp;
       return (
         <div className="min-w-0">
-          <div className="truncate font-semibold">
+          <div className="whitespace-normal font-semibold">
             {c.source ? (
               <a href={c.source} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
                 {c.label ?? "Listing"}
               </a>
             ) : (c.label ?? "Comp")}
           </div>
-          <div className="truncate text-caption text-muted-foreground">
+          <div className="whitespace-normal text-caption text-muted-foreground">
             {c.kind === "sale" ? "Sold" : "Asking"}
             {c.delisted_on && ` · no longer listed since ${c.delisted_on}`}
             {" · "}{c.note ?? fmtLatLng(c)}
@@ -290,7 +290,7 @@ export function RealEstateDetail({
                 {used.slice(0, 5).map((s) => (
                   <li key={s.comp.id} className="flex items-center justify-between gap-3 text-body-sm">
                     <div className="min-w-0">
-                      <div className="truncate">{s.comp.label ?? fmtLatLng(s.comp)}</div>
+                      <div>{s.comp.label ?? fmtLatLng(s.comp)}</div>
                       <div className="text-caption text-muted-foreground tabular-nums">
                         {fmtKm(s.distanceKm)} · {s.comp.date} · {s.comp.kind === "sale" ? "sold" : "asking"}
                         {s.comp.access !== property.access && " · different road"}

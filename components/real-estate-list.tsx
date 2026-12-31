@@ -32,17 +32,17 @@ const columns: ColumnDef<EstateRow>[] = [
       const r = row.original;
       return (
         <div className="min-w-0">
-          <Link href={estateHref(r.name)} className="font-semibold underline-offset-2 hover:underline">
+          <Link href={estateHref(r.name)} className="whitespace-normal font-semibold underline-offset-2 hover:underline">
             {r.name}
           </Link>
-          <div className="truncate text-caption text-muted-foreground tabular-nums">
+          <div className="whitespace-normal text-caption text-muted-foreground tabular-nums">
             {r.property
               ? `${LAND_USE_LABELS[r.property.land_use]} · ${r.property.area_m2.toLocaleString("de-DE")} m²`
               : "Not placed yet"}
           </div>
           {/* The Estimate column gives way on a phone, so its midpoint rides here. */}
           {predictedMid(r) != null && (
-            <div className="truncate text-caption text-muted-foreground sm:hidden">
+            <div className="whitespace-normal text-caption text-muted-foreground sm:hidden">
               Est. <span data-amount className="font-mono tabular-nums">{fmtVND(predictedMid(r)!)}</span>
             </div>
           )}
@@ -62,7 +62,7 @@ const columns: ColumnDef<EstateRow>[] = [
     id: "estimate",
     header: "Estimate",
     accessorFn: (r) => predictedMid(r) ?? -1,
-    size: 220,
+    size: 226,
     meta: { align: "right", phone: false },
     cell: ({ row }) => {
       const r = row.original;
@@ -88,7 +88,7 @@ const columns: ColumnDef<EstateRow>[] = [
       const mid = predictedMid(r);
       return mid == null ? 0 : mid - r.booked;
     },
-    size: 140,
+    size: 155,
     meta: { align: "right", phone: false },
     cell: ({ row }) => {
       const mid = predictedMid(row.original);
@@ -105,7 +105,7 @@ const columns: ColumnDef<EstateRow>[] = [
     id: "evidence",
     header: "Evidence",
     accessorFn: (r) => r.valuation?.used ?? 0,
-    size: 170,
+    size: 155,
     meta: { phone: false },
     cell: ({ row }) => {
       const v = row.original.valuation;
