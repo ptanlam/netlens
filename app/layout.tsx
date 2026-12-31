@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Bangers, Figtree, Grandstander, Inter, Patrick_Hand } from 'next/font/google';
+import { Bangers, Figtree, Grandstander, Inter, Shantell_Sans } from 'next/font/google';
 import { cookies } from 'next/headers';
 import { Toaster } from '@/components/ui/sonner';
 import { Nav } from '@/components/nav';
@@ -54,15 +54,16 @@ const comicLettering = Bangers({
   weight: '400',
   preload: false,
 });
-const comicWords = Patrick_Hand({
+const comicWords = Shantell_Sans({
   variable: '--font-comic-words',
   subsets: ['latin', 'vietnamese'],
-  weight: '400',
+  style: ['normal', 'italic'],
   preload: false,
 });
 const comicFigures = Grandstander({
   variable: '--font-comic-figures',
   subsets: ['latin', 'vietnamese'],
+  style: ['normal', 'italic'],
   preload: false,
 });
 

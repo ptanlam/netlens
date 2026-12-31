@@ -42,7 +42,7 @@ export function PageHeader({
           {title}
         </h1>
         {children && (
-          <div className="mt-3 max-w-[760px] text-body-sm text-muted-foreground">
+          <div data-page-intro className="mt-3 max-w-[760px] text-body-sm text-muted-foreground">
             {children}
           </div>
         )}

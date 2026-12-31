@@ -447,7 +447,10 @@ bright colour in one and a violet night in the other.
 - **Every page** is restyled by `app/comic.css` alone, which swaps tokens and a few shared
   shapes under `html[data-look="comic"]`. Don't branch on the look in a
   component for that; the charts, the P&L calendar and the opening scenes are the exceptions (below).
-  Figures use their own font there (`--font-mono`), because a 7 in the lettering reads as a 1.
+- **Three faces, each with a job.** Bangers letters anything short that names a thing: titles, nav,
+  buttons, tabs, table heads, tags, tile labels. Shantell Sans is the words, in capitals inside a scene's
+  balloon and a caption. Grandstander is every figure (`--font-mono`), never light, and 900 italic for
+  the one figure a tile is about; it has its own face because a 7 in Bangers reads as a 1.
 - **Colour**: dotted sky-blue paper under a yellow masthead by day, violet by night. Summary tiles
   (`data-stat-tile`) take turns through the `--comic-*` tints, nav icons are coloured per section
   (`data-nav-disc`), and a tag or letter tile with its own colour carries `data-tinted` + `--tint`.

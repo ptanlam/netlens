@@ -64,7 +64,7 @@ export function ComicDashboard({
             <div>
               <div
                 data-amount={!s.unmask || undefined}
-                className={cn("text-display-xs font-black whitespace-nowrap", s.tone === "gain" && "text-accent-brand", s.tone === "loss" && "text-destructive")}
+                className={cn("comic-kpi text-display-xs font-black whitespace-nowrap", s.tone === "gain" && "text-accent-brand", s.tone === "loss" && "text-destructive")}
               >
                 {s.value}
               </div>

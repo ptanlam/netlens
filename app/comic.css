@@ -64,19 +64,18 @@ html[data-look="comic"] {
   --card-edge: var(--comic-line);
   --divider: rgb(14 15 12 / 0.35);
 
-  /* The handwriting runs small for its size, so every step goes up. */
-  --text-caption: 14px;
+  --text-caption: 13px;
   --text-caption--line-height: 18px;
-  --text-body-sm: 17px;
-  --text-body-sm--line-height: 22px;
-  --text-body: 19px;
-  --text-body--line-height: 25px;
+  --text-body-sm: 15px;
+  --text-body-sm--line-height: 21px;
+  --text-body: 16.5px;
+  --text-body--line-height: 24px;
   --text-body-lg: 25px;
   --text-body-lg--line-height: 30px;
   --text-display-xs: 30px;
   --text-display-xs--line-height: 36px;
   --text-display-xs--letter-spacing: 0;
-  --text-field: 17px;
+  --text-field: 15.5px;
   --text-field--line-height: 22px;
 }
 
@@ -122,12 +121,12 @@ html.dark[data-look="comic"] {
 
 @media (width < 40rem) {
   html[data-look="comic"] {
-    --text-caption: 13px;
+    --text-caption: 12px;
     --text-caption--line-height: 17px;
-    --text-body-sm: 16px;
-    --text-body-sm--line-height: 21px;
-    --text-body: 17px;
-    --text-body--line-height: 23px;
+    --text-body-sm: 14px;
+    --text-body-sm--line-height: 20px;
+    --text-body: 15.5px;
+    --text-body--line-height: 22px;
     --text-body-lg: 22px;
     --text-body-lg--line-height: 27px;
     --text-display-xs: 25px;
@@ -137,7 +136,8 @@ html.dark[data-look="comic"] {
 
 html[data-look="comic"] {
   body {
-    font-size: 17px;
+    font-size: 15.5px;
+    font-weight: 500;
     background-image: radial-gradient(circle, var(--comic-paper-dot) 30%, transparent 34%);
     background-size: 13px 13px;
   }
@@ -148,7 +148,73 @@ html[data-look="comic"] {
   [data-amount] {
     font-family: var(--font-comic-figures), sans-serif;
     letter-spacing: 0;
-    font-size-adjust: 0.44;
+    font-size-adjust: 0.52;
+    font-weight: 700;
+    /* Fixed-width digits space a 1 out like a typewriter. */
+    font-variant-numeric: normal;
+  }
+  :is(.font-mono, .tabular-nums, [data-amount]).text-caption {
+    font-weight: 600;
+  }
+  /* The one figure a tile or panel is about: as heavy and as slanted as the titles. */
+  :is(.font-mono, .tabular-nums, [data-amount]):is(.text-body-lg, .text-display-xs, .text-\[34px\], .summary-figure) {
+    font-weight: 900;
+    font-style: italic;
+  }
+  .font-semibold:not(.font-mono, .tabular-nums, [data-amount]) {
+    font-weight: 700;
+  }
+  /* The small print of the page is lettered like its titles: where you are, what a column or
+     a tile is, which tab is on. */
+  a:has(> [data-nav-disc]),
+  [data-rail-group-label],
+  [data-slot="table-head"],
+  [data-stat-tile] > :first-child,
+  .bg-pane.rounded-full.p-1 > button,
+  .group\/badge,
+  .text-display-xs.font-semibold:not(.font-mono, .tabular-nums, [data-amount]) {
+    font-family: var(--font-comic-lettering);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+  }
+  a:has(> [data-nav-disc]) {
+    font-size: 21px;
+  }
+  /* The lettering leans out of its box, and a truncating label would clip the last letter. */
+  a:has(> [data-nav-disc]) > .truncate,
+  [data-slot="table-head"] .truncate,
+  [data-rail-wordmark] {
+    padding-right: 0.18em;
+  }
+  /* The second line of a table cell has a column to fit in. */
+  [data-slot="table-cell"] .text-caption {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
+  /* A balloon is all capitals, so its figures stand as tall as they do. */
+  .comic-speech[data-tail="left"] [data-amount],
+  .comic-caption [data-amount] {
+    font-size-adjust: none;
+    font-size: 1.06em;
+    font-weight: 800;
+  }
+  [data-rail-group-label],
+  [data-slot="table-head"],
+  .group\/badge {
+    font-size: 15px;
+  }
+  [data-stat-tile] > :first-child,
+  .bg-pane.rounded-full.p-1 > button {
+    font-size: 17px;
+  }
+  /* A page's intro is the narrator's box. */
+  [data-page-intro] {
+    width: fit-content;
+    text-wrap: balance;
+    padding: 8px 14px;
+    border: 3px solid var(--comic-line);
+    background: var(--card);
+    color: var(--foreground);
   }
   .font-display {
     font-weight: 400;
@@ -183,6 +249,13 @@ html[data-look="comic"] {
     font-weight: 400;
     font-size: 1.15em;
     letter-spacing: 0.02em;
+  }
+  [data-app-header] button,
+  .group\/button:not(.bg-primary, .border-foreground) {
+    font-family: var(--font-comic-lettering);
+    font-weight: 400;
+    font-size: 1.1em;
+    letter-spacing: 0.04em;
   }
   .group\/button.bg-primary {
     color: #0e0f0c;
@@ -250,6 +323,7 @@ html[data-look="comic"] {
     background: var(--tint) !important;
     color: var(--comic-ink) !important;
     outline: 2px solid var(--comic-ink);
+    outline-offset: -2px;
   }
   [data-slot="table-header"] tr {
     background: var(--comic-yellow);
@@ -353,9 +427,10 @@ html[data-look="comic"] {
   border: 3px solid var(--comic-ink);
   background-color: #ffd11a;
   color: var(--comic-ink);
-  font-size: var(--text-body);
+  font-size: 15.5px;
   line-height: 26px;
-  font-weight: 400;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .comic-caption.bg-white {
   background-color: #fff;
@@ -420,6 +495,12 @@ html[data-look="comic"] .comic-figure {
 .comic-panel-in {
   padding: 18px 20px 20px;
 }
+/* Three to a line on an upright tablet leaves each figure about 185px. */
+@container (42rem <= width < 56rem) {
+  [data-look="comic"] .comic-kpi {
+    font-size: 24px;
+  }
+}
 @container (width >= 56rem) {
   .comic-panel,
   .comic-panel-in {
@@ -468,8 +549,11 @@ html[data-look="comic"] .comic-figure {
   background: var(--card);
   transform: rotate(45deg) skew(12deg, 12deg);
 }
-/* A scene's balloon always sits beside its speaker. */
+/* A scene's balloon always sits beside its speaker, who talks in capitals. */
 .comic-speech[data-tail="left"] {
+  font-size: 15.5px;
+  font-weight: 600;
+  text-transform: uppercase;
   padding: 14px 20px;
   border-radius: 26px;
 }
@@ -565,6 +649,7 @@ html[data-look="comic"] .comic-figure {
   font-size: 20px;
   line-height: 1;
   font-weight: 900;
+  font-style: italic;
   [data-dir="up"] > * > & {
     color: var(--accent-brand);
   }
@@ -587,9 +672,12 @@ html[data-look="comic"] .comic-figure {
 }
 @media (width < 40rem) {
   /* "Best month" is a month and a full amount in half a phone's width. */
-  .summary-figure {
+  [data-look="comic"] .summary-figure {
     font-size: 13px;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.05em;
+  }
+  [data-look="comic"] [data-stat-tile] > :first-child {
+    font-size: 15px;
   }
   .comic-day {
     border-width: 2px;
