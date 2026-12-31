@@ -740,3 +740,68 @@ html[data-look="comic"][data-mask] [data-amount]::before {
     font-size: 14px;
   }
 }
+
+/* Scrollbars, like the net-worth slider: a dotted block in an inked track. Only for a mouse: a
+   touch screen draws its own over the page, and iOS doesn't let a page restyle it. */
+@media (hover: hover) and (pointer: fine) {
+  html[data-look="comic"] {
+    &::-webkit-scrollbar,
+    ::-webkit-scrollbar {
+      width: 14px;
+      height: 14px;
+    }
+    &::-webkit-scrollbar {
+      width: 18px;
+    }
+    &::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-track {
+      background: var(--pane);
+      border: 0 solid var(--comic-line);
+    }
+    &::-webkit-scrollbar-track:vertical,
+    ::-webkit-scrollbar-track:vertical {
+      border-left-width: 3px;
+    }
+    ::-webkit-scrollbar-track:horizontal {
+      border-top-width: 3px;
+    }
+    &::-webkit-scrollbar-thumb,
+    ::-webkit-scrollbar-thumb {
+      min-height: 44px;
+      min-width: 44px;
+      border: 3px solid var(--comic-line);
+      background: radial-gradient(circle, rgb(14 15 12 / 0.45) 30%, transparent 36%) 0 0 / 5px 5px var(--comic-title);
+    }
+    &::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: #ffd11a;
+    }
+    &::-webkit-scrollbar-thumb:active,
+    ::-webkit-scrollbar-thumb:active {
+      background-color: #9fe870;
+    }
+    ::-webkit-scrollbar-corner {
+      background: var(--pane);
+    }
+    /* The rail only just overflows on a short window: a line, not a red post down the page. */
+    aside::-webkit-scrollbar {
+      width: 6px;
+    }
+    aside::-webkit-scrollbar-track {
+      border: 0;
+      background: transparent;
+    }
+    aside::-webkit-scrollbar-thumb {
+      border: 0;
+      background: var(--divider);
+    }
+  }
+  /* Firefox can only be given the two colours. Kept from the others, where setting them
+     switches the drawing above off. */
+  @supports not selector(::-webkit-scrollbar) {
+    html[data-look="comic"],
+    html[data-look="comic"] * {
+      scrollbar-color: var(--comic-title) var(--pane);
+    }
+  }
+}

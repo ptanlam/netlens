@@ -460,6 +460,8 @@ bright colour in one and a violet night in the other.
 - **Colour**: dotted sky-blue paper under a yellow masthead by day, violet by night. Summary tiles
   (`data-stat-tile`) take turns through the `--comic-*` tints, nav icons are coloured per section
   (`data-nav-disc`), and a tag or letter tile with its own colour carries `data-tinted` + `--tint`.
+- **Scrollbars** are drawn too, for a mouse only: iOS won't let a page restyle its own, and Firefox takes just
+  the colours. The side rail's stays a thin line.
 - **The dashboard** is `components/comic/comic-dashboard.tsx`, fed by `DashboardCharts` with the
   same figures. The streak, portfolio chart, calendar and market summary are the classic
   components. `skyline.tsx` replaces the net-worth panel *and* its chart, and draws the same days
