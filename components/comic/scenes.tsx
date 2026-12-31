@@ -277,3 +277,13 @@ export function RealEstateScene({ rows }: { rows: EstateRow[] }) {
     </Scene>
   );
 }
+
+export function ChatScene() {
+  return (
+    <Scene caption="The captain is listening..." tint="violet">
+      <Speaker name="Captain Oink" art={<CaptainOink width={148} />}>
+        Ask me anything about your money. I read from the ship’s own books, and I never touch a coin.
+      </Speaker>
+    </Scene>
+  );
+}

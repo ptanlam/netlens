@@ -7,6 +7,7 @@
  * The `AI` binding is passed in: a cron tick never goes through the adapter (the same reason
  * `bindD1` exists).
  */
+import { askModel } from "./ai";
 import * as db from "./db";
 import { movesSince, needsClose, parseReply, sessionClose, summaryDue, takeRefs, type MarketSummary } from "./market-summary";
 import { recentNews, type NewsItem } from "./news";
@@ -14,15 +15,6 @@ import { personaFacts } from "./persona";
 import { buildDaily } from "./pnl";
 import { commitment, streak } from "./score";
 import { txKind } from "./types";
-
-/** Open weights, and usable on the free daily allowance, which not every Workers AI model is. */
-const MODEL = "@cf/openai/gpt-oss-120b";
-
-/** The part of its reply that's read. The generated types only describe the Responses API. */
-interface ChatCompletion {
-  choices?: { message: { content: string | null }; finish_reason: string }[];
-  usage?: unknown;
-}
 
 const SYSTEM = `You write the short market news brief on a personal net-worth dashboard. Its one reader is an investor living in Vietnam.
 
@@ -117,26 +109,18 @@ async function gather() {
   };
 }
 
-async function askModel(ai: Ai, facts: unknown, news: NewsItem[]): Promise<Pick<MarketSummary, "lines" | "next" | "sources">> {
-  const reply = (await ai.run(MODEL, {
-    messages: [
-      { role: "system", content: SYSTEM },
-      {
-        role: "user",
-        content: JSON.stringify({
-          ...(facts as object),
-          news: news.map(({ title, summary, source, about, at }, i) => ({ id: i + 1, about, source, at, title, summary })),
-        }),
-      },
-    ],
-    max_tokens: 6000,
-    reasoning_effort: "medium",
-  } as never)) as unknown as ChatCompletion;
-  const choice = reply.choices?.[0];
-  console.log(`[market-summary] ${MODEL} ${JSON.stringify(reply.usage)}`);
-  if (choice?.finish_reason !== "stop") throw new Error(`The model stopped early (${choice?.finish_reason ?? "no reply"}).`);
-
-  const { text, refs } = takeRefs(choice.message.content ?? "");
+async function askForSummary(ai: Ai, facts: unknown, news: NewsItem[]): Promise<Pick<MarketSummary, "lines" | "next" | "sources">> {
+  const reply = await askModel(ai, "market-summary", [
+    { role: "system", content: SYSTEM },
+    {
+      role: "user",
+      content: JSON.stringify({
+        ...(facts as object),
+        news: news.map(({ title, summary, source, about, at }, i) => ({ id: i + 1, about, source, at, title, summary })),
+      }),
+    },
+  ], 6000);
+  const { text, refs } = takeRefs(reply);
   const parsed = parseReply(text);
   if (!parsed.lines.length) throw new Error("The model's reply was empty.");
   return { ...parsed, sources: refs.flatMap((n) => news[n - 1] ?? []).map(({ url, title, source }) => ({ url, title: `${source}: ${title}` })) };
@@ -152,7 +136,7 @@ export async function writeSummary(ai: Ai): Promise<void> {
     const { facts, since, pnl, pct, tickers } = await gather();
     const news = await recentNews(sessionClose(since), tickers);
     if (!news.length) throw new Error("No market news could be fetched.");
-    const reply = await askModel(ai, facts, news);
+    const reply = await askForSummary(ai, facts, news);
     await db.setMarketSummary({ at: new Date().toISOString(), since, pnl, pct, ...reply });
     await db.recordJob("summary", null);
   } catch (e) {

@@ -6,6 +6,8 @@ import * as db from "@/lib/db";
 import {
   refreshAll, refreshHistory, refreshRecentHistory, testPriceSource as runPriceSourceTest,
 } from "@/lib/prices";
+import { cleanChat, type ChatMessage } from "@/lib/chat";
+import { answer } from "@/lib/chat-run";
 import { cronLines, parseCron } from "@/lib/cron";
 import { parseSummarySchedule } from "@/lib/market-summary";
 import { writeSummary } from "@/lib/market-summary-run";
@@ -1342,6 +1344,19 @@ export async function summarizeMarket() {
   }
   revalidatePath("/");
   return { ok: true, message: "Summary written." };
+}
+
+/** The Chat page: answer the last message. It writes nothing, so there is nothing to revalidate. */
+export async function askChat(input: unknown): Promise<{ ok: true; reply: ChatMessage } | { ok: false; message: string }> {
+  const messages = cleanChat(input);
+  if (!messages) return { ok: false, message: "Type a question first." };
+  try {
+    return { ok: true, reply: await answer(getCloudflareContext().env.AI, messages) };
+  } catch (e) {
+    const reason = (e instanceof Error ? e.message : String(e)).replace(/\.$/, "");
+    console.error(`[chat] failed: ${reason}`, e);
+    return { ok: false, message: `${reason}.` };
+  }
 }
 
 /** Settings → AI summary: when the cron writes one. It's read on the next tick. */
