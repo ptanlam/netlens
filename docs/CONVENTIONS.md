@@ -43,6 +43,8 @@
   the same header menu or on `/settings/appearance`. `app/comic.css` restyles the shared
   components by swapping the same tokens, so a page built from them needs nothing extra.
   Check a new surface in it too: its type runs larger and its corners are square.
+- `Menu.LinkItem` stays open when clicked unless it has `closeOnClick`. In the header, which
+  outlives the navigation, always set it.
 - **The look is the Wise design system**, from the "Netlens Dashboard" design (Claude Design
   project; the brand spec is `DESIGN.md`). Surfaces are a three-step stack: the sage page
   (`bg-background`) → the white card (`card-surface`) → sage again for an in-panel chip

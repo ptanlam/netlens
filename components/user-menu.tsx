@@ -133,11 +133,14 @@ export function UserMenu() {
               </div>
             </div>
             <Menu.Separator className="mx-1 my-1 h-px bg-divider" />
-            <Menu.LinkItem className={ITEM} render={<Link href="/settings" />}>
+            {/* `closeOnClick` on both: a link item stays open by default, and the header outlives
+                the navigation, so the menu was left hanging over the page it had opened. */}
+            <Menu.LinkItem closeOnClick className={ITEM} render={<Link href="/settings" />}>
               <Settings className="size-4 shrink-0" />
               Settings
             </Menu.LinkItem>
             <Menu.LinkItem
+              closeOnClick
               className={cn(ITEM, "data-highlighted:text-destructive")}
               render={<a href={SIGN_OUT_HREF} />}
             >
