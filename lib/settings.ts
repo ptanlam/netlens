@@ -5,9 +5,8 @@ export const SETTINGS_SECTIONS = [
   {
     href: "/settings/appearance",
     label: "Appearance",
-    // Theme used to be here too. It's the picker in the header now, so this section is
-    // down to where the links sit — worth a rename if anything else ever joins it.
-    hint: "How the sidebar looks, on this device",
+    // Light and dark are the picker in the header, not a setting here.
+    hint: "The look and the sidebar, on this device",
   },
   {
     href: "/settings/streak",

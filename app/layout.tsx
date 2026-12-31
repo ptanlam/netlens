@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
-import { Figtree, Inter } from 'next/font/google';
+import { Bangers, Figtree, Grandstander, Inter, Patrick_Hand } from 'next/font/google';
+import { cookies } from 'next/headers';
 import { Toaster } from '@/components/ui/sonner';
 import { Nav } from '@/components/nav';
 import { PullToRefresh } from '@/components/pull-to-refresh';
@@ -8,11 +9,13 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SafeAreaDebug } from '@/components/safe-area-debug';
 import { NAV_PREF_SCRIPT } from '@/lib/nav-layout';
+import { LOOK_COOKIE, parseLook } from '@/lib/look';
 import { MASK_PREF_SCRIPT } from '@/lib/mask';
 import { connection } from 'next/server';
 import { TableConfigProvider } from '@/components/table-config';
 import * as db from '@/lib/db';
 import './globals.css';
+import './comic.css';
 
 // The Wise pairing: Inter for everything, figures included (with tabular numerals, see
 // `.font-mono` in globals.css), and a heavy display face for the brand moments only, which
@@ -39,6 +42,27 @@ const display = Figtree({
   weight: '900',
   adjustFontFallback: false,
   fallback: [],
+});
+
+// The comic-book look's three faces (`app/comic.css`): lettering, words, and figures. Figures
+// get their own because a 7 in the lettering reads as a 1. Not preloaded, so the classic
+// look never downloads them.
+const comicLettering = Bangers({
+  variable: '--font-comic-lettering',
+  subsets: ['latin', 'vietnamese'],
+  weight: '400',
+  preload: false,
+});
+const comicWords = Patrick_Hand({
+  variable: '--font-comic-words',
+  subsets: ['latin', 'vietnamese'],
+  weight: '400',
+  preload: false,
+});
+const comicFigures = Grandstander({
+  variable: '--font-comic-figures',
+  subsets: ['latin', 'vietnamese'],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -70,12 +94,14 @@ export default async function RootLayout({
 }>) {
   // Every table's saved layout, one `meta` read, so tables render in it from the first paint.
   await connection();
-  const tableConfigs = await db.tableConfigs();
+  const [tableConfigs, cookieStore] = await Promise.all([db.tableConfigs(), cookies()]);
+  const look = parseLook(cookieStore.get(LOOK_COOKIE)?.value);
   return (
     <html
       lang='en'
       suppressHydrationWarning
-      className={`${inter.variable} ${display.variable} h-full antialiased`}
+      data-look={look === 'comic' ? look : undefined}
+      className={`${inter.variable} ${display.variable} ${comicLettering.variable} ${comicWords.variable} ${comicFigures.variable} h-full antialiased`}
     >
       <head>
         {/* Stamps the saved sidebar width on <html> before first paint — the rail is pure

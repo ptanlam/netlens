@@ -36,9 +36,13 @@
   CHART_MOTION` — put it on every chart whose numbers can move under a stable set of marks;
   its doc comment says what the tween does and does not cover).
 - Toasts: `sonner` (`toast.success` / `toast.error`), configured in `app/layout.tsx`.
-- Theme: `next-themes`, `class` attribute, system default. Picked on
-  `/settings/appearance` (`components/appearance-settings.tsx`) — Match system / Daylight
-  (light) / Midnight (dark). Colors come from CSS vars in `app/globals.css`.
+- Theme: `next-themes`, `class` attribute, system default. Picked in the header
+  (`components/theme-toggle.tsx`) — Match system / Daylight (light) / Midnight (dark).
+  Colors come from CSS vars in `app/globals.css`.
+- Look: **Classic** or **Comic book** (`lib/look.ts`), separate from the theme and picked in
+  the same header menu or on `/settings/appearance`. `app/comic.css` restyles the shared
+  components by swapping the same tokens, so a page built from them needs nothing extra.
+  Check a new surface in it too: its type runs larger and its corners are square.
 - **The look is the Wise design system**, from the "Netlens Dashboard" design (Claude Design
   project; the brand spec is `DESIGN.md`). Surfaces are a three-step stack: the sage page
   (`bg-background`) → the white card (`card-surface`) → sage again for an in-panel chip

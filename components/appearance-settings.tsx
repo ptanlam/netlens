@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Check, PanelLeft, PanelLeftClose, type LucideIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { BookOpen, Check, LayoutDashboard, PanelLeft, PanelLeftClose, type LucideIcon } from "lucide-react";
 import { setNavCollapsed, useNavCollapsed } from "@/lib/nav-layout";
+import { setLook, useLook, type Look } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,6 +17,11 @@ import { cn } from "@/lib/utils";
 const WIDTHS = [
   { value: "expanded", label: "Expanded", hint: "Icons and labels", icon: PanelLeft },
   { value: "collapsed", label: "Collapsed", hint: "Icons only", icon: PanelLeftClose },
+] as const;
+
+const LOOKS = [
+  { value: "classic", label: "Classic", hint: "Clean and quiet", icon: LayoutDashboard },
+  { value: "comic", label: "Comic book", hint: "Captain Oink and friends", icon: BookOpen },
 ] as const;
 
 const emptySubscribe = () => () => {};
@@ -76,6 +83,8 @@ function ChoiceGrid({
 
 export function AppearanceSettings() {
   const collapsed = useNavCollapsed();
+  const look = useLook();
+  const router = useRouter();
 
   // The layout is only known client-side (it's a localStorage preference). Render the same
   // markup on both passes and let the selection light up after mount, rather than guessing
@@ -89,6 +98,25 @@ export function AppearanceSettings() {
 
   return (
     <div className="flex flex-col gap-5">
+      <div className="card-surface panel-body">
+        <div className="text-body-lg font-semibold tracking-[-0.01em]">Look</div>
+        <div className="mt-1 max-w-[760px] text-body-sm text-muted-foreground">
+          Comic book redraws the dashboard with a cast of characters who react to your
+          figures, and letters the other pages to match. It works with both the light and the
+          dark theme, and applies to this device only.
+        </div>
+        <ChoiceGrid
+          label="Look"
+          options={LOOKS}
+          value={look}
+          onChange={(v) => {
+            setLook(v as Look);
+            router.refresh();
+          }}
+          ready={mounted}
+        />
+      </div>
+
       {/* Theme used to be the card above this one. It's the picker in the header now —
           one click from anywhere, instead of two navigations to change how the app looks. */}
       <div className="card-surface panel-body">

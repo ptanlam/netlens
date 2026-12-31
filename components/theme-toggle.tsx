@@ -2,10 +2,12 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
+import { useRouter } from "next/navigation";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger,
+  Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger,
 } from "@/components/ui/select";
+import { setLook, useLook } from "@/lib/look";
 import { cn } from "@/lib/utils";
 
 /** The three choices, in the order they're offered. Lives here rather than on the settings
@@ -17,6 +19,8 @@ export const THEMES = [
 ] as const;
 
 type Choice = (typeof THEMES)[number]["value"];
+
+const LOOK_ITEM = "look";
 
 const emptySubscribe = () => () => {};
 
@@ -35,6 +39,8 @@ const emptySubscribe = () => () => {};
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme();
+  const look = useLook();
+  const router = useRouter();
   const mounted = React.useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const current = (
@@ -42,8 +48,17 @@ export function ThemeToggle({ className }: { className?: string }) {
   ) as Choice;
   const Icon: LucideIcon = THEMES.find((t) => t.value === current)!.icon;
 
+  // Comic book goes with light and dark alike, so it's a switch under the three themes
+  // rather than a fourth one: picking it flips the look and leaves the theme alone.
+  const pick = (v: string | null) => {
+    if (v === LOOK_ITEM) {
+      setLook(look === "comic" ? "classic" : "comic");
+      router.refresh();
+    } else if (v != null) setTheme(v);
+  };
+
   return (
-    <Select value={current} onValueChange={(v) => v != null && setTheme(v)}>
+    <Select value={current as string} onValueChange={pick}>
       <SelectTrigger
         hideIcon
         // Matches the Settings gear: a bordered circle on the panel surface, so it holds
@@ -62,6 +77,8 @@ export function ThemeToggle({ className }: { className?: string }) {
             {t.label}
           </SelectItem>
         ))}
+        <SelectSeparator />
+        <SelectItem value={LOOK_ITEM}>{look === "comic" ? "Leave comic book" : "Comic book"}</SelectItem>
       </SelectContent>
     </Select>
   );

@@ -1,0 +1,368 @@
+/* The "Comic book" look (`lib/look.ts`), all of it keyed off `data-look` on <html>.
+ *
+ * Two halves. The first restyles the classic components everywhere by swapping their tokens
+ * and a few shared shapes, so a page needs no code of its own to join in. The second holds
+ * the `comic-*` classes only the comic dashboard uses (`components/comic/`).
+ *
+ * Unlayered, so it outranks Tailwind's utilities without `!important`. */
+
+html[data-look="comic"] {
+  --comic-ink: #0e0f0c;      /* outlines of drawings and anything on a bright fill */
+  --comic-line: #0e0f0c;     /* panel borders: ink by day, white by night */
+  --comic-red: #ff6a5e;
+  --comic-far: #8fd0f5;
+  --comic-block: #2b7fd4;
+  --comic-block-2: #1c5fa8;
+  --comic-window: #ffe680;
+  --comic-ray: #ffd11a;
+  --comic-ray-2: #ffe680;
+  --comic-dot: rgb(255 159 26 / 0.3);
+  --comic-figure: #fff;
+  --comic-cyan: #cdf0ff;
+  --comic-green: #d3f5bd;
+  --comic-yellow: #fff0a8;
+  --comic-violet: #e6dcff;
+  --comic-pink: #ffd2cd;
+
+  --font-mono: var(--font-comic-figures);
+  --font-inter: var(--font-comic-words);
+  --font-wise: var(--font-comic-lettering);
+  font-synthesis-style: none;
+
+  --background: #ffffff;
+  --header-bg: rgb(255 255 255 / 0.9);
+  --muted-foreground: #3f423f;
+  --faint: #5d615b;
+  --accent-brand: #0f6a2c;
+  --positive-strong: #0f5a26;
+  --destructive: #a81c22;
+  --chart-negative: #a81c22;
+  --negative-strong: #8d1218;
+  --input: var(--comic-line);
+  --field-border: var(--comic-line);
+  --card-edge: var(--comic-line);
+  --divider: rgb(14 15 12 / 0.35);
+
+  /* The handwriting runs small for its size, so every step goes up. */
+  --text-caption: 14px;
+  --text-caption--line-height: 18px;
+  --text-body-sm: 17px;
+  --text-body-sm--line-height: 22px;
+  --text-body: 19px;
+  --text-body--line-height: 25px;
+  --text-body-lg: 25px;
+  --text-body-lg--line-height: 30px;
+  --text-display-xs: 30px;
+  --text-display-xs--line-height: 36px;
+  --text-display-xs--letter-spacing: 0;
+  --text-field: 17px;
+  --text-field--line-height: 22px;
+}
+
+html.dark[data-look="comic"] {
+  --comic-line: #f3f3ec;
+  --comic-far: #33373e;
+  --comic-block: #3b3f47;
+  --comic-block-2: #24272c;
+  --comic-ray: #1d1f23;
+  --comic-ray-2: #292c31;
+  --comic-dot: rgb(140 146 156 / 0.22);
+  --comic-figure: #ffd11a;
+  --comic-cyan: #1b1d21;
+  --comic-green: #202326;
+  --comic-yellow: #25272b;
+  --comic-violet: #1e1f24;
+  --comic-pink: #1f2124;
+
+  --background: #08090a;
+  --header-bg: rgb(8 9 10 / 0.9);
+  --card: #17181b;
+  --popover: #17181b;
+  --menu-surface: #17181b;
+  --pane-strong: #17181b;
+  --muted-foreground: #c9cac4;
+  --faint: #a3a69e;
+  --accent-brand: #9fe870;
+  --positive-strong: #b4f08c;
+  --destructive: #ff9a92;
+  --chart-negative: #ff9a92;
+  --negative-strong: #ffb0aa;
+  --divider: rgb(243 243 236 / 0.35);
+}
+
+@media (width < 40rem) {
+  html[data-look="comic"] {
+    --text-caption: 13px;
+    --text-caption--line-height: 17px;
+    --text-body-sm: 16px;
+    --text-body-sm--line-height: 21px;
+    --text-body: 17px;
+    --text-body--line-height: 23px;
+    --text-body-lg: 22px;
+    --text-body-lg--line-height: 27px;
+    --text-display-xs: 25px;
+    --text-display-xs--line-height: 31px;
+  }
+}
+
+html[data-look="comic"] {
+  body {
+    font-size: 17px;
+  }
+
+  /* Figures keep a face of their own: a 7 in the lettering reads as a 1. */
+  .font-mono,
+  .tabular-nums,
+  [data-amount] {
+    font-family: var(--font-comic-figures), sans-serif;
+    letter-spacing: 0;
+    font-size-adjust: 0.44;
+  }
+  .font-display {
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+  h1.font-display {
+    line-height: 1;
+    font-size: 48px;
+  }
+  /* Panel and dialog titles are lettered, unless they're a figure or a date. */
+  [data-slot="dialog-title"],
+  .text-body-lg.font-semibold:not(.font-mono, .tabular-nums, [data-amount]) {
+    font-family: var(--font-comic-lettering);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  /* Ink outlines and square corners. */
+  *:not(.comic-speech *, .comic-speech, svg *) {
+    border-radius: 0;
+  }
+  .card-surface,
+  .panel-surface,
+  .floating-menu {
+    border: 4px solid var(--comic-line);
+  }
+  .group\/button:is(.bg-primary, .border-foreground) {
+    border: 3px solid var(--comic-line);
+    box-shadow: 3px 3px 0 var(--comic-line);
+    font-family: var(--font-comic-lettering);
+    font-weight: 400;
+    font-size: 1.15em;
+    letter-spacing: 0.02em;
+  }
+  .group\/button.bg-primary {
+    color: #0e0f0c;
+  }
+  .group\/button:is(.bg-primary, .border-foreground):active {
+    translate: 3px 3px;
+    box-shadow: none;
+  }
+  [data-side-rail] {
+    border-right: 4px solid var(--comic-line);
+  }
+  [data-app-header] {
+    border-bottom: 4px solid var(--comic-line);
+  }
+  svg text {
+    font-family: var(--font-comic-figures), sans-serif;
+  }
+  /* Bars and the calendar's squares, drawn by the chart library. */
+  [data-ts-key] rect {
+    rx: 0;
+  }
+  [data-ts-key^="pnl-day"] rect {
+    stroke: var(--comic-line);
+    stroke-width: 1.5px;
+  }
+
+  /* The model's panel, inside Ticker's speech balloon: the balloon is the edge, so the
+     classic glow goes. */
+  .ai-surface {
+    border: 0;
+    padding: 0;
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+}
+
+/* ---------- the comic dashboard ---------- */
+.comic-lettering {
+  font-family: var(--font-comic-lettering), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.comic-frame {
+  position: relative;
+  border: 4px solid var(--comic-line);
+}
+.comic-caption {
+  padding: 2px 12px;
+  border: 3px solid var(--comic-ink);
+  background-color: #ffd11a;
+  color: var(--comic-ink);
+  font-size: var(--text-body);
+  line-height: 26px;
+  font-weight: 400;
+}
+.comic-caption.bg-white {
+  background-color: #fff;
+}
+.comic-key {
+  border: 3px solid var(--comic-ink);
+  box-shadow: 4px 4px 0 var(--comic-line);
+  color: var(--comic-ink);
+}
+.comic-key:active {
+  translate: 4px 4px;
+  box-shadow: none;
+}
+.comic-rays {
+  background: repeating-conic-gradient(from 4deg at 74% 62%, var(--comic-ray) 0 7.5deg, var(--comic-ray-2) 7.5deg 15deg);
+}
+/* Printed halftone, fading out toward the top right. Under the content, over the tint. */
+.comic-dots {
+  position: relative;
+  isolation: isolate;
+}
+.comic-dots::before,
+.comic-rays::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--comic-dot) 34%, transparent 38%) 0 0 / 11px 11px;
+  mask-image: linear-gradient(20deg, #000, transparent 62%);
+}
+.comic-rays::before {
+  z-index: 0;
+  mask-image: linear-gradient(200deg, #000, transparent 60%);
+}
+.comic-hatch {
+  background-image: repeating-linear-gradient(115deg, transparent 0 9px, rgb(14 15 12 / 0.22) 9px 13px);
+}
+.comic-figure {
+  font-weight: 900;
+  /* Off the panel's width and the figure's own length, so billions still fit a phone. */
+  font-size: clamp(24px, calc(150cqi / var(--chars)), 124px);
+  line-height: 1.1;
+  white-space: nowrap;
+  color: var(--comic-figure);
+  transform: rotate(-2deg) skewX(-8deg);
+  transform-origin: 0 50%;
+  paint-order: stroke fill;
+  -webkit-text-stroke: clamp(7px, 1.4cqi, 16px) var(--comic-ink);
+  text-shadow: 0.05em 0.06em 0 var(--comic-red);
+}
+html[data-look="comic"] .comic-figure {
+  font-size-adjust: none;
+}
+
+/* A panel is two boxes: the outline is the outer one showing round the inner, because a
+   border can't follow a slanted `clip-path`. */
+.comic-panel {
+  padding: 4px;
+  background: var(--comic-line);
+}
+.comic-panel-in {
+  padding: 18px 20px 20px;
+}
+@container (width >= 56rem) {
+  .comic-panel,
+  .comic-panel-in {
+    --cut: 26px;
+  }
+  .comic-panel[data-cut="start"],
+  .comic-panel[data-cut="start"] > .comic-panel-in {
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  .comic-panel[data-cut="mid"],
+  .comic-panel[data-cut="mid"] > .comic-panel-in {
+    clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  }
+  .comic-panel[data-cut="end"],
+  .comic-panel[data-cut="end"] > .comic-panel-in {
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%);
+  }
+  .comic-panel:not([data-cut="start"]) {
+    margin-left: -15px;
+  }
+  .comic-panel:not([data-cut="start"]) > .comic-panel-in {
+    padding-left: 42px;
+  }
+  .comic-panel:not([data-cut="end"]) > .comic-panel-in {
+    padding-right: 34px;
+  }
+}
+
+/* Ticker's balloon. The tail points up at him when he's stacked above, left when beside. */
+.comic-speech {
+  position: relative;
+  padding: 20px 24px;
+  border: 4px solid var(--comic-line);
+  border-radius: 34px;
+  background: var(--card);
+}
+.comic-speech::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  left: 64px;
+  width: 22px;
+  height: 22px;
+  border: solid var(--comic-line);
+  border-width: 4px 0 0 4px;
+  background: var(--card);
+  transform: rotate(45deg) skew(12deg, 12deg);
+}
+@container (width >= 42rem) {
+  .comic-speech::before {
+    top: calc(50% - 11px);
+    left: -14px;
+    transform: rotate(-45deg) skew(12deg, 12deg);
+  }
+}
+
+.comic-slider {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  background: linear-gradient(var(--comic-line), var(--comic-line)) center / 100% 5px no-repeat;
+  cursor: ew-resize;
+}
+.comic-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 32px;
+  border: 4px solid var(--comic-line);
+  background: var(--comic-red);
+  transform: skewX(-10deg);
+}
+.comic-slider::-moz-range-thumb {
+  width: 16px;
+  height: 24px;
+  border: 4px solid var(--comic-line);
+  border-radius: 0;
+  background: var(--comic-red);
+  transform: skewX(-10deg);
+}
+
+@keyframes comic-fly {
+  from {
+    transform: translateY(0) rotate(-7deg);
+  }
+  to {
+    transform: translateY(-9px) rotate(-4deg);
+  }
+}
+.comic-fly {
+  transform: rotate(-6deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .comic-fly {
+    animation: comic-fly 0.9s ease-in-out infinite alternate;
+  }
+}

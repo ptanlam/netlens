@@ -1,7 +1,10 @@
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import * as db from "@/lib/db";
 import { DashboardCharts } from "@/components/dashboard-charts";
 import { summarize, debtOwed, type Payment } from "@/lib/savings";
+import { LOOK_COOKIE, parseLook } from "@/lib/look";
+import { villainsOf } from "@/lib/villains";
 import { answered, PERSONA_STEPS } from "@/lib/persona";
 import { commitment, streak } from "@/lib/score";
 import type { InstrumentOption } from "@/components/tx-form";
@@ -35,6 +38,7 @@ function jobAlerts(jobs: Awaited<ReturnType<typeof db.jobStatuses>>, now: number
 
 export default async function Dashboard() {
   await connection();
+  const comic = parseLook((await cookies()).get(LOOK_COOKIE)?.value) === "comic";
   // Must land before anything reads transactions — it inserts the due ones.
   await db.materializeRecurring();
 
@@ -56,10 +60,12 @@ export default async function Dashboard() {
       db.realEstatePredictions(),
     ]);
   // Not in the fan-out above only because its type list is already eleven long.
-  const [missed, jobs, commitmentSetting, missingUnits, cardCharges, plannedBuys, marketSummary, persona] = await Promise.all([
+  const [missed, jobs, commitmentSetting, missingUnits, cardCharges, plannedBuys, marketSummary, persona, subscriptions] = await Promise.all([
     db.missedCorporateActions(), db.jobStatuses(), db.getStreakCommitment(), db.missingUnitsTxs(),
     db.listCardCharges(), db.plannedMonthly("buy"),
     db.getMarketSummary(), db.getPersona(),
+    // Only the comic-book look draws them here.
+    comic ? db.listSubscriptions() : [],
   ]);
 
   // Live holdings only, as on /transactions: a new buy against an archived holding is
@@ -146,6 +152,10 @@ export default async function Dashboard() {
       instruments={options}
       predictions={predictions}
       marketSummary={marketSummary}
+      comic={comic}
+      villains={comic
+        ? villainsOf(allDebts.filter((d) => d.archived === 0), paymentsByDebt, chargesByDebt, subscriptions, world.today, world.nowMs)
+        : null}
       personaComplete={answered(persona) === PERSONA_STEPS.length}
     />
   );

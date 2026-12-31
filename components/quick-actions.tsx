@@ -6,7 +6,7 @@ import { ArrowDownToLine, ArrowUpRight, History, LayoutGrid } from "lucide-react
  * the design's are Add / Withdraw / History / More against a wallet it doesn't have, so
  * they're mapped onto the four things this app actually does from the dashboard.
  */
-const ACTIONS = [
+export const ACTIONS = [
   { href: "/investments", label: "Add", icon: ArrowUpRight },
   { href: "/savings", label: "Deposit", icon: ArrowDownToLine },
   { href: "/transactions", label: "History", icon: History },

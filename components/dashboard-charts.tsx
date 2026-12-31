@@ -8,7 +8,7 @@ import type { InstrumentOption } from "@/components/tx-form";
 import type { Goal, LivePayload, Payload } from "@/lib/types";
 import { fmtSigned, fmtVND, MONTHS } from "@/lib/format";
 import { NetWorthPanel } from "@/components/net-worth";
-import { NetWorthChart } from "@/components/net-worth-chart";
+import { NetWorthChart, useNetWorthDays } from "@/components/net-worth-chart";
 import type { ClosedItems } from "@/lib/net-worth";
 import { GoalStrip } from "@/components/goal-strip";
 import { MarketSummaryCard } from "@/components/market-summary";
@@ -24,6 +24,9 @@ import { project, withLivePrices, type GoalView, type GoalWorld } from "@/lib/go
 import { PortfolioChart } from "@/components/portfolio-chart";
 import { PnlCalendar } from "@/components/pnl-calendar";
 import { usePnlHistory } from "@/components/use-pnl-history";
+import { ComicDashboard } from "@/components/comic/comic-dashboard";
+import { predictionDelta } from "@/lib/realestate";
+import type { Villains } from "@/lib/villains";
 import { cn } from "@/lib/utils";
 
 export interface DashboardAlert {
@@ -48,6 +51,8 @@ export function DashboardCharts({
   predictions,
   marketSummary,
   personaComplete,
+  comic,
+  villains,
 }: {
   payload: Payload;
   savings: number;
@@ -71,6 +76,9 @@ export function DashboardCharts({
   predictions: PredictedHolding[];
   marketSummary: MarketSummary | null;
   personaComplete: boolean;
+  /** Drawn in the comic-book look (`lib/look.ts`). */
+  comic: boolean;
+  villains: Villains | null;
 }) {
   const { series, holdings: holdingSeries, live, asOf, error: seriesError } = usePnlHistory(historyStamp);
 
@@ -133,8 +141,8 @@ export function DashboardCharts({
     },
   ];
 
-  return (
-    <div className="flex flex-col gap-3 sm:gap-4">
+  const top = (
+    <>
       {/* The design's opening row: the title, then Export as the quiet action and Add
           transaction as the one green button on the page. */}
       <PageHeader
@@ -175,6 +183,39 @@ export function DashboardCharts({
           <div key={a.title} role="alert" className={cls}>{body}</div>
         );
       })}
+
+    </>
+  );
+
+  if (comic)
+    return (
+      <div className="flex flex-col gap-3 sm:gap-4">
+        {top}
+        <ComicBody
+          history={{
+            series, holdings: holdingSeries, portfolio: figures.portfolio, world, closed,
+            investments: figures.portfolioTotal, savings, funds, debts,
+          }}
+          error={seriesError}
+          todayDelta={todayDelta}
+          todayFrom={todayFrom}
+          landDelta={Math.round(predictionDelta(predictions))}
+          kpis={kpis}
+          goals={goals}
+          villains={villains}
+          monthlyBar={streak?.bar ?? null}
+          marketUp={(marketSummary?.pnl ?? todayDelta ?? 0) >= 0}
+          marketSummary={<MarketSummaryCard summary={marketSummary} personaComplete={personaComplete} />}
+          streak={<StreakCard streak={streak} />}
+          portfolioChart={<PortfolioChart series={series} asOf={asOf} error={seriesError} />}
+          calendar={<PnlCalendar series={series} holdings={holdingSeries} error={seriesError} />}
+        />
+      </div>
+    );
+
+  return (
+    <div className="flex flex-col gap-3 sm:gap-4">
+      {top}
 
       {/* Net worth leads, full width and in the brand's loudest type, as in the design.
           Everything under it is detail on that one figure. */}
@@ -248,5 +289,47 @@ export function DashboardCharts({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The comic-book dashboard, with net worth's history worked out for its skyline. A component
+ *  of its own so the classic look never does that sum twice. */
+function ComicBody({
+  history,
+  error,
+  todayDelta,
+  todayFrom,
+  landDelta,
+  ...rest
+}: Omit<React.ComponentProps<typeof ComicDashboard>, "skyline" | "portfolio"> & {
+  history: Parameters<typeof useNetWorthDays>[0];
+  error: string | null;
+  todayDelta: number | null;
+  todayFrom: string | null;
+  landDelta: number;
+}) {
+  const { points } = useNetWorthDays(history);
+  const { investments, savings, funds, debts } = history;
+  return (
+    <ComicDashboard
+      {...rest}
+      portfolio={history.portfolio}
+      skyline={{
+        points,
+        net: investments + savings + funds - debts,
+        parts: [
+          { label: "Investments", value: investments },
+          { label: "Savings", value: savings },
+          ...(Math.round(funds) !== 0 ? [{ label: "Set aside", value: funds }] : []),
+          { label: "Debts", value: -debts },
+        ],
+        todayDelta,
+        todayFrom,
+        landDelta,
+        message: error
+          ? `Couldn't load history: ${error}`
+          : history.series ? "The city starts the day after your first record." : "Loading the city...",
+      }}
+    />
   );
 }
