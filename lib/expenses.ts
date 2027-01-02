@@ -4,10 +4,9 @@
  * What you type on the Expenses page is only part of it. The rest is already recorded
  * elsewhere, so it's read from there instead of typed twice:
  *
- * - a **card charge** counts on the day you bought the thing;
- * - a **payment on a debt marked as an expense** counts for whatever it pays that wasn't already counted. Purchases
- *   recorded on the card are settled first, so they're never spent twice, and the rest is
- *   spending the app has no other record of. Record no purchases and the whole payment counts;
+ * - a **payment on a debt marked as an expense** counts in full, on the day you paid it;
+ * - a **card charge** counts on the day you bought the thing, unless the card itself is marked as an
+ *   expense. Then its payments are what count, so the same money is never spent twice;
  * - a **subscription** counts on each day it billed, worked out from its schedule.
  *
  * Only expenses count. Income isn't tracked, and investments and deposits are money you still
@@ -36,9 +35,6 @@ export interface ExpenseRow {
   /** Your note, or what it was paid to. Null when there's nothing to add to the category. */
   label: string | null;
   source: ExpenseSource;
-  /** A debt payment's full amount. `amount` is the part that counts, 0 when its purchases
-   *  were all counted already. */
-  paid?: number;
   /** The stored row, when it's one you can edit on the Expenses page. */
   expense?: Expense;
 }
@@ -53,59 +49,24 @@ export interface ExpenseInput {
   payments: DebtPayment[];
 }
 
-/** Whether a subscription bills to this card, going by what you typed in "Paid with". */
-function billsTo(s: Subscription, card: Debt): boolean {
-  const [a, b] = [s.payment_method, card.lender].map((x) => x?.trim().toLowerCase() ?? "");
-  return a !== "" && b !== "" && (a.includes(b) || b.includes(a));
-}
-
-/**
- * Matches one debt's payments against the spending on it that already counts (its charges, and
- * subscriptions billed to it; a loan has neither). `counted` is what each payment adds, by payment id. `unpaid` is
- * counted spending no payment has covered yet.
- */
-function settleDebt(d: ExpenseInput, card: Debt, today: string): { counted: Map<number, number>; unpaid: number } {
-  const spent = [
-    ...d.charges.filter((c) => c.debt_id === card.id),
-    ...d.subscriptions.filter((s) => card.kind === "credit" && billsTo(s, card))
-      .flatMap((s) => chargesBetween(s, s.start_date, today).map((date) => ({ date, amount: s.amount }))),
-  ].filter((x) => x.date <= today);
-  const payments = d.payments
-    .filter((p) => p.debt_id === card.id && p.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-  const counted = new Map<number, number>();
-  let covered = 0;
-  for (const p of payments) {
-    const open = spent.reduce((a, x) => (x.date <= p.date ? a + x.amount : a), 0) - covered;
-    const settles = Math.min(open, p.amount);
-    covered += settles;
-    counted.set(p.id, p.amount - settles);
-  }
-  return { counted, unpaid: spent.reduce((a, x) => a + x.amount, 0) - covered };
-}
-
 export const categoryLabel = (c: string) => EXPENSE_CATEGORY_LABELS[c] ?? c;
 
 /** Every line up to and including `today`, newest first. */
 export function expenseRows(d: ExpenseInput, today: string): ExpenseRow[] {
   const card = new Map(d.debts.map((x) => [x.id, x.lender]));
-  const counted = new Map(d.debts.filter((x) => x.is_expense).flatMap((c) => [...settleDebt(d, c, today).counted]));
+  const marked = new Set(d.debts.filter((x) => x.is_expense).map((x) => x.id));
   const rows: ExpenseRow[] = [
     ...d.expenses.map((e): ExpenseRow => ({
       key: `typed:${e.id}`, date: e.date, amount: e.amount, category: e.category, label: e.note, source: "typed", expense: e,
     })),
-    ...d.charges.map((c): ExpenseRow => ({
+    ...d.charges.filter((c) => !marked.has(c.debt_id)).map((c): ExpenseRow => ({
       key: `card:${c.id}`, date: c.date, amount: c.amount, category: c.category,
       label: c.note ?? card.get(c.debt_id) ?? null, source: "card",
     })),
-    // `counted` has no entry for a payment on a debt you haven't marked as an expense.
-    ...d.payments.flatMap((p): ExpenseRow[] => {
-      const amount = counted.get(p.id);
-      return amount == null ? [] : [{
-        key: `payment:${p.id}`, date: p.date, amount, paid: p.amount, category: "card",
-        label: card.get(p.debt_id) ?? p.note, source: "payment",
-      }];
-    }),
+    ...d.payments.filter((p) => marked.has(p.debt_id)).map((p): ExpenseRow => ({
+      key: `payment:${p.id}`, date: p.date, amount: p.amount, category: "card",
+      label: card.get(p.debt_id) ?? p.note, source: "payment",
+    })),
     ...d.subscriptions.flatMap((s) =>
       chargesBetween(s, s.start_date, today).map((date): ExpenseRow => ({
         key: `sub:${s.id}:${date}`, date, amount: s.amount, category: "subscriptions", label: s.name, source: "subscription",
@@ -136,7 +97,7 @@ export function monthsTo(rows: ExpenseRow[], last: string, n = 6): { month: stri
 export function spendByCategory(rows: ExpenseRow[], month: string): { category: string; total: number }[] {
   const m = new Map<string, number>();
   for (const r of rows)
-    if (r.amount > 0 && r.date.startsWith(month)) m.set(r.category, (m.get(r.category) ?? 0) + r.amount);
+    if (r.date.startsWith(month)) m.set(r.category, (m.get(r.category) ?? 0) + r.amount);
   return [...m].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
 }
 
@@ -146,8 +107,6 @@ export interface DebtDue {
   name: string;
   /** What's left to pay this month. */
   due: number;
-  /** The part of it that will add to your spending: the rest is purchases already counted. */
-  adds: number;
   /** What `due` is: the monthly payment, a loan reaching its due date, or the whole balance
    *  of a card entered without a monthly payment. */
   why: "monthly" | "term" | "balance";
@@ -177,7 +136,7 @@ export function debtsDue(d: ExpenseInput, today: string): DebtDue[] {
           : ["term", c.kind === "fixed" ? maturityValue(c) - paid("") : owed];
     const due = Math.round(left);
     if (due <= 0) return [];
-    return [{ id: c.id, name: c.lender ?? "Debt", due, why, adds: Math.max(0, due - settleDebt(d, c, today).unpaid) }];
+    return [{ id: c.id, name: c.lender ?? "Debt", due, why }];
   }).sort((a, b) => b.due - a.due);
 }
 

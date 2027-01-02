@@ -190,19 +190,18 @@ The maths is `lib/expenses.ts` (self-check: `node scripts/check-expenses.mjs`). 
 is in `cash_entries` (migration `0030`), stored negative and read back positive by `listExpenses`.
 `expenseRows` adds the rest from the tables that already have it, so **nothing is entered twice**:
 
-- a card charge counts on the day it was made;
-- **a payment counts only on a debt marked as an expense** (`debts.is_expense`, migration `0031`, a
-  tick box in the debt form: on by default for a card, off for a loan), and on a card
-  **only for what it pays beyond spending already counted** there (`settleDebt`): its recorded charges, and subscriptions whose "Paid with" names the card, are
-  settled first, oldest payment first. Record no charges and the whole payment counts. The row still
-  shows when it adds ₫0, and says why;
+- **a payment on a debt marked as an expense counts in full** (`debts.is_expense`, migration `0031`, a
+  tick box in the debt form: on by default for a card, off for a loan);
+- a card charge counts on the day it was made, **unless its card is marked**: then the payments are
+  what count. One or the other, never an offset between them. Netting payments against past
+  purchases was tried, and old spending silently cancelled this month's payment;
 - a subscription counts on each day it billed, cancelled plans included.
 
 **Still to pay this month** lists what's due on each open debt marked as an expense (`debtsDue`) and
 the subscriptions yet to bill, and draws them as the paler part of the bars. What's due is the
 `monthly_payment` less what you've paid this month; a loan has none, so it shows only once its due
-date's month comes. Only the part that isn't purchases already counted goes on the bar (`adds`),
-and none of it is spending until a payment is recorded.
+date's month comes. All of it goes on the bar, and none of
+it is spending until a payment is recorded.
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
 choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never

@@ -516,11 +516,10 @@ export async function addCardCharge(debtId: number, fd: FormData) {
   return {
     ok: true,
     // Said out loud, because otherwise the balance not moving reads as a bug.
-    message: isInstallment(debt)
-      ? "Charge saved as spending. It doesn't change what you owe on your installments."
-      : c.date < debt.start_date
-      ? "Charge saved. It's dated before the card's balance date, so it's already in that balance."
-      : "Charge saved.",
+    message: "Charge saved." +
+      (isInstallment(debt) ? " It doesn't change what you owe on your installments."
+        : c.date < debt.start_date ? " It's dated before the card's balance date, so it's already in that balance." : "") +
+      (debt.is_expense ? " Expenses counts this card's payments, so the purchase isn't added there." : ""),
     warning,
   };
 }

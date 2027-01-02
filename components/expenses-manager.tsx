@@ -268,7 +268,7 @@ function BudgetPanel({
   const categories = fills.filter((f) => f.category != null);
   // What's coming, by the category it will land in.
   const coming: Record<string, number> = open
-    ? { card: debts.reduce((a, c) => a + c.adds, 0), subscriptions: toBill }
+    ? { card: debts.reduce((a, c) => a + c.due, 0), subscriptions: toBill }
     : {};
   const ahead = Object.values(coming).reduce((a, v) => a + v, 0);
   const free = total ? total.limit - total.spent - ahead : 0;
@@ -325,7 +325,6 @@ function BudgetPanel({
                   <Link href="/debts" className="underline-offset-4 hover:underline">{c.name}</Link>
                   <div className="text-caption text-muted-foreground">
                     {DUE_WHY[c.why]}
-                    {c.adds < c.due && <> <Amt>{fmtVND(c.due - c.adds)}</Amt> of it is purchases already counted.</>}
                   </div>
                 </div>
                 <Amt className="shrink-0 font-mono font-semibold tabular-nums">{fmtVND(c.due)}</Amt>
@@ -514,17 +513,9 @@ function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
       size: 170,
       meta: { align: "right", phone: 122 },
       cell: ({ row: { original: r } }) => (
-        <div>
-          <span data-amount className={cn("font-mono font-semibold tabular-nums", r.amount === 0 && "text-muted-foreground")}>
-            {fmtVND(r.amount)}
-          </span>
-          {/* Said on the row, since a payment that adds nothing otherwise reads as a bug. */}
-          {r.paid != null && r.paid > r.amount && (
-            <div className="text-caption whitespace-normal text-muted-foreground">
-              of <Amt>{fmtVND(r.paid)}</Amt> paid, the rest already counted
-            </div>
-          )}
-        </div>
+        <span data-amount className="font-mono font-semibold tabular-nums">
+          {fmtVND(r.amount)}
+        </span>
       ),
     },
     {

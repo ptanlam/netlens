@@ -192,7 +192,7 @@ function DebtForm({
           Count payments as an expense
         </label>
         <p className="text-caption text-muted-foreground">
-          What you pay on this debt then fills your budget on the Expenses page.
+          What you pay on this debt then fills your budget on the Expenses page{credit && ", in place of purchases recorded on the card"}.
         </p>
         <input type="hidden" name="is_expense" value={isExpense ? "on" : ""} />
       </div>
