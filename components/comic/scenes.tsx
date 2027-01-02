@@ -210,6 +210,7 @@ export function SubscriptionsScene({ subscriptions, today }: { subscriptions: Su
 export function ExpensesScene({ rows, budget, today }: { rows: ExpenseRow[]; budget: Budget; today: string }) {
   const month = today.slice(0, 7);
   const spent = spentIn(rows, month);
+  const unpaid = spentIn(rows.filter((r) => r.unpaid), month);
   const fills = budgetFills(budget, rows, month);
   const total = fills.find((f) => f.category == null);
   const full = fills.filter((f) => f.category != null && f.status === "full");
@@ -220,7 +221,7 @@ export function ExpensesScene({ rows, budget, today }: { rows: ExpenseRow[]; bud
           "Nothing spent this month. Write something down and I’ll keep count."
         ) : (
           <>
-            You’ve spent {vnd(spent)} this month.
+            This month comes to {vnd(spent)}{unpaid > 0 && <>, with {vnd(unpaid)} of it still to pay</>}.
             {total && (total.spent > total.limit
               ? <> That’s {vnd(total.spent - total.limit)} over your budget!</>
               : <> That leaves {vnd(total.limit - total.spent)} of your budget.</>)}

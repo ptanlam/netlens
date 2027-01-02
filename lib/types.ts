@@ -370,9 +370,13 @@ export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
 export interface Expense {
   id: number;
   date: string;
+  /** "HH:MM" in Vietnam, or null when you didn't say (and on rows from before migration `0032`). */
+  time: string | null;
   amount: number;
   category: string;
   note: string | null;
+  /** When its photo was added (the image is in `expense_photos`); null = none. */
+  photo_at: string | null;
   created_at: string;
 }
 

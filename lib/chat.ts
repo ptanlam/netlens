@@ -7,7 +7,7 @@ import { byCategory, cycleRange, spendByCycle, utilization } from "./cards";
 import { fmtCcy, fmtSigned, fmtTerm, fmtUnits, fmtVND } from "./format";
 import { fundCashAt, project, STATUS_LABELS, verdict, type GoalWorld } from "./goals";
 import { netOf } from "./net-worth";
-import { currentValue, debtOwed, isInstallment, isMatured, isRevolving, maturityDate, maturityValue, netPrincipal, summarize } from "./savings";
+import { currentValue, debtOwed, isInstallment, isMatured, lastInstallment, isRevolving, maturityDate, maturityValue, netPrincipal, summarize } from "./savings";
 import { monthlyCost, nextRenewal, spentToDate, summarize as summarizeSubs } from "./subscriptions";
 import {
   BILLING_CYCLE_UNITS, CARD_CATEGORY_LABELS, GOAL_METRIC_LABELS, METAL_UNIT, METALS, TX_KIND_LABEL, txKind,
@@ -146,7 +146,7 @@ export function chatFacts(d: ChatData): string {
         const charges = d.charges.filter((c) => c.debt_id === x.id);
         const spend = x.kind === "credit" && charges.length ? spendByCycle(charges, x.statement_day, w.today, 2) : [];
         return `- ${x.lender || "Debt"} (${x.kind === "credit" ? isInstallment(x) ? "credit card, paid in installments" : "credit card" : "loan"}): owes ${fmtVND(owed[n])}, ${x.rate}% a year` +
-          (isRevolving(x) ? "" : `, borrowed ${fmtVND(x.principal)} on ${x.start_date}, due by ${maturityDate(x)}`) +
+          (isRevolving(x) ? "" : `, borrowed ${fmtVND(x.principal)} on ${x.start_date}, due by ${isInstallment(x) ? lastInstallment(x) : maturityDate(x)}`) +
           (x.monthly_payment ? `, monthly payment ${fmtVND(x.monthly_payment)}` : "") +
           (used != null ? `, limit ${fmtVND(x.credit_limit!)} (${(used * 100).toFixed(1)}% used)` : "") +
           spend.map((c, k) => `, ${k ? "this" : "last"} statement (${cycleRange(c)}) spent ${fmtVND(c.total)}`).join("");

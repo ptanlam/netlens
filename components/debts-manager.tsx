@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { fmtVND } from "@/lib/format";
 import {
-  chargedSince, debtOwed, isInstallment, isMatured, isRevolving, maturityDate, maturityValue, paidOff, paidThisMonth,
+  chargedSince, debtOwed, isInstallment, isMatured, lastInstallment, isRevolving, maturityDate, maturityValue, paidOff, paidThisMonth,
 } from "@/lib/savings";
 import { CardUsage } from "@/components/card-usage";
 import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
@@ -166,7 +166,7 @@ function DebtForm({
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="d-start">Start date</Label>
+        <Label htmlFor="d-start">{credit ? "First payment" : "Start date"}</Label>
         <Input id="d-start" name="start_date" type="date" defaultValue={debt?.start_date ?? today} required />
       </div>
       {!credit && (
@@ -546,7 +546,7 @@ const columns: ColumnDef<DebtRow>[] = [
       isRevolving(row.original.debt) ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <span className="tabular-nums">{maturityDate(row.original.debt)}</span>
+        <span className="tabular-nums">{isInstallment(row.original.debt) ? lastInstallment(row.original.debt) : maturityDate(row.original.debt)}</span>
       ),
   },
   {

@@ -545,7 +545,12 @@ export async function deleteCardCharges(ids: number[]) {
 
 // ---------- expenses ----------
 
-type ParsedExpense = { date: string; amount: number; category: string; note: string | null };
+/** `0032` says why a photo has to stay this small. */
+const MAX_PHOTO_CHARS = 90_000;
+const PHOTO_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+
+/** `photo`: undefined leaves it as it is, null removes it. */
+type ParsedExpense = { fields: db.ExpenseFields; photo: string | null | undefined };
 
 function parseExpense(fd: FormData): { ok: true; value: ParsedExpense } | { ok: false; message: string } {
   const amount = num(fd.get("amount"));
@@ -555,15 +560,21 @@ function parseExpense(fd: FormData): { ok: true; value: ParsedExpense } | { ok: 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "A valid date is required." };
   // The month's totals say what has happened, and a later date would be left out of them.
   if (date > today) return { ok: false, message: "That date hasn't come yet. Record it on the day." };
+  const time = str(fd.get("time"));
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, message: "A valid time is required, or leave it blank." };
+  const photo = str(fd.get("photo"));
+  if (photo && photo !== "remove" && (photo.length > MAX_PHOTO_CHARS || !PHOTO_DATA_URL.test(photo)))
+    return { ok: false, message: "That photo couldn't be read. Try another one." };
   const cat = str(fd.get("category"));
   return {
     ok: true,
-    value: {
+    value: { photo: photo === "remove" ? null : photo || undefined, fields: {
       date,
+      time: time || null,
       amount,
       category: (EXPENSE_CATEGORIES as readonly string[]).includes(cat) ? cat : "other",
       note: str(fd.get("note")) || null,
-    },
+    } },
   };
 }
 
@@ -585,9 +596,10 @@ async function budgetWarning(change: (now: ExpenseInput) => Partial<ExpenseInput
 export async function addExpense(fd: FormData) {
   const p = parseExpense(fd);
   if (!p.ok) return { ok: false, message: p.message };
-  const e = p.value;
-  const warning = await budgetWarning(({ expenses }) => ({ expenses: [...expenses, { ...e, id: 0, created_at: "" }] }));
-  await db.addExpense(e.date, e.amount, e.category, e.note);
+  const { fields: e, photo } = p.value;
+  const warning = await budgetWarning(({ expenses }) => ({ expenses: [...expenses, { ...e, id: 0, photo_at: null, created_at: "" }] }));
+  const id = await db.addExpense(e);
+  if (photo) await db.setExpensePhoto(id, photo);
   revalidateAll();
   return { ok: true, message: "Expense saved.", warning };
 }
@@ -595,9 +607,10 @@ export async function addExpense(fd: FormData) {
 export async function updateExpense(id: number, fd: FormData) {
   const p = parseExpense(fd);
   if (!p.ok) return { ok: false, message: p.message };
-  const e = p.value;
+  const { fields: e, photo } = p.value;
   const warning = await budgetWarning(({ expenses }) => ({ expenses: expenses.map((x) => (x.id === id ? { ...x, ...e } : x)) }));
-  const ok = await db.updateExpense(id, e.date, e.amount, e.category, e.note);
+  const ok = await db.updateExpense(id, e);
+  if (ok && photo !== undefined) await db.setExpensePhoto(id, photo);
   revalidateAll();
   return { ok, message: ok ? "Expense updated." : "Expense not found.", warning };
 }

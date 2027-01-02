@@ -227,6 +227,12 @@ export function installmentTotal(d: Accruing & { monthly_payment?: number | null
   return Math.max(d.principal, (d.monthly_payment ?? 0) * d.term_months);
 }
 
+/** The day an installment debt is paid off. Its start date is the first payment, so the last
+ *  one comes a month before `maturityDate`. */
+export function lastInstallment(d: Pick<Accruing, "start_date" | "term_months">): string {
+  return addMonths(d.start_date, d.term_months - 1);
+}
+
 /**
  * Amount owed on a debt, respecting its `kind`:
  * - `fixed`    — interest accrues on the ORIGINAL principal to maturity; payments only

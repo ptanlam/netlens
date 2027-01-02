@@ -9,7 +9,7 @@ registerHooks({
   },
 });
 const {
-  budgetFills, debtsDue, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
+  budgetFills, debtsDue, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn,
 } = await import("../lib/expenses.ts");
 
 const today = "2026-11-20";
@@ -34,7 +34,8 @@ const input = {
 };
 const rows = expenseRows(input, today);
 
-assert.equal(spentIn(rows, "2026-11"), 5_000_000 + 300_000 + 200_000 + 60_000);
+// Gym bills on the 28th, and counts from the 1st.
+assert.equal(spentIn(rows, "2026-11"), 5_000_000 + 300_000 + 200_000 + 60_000 + 500_000);
 // A charge with no note is named after its card.
 assert.equal(rows.find((r) => r.key === "card:1").label, "Visa");
 // October: dining, Music, Gym, and the plan cancelled on the 20th after it billed on the 15th.
@@ -44,8 +45,13 @@ assert.ok(rows.every((r, i) => !i || rows[i - 1].date >= r.date), "newest first"
 
 // Cash and card spending share a category.
 assert.equal(spendByCategory(rows, "2026-11").find((c) => c.category === "dining").total, 500_000);
-// Only Gym (28th) is still ahead in November.
-assert.equal(stillToBill(input.subscriptions, today), 500_000);
+// Only Gym is unpaid in November, and nothing after this month is listed.
+assert.deepEqual(rows.filter((r) => r.unpaid).map((r) => [r.date, r.label]), [["2026-11-28", "Gym"]]);
+assert.ok(rows.every((r) => r.date <= "2026-11-30"));
+assert.deepEqual(monthsTo(rows, "2026-11", 2).map((m) => m.unpaid), [0, 500_000]);
+// Later in the day comes first; no time sorts as its start.
+const timed = [null, "09:30", "18:00"].map((time, n) => ({ id: 20 + n, date: "2026-11-19", time, amount: 1, category: "other", note: null }));
+assert.deepEqual(expenseRows({ ...input, expenses: timed }, today).filter((r) => r.source === "typed").map((r) => r.time), ["18:00", "09:30", null]);
 
 assert.equal(shiftMonth("2026-01", -1), "2025-12");
 assert.deepEqual(monthsTo(rows, "2026-11", 3).map((m) => m.month), ["2026-09", "2026-10", "2026-11"]);
@@ -73,11 +79,11 @@ assert.deepEqual(newlyFilled(budget, rows, spend(6_000_000), "2026-11").map((f) 
 // ---- card payments ----
 const pay = (id, debt_id, date, amount) => ({ id, debt_id, date, amount, note: null });
 const counts = (over) => Object.fromEntries(
-  expenseRows({ ...input, ...over }, today).filter((r) => r.source === "payment").map((r) => [r.key, r.amount]));
+  expenseRows({ ...input, ...over }, today).filter((r) => r.source === "payment" && !r.unpaid).map((r) => [r.key, r.amount]));
 
 // A marked card's payments count in full, and its purchases don't. An unmarked debt's never do, nor a future one.
 const some = [pay(1, 1, "2026-11-12", 900_000), pay(2, 2, "2026-11-12", 5), pay(3, 1, "2026-11-28", 5)];
-const on = input.debts.map((x) => (x.id === 1 ? { ...x, is_expense: 1 } : x));
+const on = input.debts.map((x) => (x.id === 1 ? { ...x, is_expense: 1, archived: 1 } : x)); // settled: what was paid still counts, and nothing is due
 assert.deepEqual(counts({ payments: some }), {});
 assert.deepEqual(counts({ payments: some, debts: on }), { "payment:1": 900_000 });
 assert.equal(expenseRows({ ...input, debts: on }, today).filter((r) => r.source === "card").length, 0);
@@ -103,7 +109,15 @@ assert.deepEqual(due({ monthly_payment: null }, { payments: [pay(1, 1, "2026-11-
 assert.deepEqual([...due({ archived: 1 }), ...due({ is_expense: 0 }), ...due({ start_date: "2026-12-01" })], []);
 // Installments: every month until they're paid off, the last one only for what's left.
 const plan = { principal: 1_900_000, monthly_payment: 500_000, term_months: 4 };
-assert.deepEqual(due(plan), [500_000]);
+assert.deepEqual(due(plan), [500_000, 500_000], "October's is still owed too");
+const dates = (...payments) => debtsDue({ ...input, debts: [{ ...visa, ...plan }], payments }, today).map((x) => x.date);
+assert.deepEqual(dates(pay(1, 1, "2026-10-20", 500_000)), ["2026-11-01"]);
+assert.deepEqual(dates(pay(1, 1, "2026-11-02", 500_000)), ["2026-10-01"], "this month's payment is this month's");
+assert.deepEqual(dates(pay(1, 1, "2026-11-02", 1_000_000)), [], "paying double catches up October");
+// Paying a bill moves it from unpaid to paid, and the month costs the same.
+const costs = (...payments) => spentIn(expenseRows({ ...input, debts: [{ ...visa, ...plan }], payments }, today), "2026-11");
+assert.equal(costs(), costs(pay(1, 1, "2026-11-02", 500_000)));
+assert.equal(costs(), costs(pay(1, 1, "2026-11-02", 200_000)));
 assert.deepEqual(due(plan, { payments: [pay(1, 1, "2026-10-12", 1_800_000)] }), [200_000]);
 assert.deepEqual(due(plan, { payments: [pay(1, 1, "2026-10-12", 2_000_000)] }), []);
 // A loan marked as an expense: due only in the month it ends, and its payments count in full.

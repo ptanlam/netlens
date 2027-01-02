@@ -521,25 +521,46 @@ export async function deleteCardCharges(ids: number[]) {
 
 /** Everything typed on the Expenses page. What else counts there is added by `expenseRows`. */
 export async function listExpenses(): Promise<Expense[]> {
-  return q("SELECT id, date, -amount AS amount, category, note, created_at FROM cash_entries WHERE amount < 0 ORDER BY date, id")
+  return q("SELECT id, date, time, -amount AS amount, category, note, photo_at, created_at FROM cash_entries WHERE amount < 0 ORDER BY date, id")
     .all<Expense>();
 }
 
-export async function addExpense(date: string, amount: number, category: string, note: string | null = null) {
-  await q("INSERT INTO cash_entries(date, amount, category, note) VALUES (?,?,?,?)")
-    .run(date, -Math.round(amount), category, note);
+/** What the form gives: everything but the id and the photo, which is `setExpensePhoto`. */
+export type ExpenseFields = Pick<Expense, "date" | "time" | "amount" | "category" | "note">;
+
+/** Returns the new row's id. */
+export async function addExpense(e: ExpenseFields): Promise<number> {
+  const meta = await q("INSERT INTO cash_entries(date, time, amount, category, note) VALUES (?,?,?,?,?)")
+    .run(e.date, e.time, -Math.round(e.amount), e.category, e.note);
+  return meta.last_row_id;
 }
 
-export async function updateExpense(
-  id: number, date: string, amount: number, category: string, note: string | null = null,
-): Promise<boolean> {
-  const meta = await q("UPDATE cash_entries SET date=?, amount=?, category=?, note=? WHERE id=?")
-    .run(date, -Math.round(amount), category, note, id);
+export async function updateExpense(id: number, e: ExpenseFields): Promise<boolean> {
+  const meta = await q("UPDATE cash_entries SET date=?, time=?, amount=?, category=?, note=? WHERE id=?")
+    .run(e.date, e.time, -Math.round(e.amount), e.category, e.note, id);
   return (meta.changes ?? 0) > 0;
 }
 
 export async function deleteExpense(id: number) {
-  await q("DELETE FROM cash_entries WHERE id=?").run(id);
+  await db().batch([
+    q("DELETE FROM expense_photos WHERE entry_id=?").bound(id),
+    q("DELETE FROM cash_entries WHERE id=?").bound(id),
+  ]);
+}
+
+/** An expense's photo, as the data: URL it was stored as. */
+export async function getExpensePhoto(id: number): Promise<string | undefined> {
+  return (await q("SELECT data FROM expense_photos WHERE entry_id=?").get<{ data: string }>(id))?.data;
+}
+
+/** Store (a data: URL) or, with null, remove an expense's photo. `photo_at` moves with it. */
+export async function setExpensePhoto(id: number, data: string | null) {
+  await db().batch([
+    data == null
+      ? q("DELETE FROM expense_photos WHERE entry_id=?").bound(id)
+      : q("INSERT INTO expense_photos(entry_id, data) VALUES (?,?) ON CONFLICT(entry_id) DO UPDATE SET data=excluded.data").bound(id, data),
+    q("UPDATE cash_entries SET photo_at=? WHERE id=?").bound(data == null ? null : nowIso(), id),
+  ]);
 }
 
 /** Everything that counts as spending, for `expenseRows`. Cancelled plans and settled cards

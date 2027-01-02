@@ -185,7 +185,9 @@ by mistake.
 
 ## Expenses and the budget
 
-`/expenses` shows one month at a time: what you spent, on what, and how full the budget is.
+`/expenses` shows what you spent over a period, on what, and how full the budget is. It opens on
+this month; `PeriodFilter` picks another month, a quick range or any two dates. The budget is
+monthly, so its panel follows a single month and shows this one otherwise.
 The maths is `lib/expenses.ts` (self-check: `node scripts/check-expenses.mjs`). What's typed there
 is in `cash_entries` (migration `0030`), stored negative and read back positive by `listExpenses`.
 `expenseRows` adds the rest from the tables that already have it, so **nothing is entered twice**:
@@ -197,16 +199,24 @@ is in `cash_entries` (migration `0030`), stored negative and read back positive 
   purchases was tried, and old spending silently cancelled this month's payment;
 - a subscription counts on each day it billed, cancelled plans included.
 
-**Still to pay this month** lists what's due on each open debt marked as an expense (`debtsDue`) and
-the subscriptions yet to bill, and draws them as the paler part of the bars. What's due is the
-`monthly_payment` less what you've paid this month; a loan has none, so it shows only once its due
-date's month comes. All of it goes on the bar, and none of
-it is spending until a payment is recorded.
+**A month counts its bills from the 1st**, paid or not, in every figure on the page: the table, the
+chart, the totals and the budget, so "left" is what's really left. An unpaid one is a row with `unpaid`
+(`unpaidRows`): this month's subscriptions yet to bill, and what `debtsDue` says each marked debt owes.
+It's drawn paler, and paying it changes nothing but that. **Installments follow their schedule** from
+the first payment (`missedInstallments`), so an earlier month you never recorded stays listed there;
+"Mark as paid" dates it in its own month. Paying more than a month's installment catches up earlier
+ones. A loan has no set payment, so it's listed only once its due date's month comes.
+
+A typed expense also has an optional `time` ("HH:MM", Vietnam, now by default) and **photo** (migration
+`0032`). The photo is in `expense_photos`, served by `/api/expense-photo/<id>?v=<photo_at>`, and the
+browser shrinks it to under 90,000 characters first (`components/expense-photo.tsx`). Keep that limit:
+D1 refuses a statement over 100 KB, and the nightly backup writes a row as one. "Hide amounts" blurs
+photos (`data-photo`).
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
 choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never
 read), and investments and deposits are left out. Expenses never touch net worth,
-goals or the streak. One can't be dated in the future.
+goals or the streak. A typed one can't be dated in the future.
 
 The **budget** is one setting for every month (`meta.cash_budget`, `Budget`): a limit on
 everything, and one per category if you want it. How full a limit is comes from the rows, so changing it

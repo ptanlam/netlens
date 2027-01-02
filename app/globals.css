@@ -653,6 +653,10 @@ html[data-mask][data-mask] :is(div, p)[data-amount]:not([data-unmask], [data-unm
 html[data-mask][data-mask] :is(.text-right, .text-end) > :is(div, p)[data-amount]:not([data-unmask], [data-unmask] *) {
   margin-inline-start: auto;
 }
+/* A receipt is mostly amounts, so an expense's photo blurs whole. */
+html[data-mask] img[data-photo] {
+  filter: blur(0.75rem);
+}
 /* Chart text is SVG, which a pseudo-element can't stand in for: the axis figures blur the
    real thing, and the P&L calendar swaps in `MASKED_FIGURE` (`lib/mask.ts`) and blurs that.
    A reference to the SVG filter in `app/layout.tsx`, not `blur(4px)`: WebKit draws SVG text
