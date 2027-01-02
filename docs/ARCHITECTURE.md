@@ -32,7 +32,7 @@ Pure, dependency-free logic (safe to import from client components) lives in
 | `lib/types.ts` | Shared interfaces + `as const` arrays (`ASSET_TYPES`, `INTEREST_TYPES`, `PRICE_SOURCES`). Client-safe. |
 | `lib/savings.ts` | Interest maths over the `Accruing` shape — used by BOTH savings and debts. |
 | `lib/subscriptions.ts` | Billing-cycle maths over the `Billable` shape — renewal dates, ₫/month, the 12-month forecast. |
-| `lib/expenses.ts` | Spending per month, drawn from typed expenses, card charges, card payments and subscriptions, and how full the monthly budget is. Pure; see AGENTS.md "Expenses and the budget". |
+| `lib/expenses.ts` | Spending per month, drawn from typed expenses, card charges, payments on debts marked as an expense, and subscriptions, and how full the monthly budget is. Pure; see AGENTS.md "Expenses and the budget". |
 | `lib/realestate.ts` | Land valuation from nearby comps + an optional area index. Pure; see AGENTS.md "Real estate". |
 | `lib/goals.ts` | Goal progress + the forward projection. Pure; reads a `GoalWorld` gathered by `db.buildGoalWorld()`. |
 | `lib/settings.ts` | `SETTINGS_SECTIONS` — the settings rail, shared server/client. |
@@ -122,11 +122,11 @@ prefer additive changes or sentinel values (e.g. debts use `term_months <= 0` to
   payments; each payment reduces it (floored at 0). Fixed-term debts stop accruing at
   maturity, revolving ones accrue to today. The dashboard net worth and the debts table
   both use `owed(...)`, not `currentValue`, so payments reduce what's owed everywhere.
-- **Credit cards take charges.** `card_charges` rows (always positive) are passed to
-  `debtOwed(debt, payments, at, charges)` as its fourth argument. A `credit` balance is
-  `principal + charges − payments`, counting only those on or after `start_date`. Every caller passes them: the
-  dashboard, `GoalWorld.chargesByDebt` (goals and the forecast), and the Debts page.
-  Statement cycles and spend are in `lib/cards.ts`.
+- **Credit cards are installments.** One with a term owes `monthly_payment × term_months` less what's
+  been paid. An older card with no term is a balance: `principal + charges − payments`, counting only
+  those on or after `start_date`, with `card_charges` passed to `debtOwed(debt, payments, at, charges)`
+  as its fourth argument. Every caller passes them: the dashboard, `GoalWorld.chargesByDebt` (goals
+  and the forecast), and the Debts page. Statement cycles and spend are in `lib/cards.ts`.
 Savings estimates ignore intermediate withdrawals; debt estimates DO account for
 recorded repayments but not for fees/minimum-payment rules.
 

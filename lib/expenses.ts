@@ -5,19 +5,19 @@
  * elsewhere, so it's read from there instead of typed twice:
  *
  * - a **card charge** counts on the day you bought the thing;
- * - a **card payment** counts for whatever it pays that wasn't already counted. Purchases
+ * - a **payment on a debt marked as an expense** counts for whatever it pays that wasn't already counted. Purchases
  *   recorded on the card are settled first, so they're never spent twice, and the rest is
  *   spending the app has no other record of. Record no purchases and the whole payment counts;
  * - a **subscription** counts on each day it billed, worked out from its schedule.
  *
- * Only expenses count. Income isn't tracked. A loan repayment is a debt being paid down, which
- * is the Debts page's business, and investments and deposits are money you still have.
+ * Only expenses count. Income isn't tracked, and investments and deposits are money you still
+ * have. Whether paying a debt is spending is yours to say, debt by debt (`Debt.is_expense`).
  *
  * Nothing is stored beyond the rows, and nothing dated after `today` counts.
  *
  * Self-check: `node scripts/check-expenses.mjs`.
  */
-import { addMonths, debtOwed } from "./savings";
+import { addMonths, debtOwed, maturityDate, maturityValue } from "./savings";
 import { chargesBetween } from "./subscriptions";
 import {
   EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type CardCharge, type Debt, type DebtPayment, type Expense, type Subscription,
@@ -36,7 +36,7 @@ export interface ExpenseRow {
   /** Your note, or what it was paid to. Null when there's nothing to add to the category. */
   label: string | null;
   source: ExpenseSource;
-  /** A card payment's full amount. `amount` is the part that counts, 0 when its purchases
+  /** A debt payment's full amount. `amount` is the part that counts, 0 when its purchases
    *  were all counted already. */
   paid?: number;
   /** The stored row, when it's one you can edit on the Expenses page. */
@@ -48,7 +48,7 @@ export interface ExpenseInput {
   charges: CardCharge[];
   /** Cancelled plans included: what they billed was spent too. */
   subscriptions: Subscription[];
-  /** Settled ones included: what you put on a card was spent either way. Only cards are read. */
+  /** Settled ones included: what you paid was spent either way. */
   debts: Debt[];
   payments: DebtPayment[];
 }
@@ -60,14 +60,14 @@ function billsTo(s: Subscription, card: Debt): boolean {
 }
 
 /**
- * Matches one card's payments against the spending on it that already counts (its charges, and
- * subscriptions billed to it). `counted` is what each payment adds, by payment id. `unpaid` is
+ * Matches one debt's payments against the spending on it that already counts (its charges, and
+ * subscriptions billed to it; a loan has neither). `counted` is what each payment adds, by payment id. `unpaid` is
  * counted spending no payment has covered yet.
  */
-function settleCard(d: ExpenseInput, card: Debt, today: string): { counted: Map<number, number>; unpaid: number } {
+function settleDebt(d: ExpenseInput, card: Debt, today: string): { counted: Map<number, number>; unpaid: number } {
   const spent = [
     ...d.charges.filter((c) => c.debt_id === card.id),
-    ...d.subscriptions.filter((s) => billsTo(s, card))
+    ...d.subscriptions.filter((s) => card.kind === "credit" && billsTo(s, card))
       .flatMap((s) => chargesBetween(s, s.start_date, today).map((date) => ({ date, amount: s.amount }))),
   ].filter((x) => x.date <= today);
   const payments = d.payments
@@ -88,9 +88,8 @@ export const categoryLabel = (c: string) => EXPENSE_CATEGORY_LABELS[c] ?? c;
 
 /** Every line up to and including `today`, newest first. */
 export function expenseRows(d: ExpenseInput, today: string): ExpenseRow[] {
-  const cards = d.debts.filter((x) => x.kind === "credit");
-  const card = new Map(cards.map((x) => [x.id, x.lender]));
-  const counted = new Map(cards.flatMap((c) => [...settleCard(d, c, today).counted]));
+  const card = new Map(d.debts.map((x) => [x.id, x.lender]));
+  const counted = new Map(d.debts.filter((x) => x.is_expense).flatMap((c) => [...settleDebt(d, c, today).counted]));
   const rows: ExpenseRow[] = [
     ...d.expenses.map((e): ExpenseRow => ({
       key: `typed:${e.id}`, date: e.date, amount: e.amount, category: e.category, label: e.note, source: "typed", expense: e,
@@ -99,7 +98,7 @@ export function expenseRows(d: ExpenseInput, today: string): ExpenseRow[] {
       key: `card:${c.id}`, date: c.date, amount: c.amount, category: c.category,
       label: c.note ?? card.get(c.debt_id) ?? null, source: "card",
     })),
-    // `counted` has no entry for a loan's payment, which is a debt paid down.
+    // `counted` has no entry for a payment on a debt you haven't marked as an expense.
     ...d.payments.flatMap((p): ExpenseRow[] => {
       const amount = counted.get(p.id);
       return amount == null ? [] : [{
@@ -141,36 +140,44 @@ export function spendByCategory(rows: ExpenseRow[], month: string): { category: 
   return [...m].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
 }
 
-/** A card bill to get ready for. */
-export interface CardDue {
+/** A bill to get ready for, on a debt marked as an expense. */
+export interface DebtDue {
   id: number;
   name: string;
   /** What's left to pay this month. */
   due: number;
   /** The part of it that will add to your spending: the rest is purchases already counted. */
   adds: number;
-  /** False when the card has no monthly payment, so `due` is its whole balance. */
-  planned: boolean;
+  /** What `due` is: the monthly payment, a loan reaching its due date, or the whole balance
+   *  of a card entered without a monthly payment. */
+  why: "monthly" | "term" | "balance";
 }
 
 /**
- * What each open card still has to be paid in today's month, biggest first: its monthly payment
- * less what you've paid this month, and never more than you owe. A card with no monthly payment
- * is taken to be paid off in full, and as dealt with once you've paid anything this month.
+ * What each open debt marked as an expense still has to be paid in today's month, biggest first.
+ * A monthly payment is due every month until the debt is cleared, less what you've paid this
+ * month. A loan has no set payment, so only its due date puts it here. A card with neither is
+ * taken to be paid off in full, and as dealt with once you've paid anything this month.
  */
-export function cardPaymentsDue(d: ExpenseInput, today: string): CardDue[] {
+export function debtsDue(d: ExpenseInput, today: string): DebtDue[] {
   const at = new Date(`${today}T00:00:00Z`);
-  return d.debts.flatMap((c): CardDue[] => {
-    if (c.kind !== "credit" || c.archived) return [];
+  const month = today.slice(0, 7);
+  return d.debts.flatMap((c): DebtDue[] => {
+    if (!c.is_expense || c.archived || c.start_date.slice(0, 7) > month) return [];
     const payments = d.payments.filter((p) => p.debt_id === c.id);
-    const paid = payments.reduce((a, p) => (p.date.startsWith(today.slice(0, 7)) && p.date <= today ? a + p.amount : a), 0);
+    const paid = (from: string) => payments.reduce((a, p) => (p.date.startsWith(from) && p.date <= today ? a + p.amount : a), 0);
     const owed = debtOwed(c, payments, at, d.charges.filter((x) => x.debt_id === c.id));
-    const due = c.monthly_payment ? Math.min(c.monthly_payment - paid, owed) : paid > 0 ? 0 : owed;
+    const [why, left]: [DebtDue["why"], number] = c.monthly_payment
+      ? ["monthly", Math.min(c.monthly_payment - paid(month), owed)]
+      : c.kind === "credit"
+        ? ["balance", paid(month) > 0 ? 0 : owed]
+        : maturityDate(c).slice(0, 7) > month
+          ? ["term", 0]
+          // A fixed loan's interest runs to its due date, so that's the figure to have ready.
+          : ["term", c.kind === "fixed" ? maturityValue(c) - paid("") : owed];
+    const due = Math.round(left);
     if (due <= 0) return [];
-    return [{
-      id: c.id, name: c.lender ?? "Credit card", due, planned: !!c.monthly_payment,
-      adds: Math.max(0, due - settleCard(d, c, today).unpaid),
-    }];
+    return [{ id: c.id, name: c.lender ?? "Debt", due, why, adds: Math.max(0, due - settleDebt(d, c, today).unpaid) }];
   }).sort((a, b) => b.due - a.due);
 }
 

@@ -78,4 +78,11 @@ assert.equal(debtOwed(card, [{ date: "2026-11-21", amount: 100 }], justAfterMidn
 const loan = { ...card, kind: "flexible", term_months: 12, rate: 0 };
 assert.equal(debtOwed(loan, [], at, spent), 1_000);
 
+// ---- installments: everything still to pay, whatever was charged to the card since ----
+const plan = { principal: 12_000, rate: 0, start_date: "2026-11-01", term_months: 12, interest_type: "simple", kind: "credit", monthly_payment: 1_100 };
+const day = new Date("2026-12-15T12:00:00Z");
+assert.equal(debtOwed(plan, [], day), 13_200);
+assert.equal(debtOwed(plan, [{ date: "2026-12-01", amount: 1_100 }, { date: "2027-01-01", amount: 1_100 }], day, [{ date: "2026-12-02", amount: 500 }]), 12_100);
+assert.equal(debtOwed({ ...plan, monthly_payment: 999 }, [], day), 12_000, "a rounded payment never owes less than was borrowed");
+
 console.log("cards: ok");

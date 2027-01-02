@@ -15,7 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { fmtVND } from "@/lib/format";
 import {
-  chargedSince, debtOwed, isMatured, isRevolving, maturityDate, maturityValue, paidOff, paidThisMonth,
+  chargedSince, debtOwed, isInstallment, isMatured, isRevolving, maturityDate, maturityValue, paidOff, paidThisMonth,
 } from "@/lib/savings";
 import { CardUsage } from "@/components/card-usage";
 import { ValueOverTime, buildDailySeries } from "@/components/value-over-time";
@@ -28,6 +28,7 @@ import { PageHeader } from "@/components/page-header";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,7 +44,7 @@ type ActionResult = { ok: boolean; message: string; warning?: string | null };
 const KIND_LABEL: Record<DebtKind, string> = {
   fixed: "Fixed term (interest on the original amount)",
   flexible: "Flexible (interest on the remaining balance)",
-  credit: "Credit (monthly payment required)",
+  credit: "Credit card (equal monthly payments)",
 };
 
 interface DebtRow {
@@ -56,6 +57,8 @@ interface DebtRow {
    *  closed would climb back out of zero the next day. Settling it is what says stop. */
   owed: number;
   paid: number;
+  /** The principal, plus the charges on a card that has no period. */
+  borrowed: number;
   maturityMs: number;
   isCredit: boolean;
   settled: boolean;
@@ -65,22 +68,31 @@ interface DebtRow {
 function DebtForm({
   action,
   debt,
+  borrowed,
   onDone,
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
   debt?: Debt;
+  /** What was borrowed, when that's more than `principal` (an older card with charges on it). */
+  borrowed?: number;
   onDone?: () => void;
 }) {
   const [pending, startTransition] = React.useTransition();
   const [kind, setKind] = React.useState<DebtKind>(debt?.kind ?? "fixed");
   const credit = kind === "credit";
+  // Null until you choose: a card's payments are usually spending, a loan's usually aren't.
+  const [marked, setMarked] = React.useState<boolean | null>(debt ? debt.is_expense === 1 : null);
+  const isExpense = marked ?? credit;
   const formRef = React.useRef<HTMLFormElement>(null);
   const today = new Date().toLocaleDateString("sv-SE");
 
   return (
     <form
       ref={formRef}
-      action={(fd) =>
+      // Not `action`: React empties a form after its action runs, so an error would wipe what you typed.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
         startTransition(async () => {
           const res = await action(fd);
           if (res.ok) {
@@ -88,16 +100,17 @@ function DebtForm({
             if (!debt) {
               formRef.current?.reset();
               setKind("fixed");
+              setMarked(null);
             }
             onDone?.();
           } else toast.error(res.message);
-        })
-      }
+        });
+      }}
       className="grid gap-4 sm:grid-cols-2"
     >
       <div className="grid gap-2 sm:col-span-2">
         <Label htmlFor="d-kind">Debt type</Label>
-        <Select name="kind" value={kind} onValueChange={(v) => v != null && setKind(v as DebtKind)}>
+        <Select name="kind" items={KIND_LABEL} value={kind} onValueChange={(v) => v != null && setKind(v as DebtKind)}>
           <SelectTrigger id="d-kind" className="w-full">
             <SelectValue />
           </SelectTrigger>
@@ -113,25 +126,12 @@ function DebtForm({
         <Input id="d-lender" name="lender" defaultValue={debt?.lender ?? undefined} placeholder="e.g. Visa credit card" />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="d-principal">{credit ? "Balance on that date (VND)" : "Principal (VND)"}</Label>
+        <Label htmlFor="d-principal">Amount borrowed (VND)</Label>
         <CurrencyInput
           id="d-principal"
           name="principal"
-          defaultValue={debt?.principal}
-          placeholder={credit ? "0" : "20.000.000"}
-          required
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="d-rate">Interest rate (% / year{credit ? ", APR" : ""})</Label>
-        <Input
-          id="d-rate"
-          name="rate"
-          type="number"
-          min="0"
-          step="0.01"
-          defaultValue={debt?.rate}
-          placeholder={credit ? "24" : "10"}
+          defaultValue={borrowed ?? debt?.principal}
+          placeholder="20.000.000"
           required
         />
       </div>
@@ -142,69 +142,59 @@ function DebtForm({
             id="d-monthly"
             name="monthly_payment"
             defaultValue={debt?.monthly_payment ?? undefined}
-            placeholder="3.000.000"
+            placeholder="1.800.000"
             required
           />
         </div>
       ) : (
         <div className="grid gap-2">
-          <Label htmlFor="d-term">Term (months)</Label>
-          <Input
-            id="d-term"
-            name="term_months"
-            type="number"
-            min="1"
-            step="1"
-            defaultValue={debt?.term_months || undefined}
-            placeholder="24"
-            required
-          />
+          <Label htmlFor="d-rate">Interest rate (% / year)</Label>
+          <Input id="d-rate" name="rate" type="number" min="0" step="0.01" defaultValue={debt?.rate} placeholder="10" required />
         </div>
       )}
       <div className="grid gap-2">
-        <Label htmlFor="d-start">{credit ? "Balance as of" : "Start date"}</Label>
+        <Label htmlFor="d-term">{credit ? "Period (months)" : "Term (months)"}</Label>
+        <Input
+          id="d-term"
+          name="term_months"
+          type="number"
+          min="1"
+          step="1"
+          defaultValue={debt?.term_months || undefined}
+          placeholder={credit ? "12" : "24"}
+          required
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="d-start">Start date</Label>
         <Input id="d-start" name="start_date" type="date" defaultValue={debt?.start_date ?? today} required />
       </div>
-      {credit && (
-        <>
-          <div className="grid gap-2">
-            <Label htmlFor="d-limit">Credit limit (VND, optional)</Label>
-            <CurrencyInput
-              id="d-limit"
-              name="credit_limit"
-              defaultValue={debt?.credit_limit ?? undefined}
-              placeholder="50.000.000"
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="d-statement">Statement closes on day (optional)</Label>
-            <Input
-              id="d-statement"
-              name="statement_day"
-              type="number"
-              min="1"
-              max="31"
-              step="1"
-              defaultValue={debt?.statement_day ?? undefined}
-              placeholder="Calendar month if blank"
-            />
-          </div>
-        </>
+      {!credit && (
+        <div className="grid gap-2">
+          <Label htmlFor="d-interest">Interest method</Label>
+          <Select name="interest_type" defaultValue={debt?.interest_type ?? "compound"}>
+            <SelectTrigger id="d-interest" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {INTEREST_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t === "simple" ? "Simple" : "Compound (monthly)"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       )}
-      <div className="grid gap-2">
-        <Label htmlFor="d-interest">Interest method</Label>
-        <Select name="interest_type" defaultValue={debt?.interest_type ?? "compound"}>
-          <SelectTrigger id="d-interest" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {INTEREST_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t === "simple" ? "Simple" : "Compound (monthly)"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="grid gap-1 sm:col-span-2">
+        <label className="flex items-center gap-2 text-body-sm font-semibold">
+          <Checkbox checked={isExpense} onCheckedChange={setMarked} />
+          Count payments as an expense
+        </label>
+        <p className="text-caption text-muted-foreground">
+          What you pay on this debt then fills your budget on the Expenses page.
+        </p>
+        <input type="hidden" name="is_expense" value={isExpense ? "on" : ""} />
       </div>
       <div className="grid gap-2 sm:col-span-2">
         <Label htmlFor="d-note">Note (optional)</Label>
@@ -237,7 +227,7 @@ function AddDebtDialog() {
   );
 }
 
-function EditDebtDialog({ debt }: { debt: Debt }) {
+function EditDebtDialog({ debt, borrowed }: { debt: Debt; borrowed: number }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -250,7 +240,7 @@ function EditDebtDialog({ debt }: { debt: Debt }) {
         <DialogHeader>
           <DialogTitle>Edit debt</DialogTitle>
         </DialogHeader>
-        <DebtForm action={(fd) => updateDebt(debt.id, fd)} debt={debt} onDone={() => setOpen(false)} />
+        <DebtForm action={(fd) => updateDebt(debt.id, fd)} debt={debt} borrowed={borrowed} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -520,7 +510,9 @@ const columns: ColumnDef<DebtRow>[] = [
         <div>
           <div className="whitespace-normal font-semibold">{d.lender ?? "Loan"}</div>
           <div className="whitespace-normal text-caption text-muted-foreground">
-            <Amt>{fmtVND(d.principal)}</Amt> · {row.original.isCredit ? `since ${d.start_date}` : `${d.term_months}mo`}
+            <Amt>{fmtVND(d.principal)}</Amt> · {isRevolving(d) ? `since ${d.start_date}` : `${d.term_months}mo`}
+            {isInstallment(d) && <> · <Amt>{fmtVND(d.monthly_payment ?? 0)}</Amt>/mo</>}
+            {d.is_expense === 1 && " · expense"}
             {/* The Rate column gives way on a phone; the list is sorted by it, so it stays. */}
             <span className="sm:hidden"> · {d.rate}%</span>
           </div>
@@ -551,7 +543,7 @@ const columns: ColumnDef<DebtRow>[] = [
     size: 126,
     meta: { phone: false },
     cell: ({ row }) =>
-      row.original.isCredit ? (
+      isRevolving(row.original.debt) ? (
         <span className="text-muted-foreground">—</span>
       ) : (
         <span className="tabular-nums">{maturityDate(row.original.debt)}</span>
@@ -614,7 +606,7 @@ const columns: ColumnDef<DebtRow>[] = [
           debt={row.original.debt}
           cleared={row.original.owed === 0 && row.original.paid > 0}
         />
-        <EditDebtDialog debt={row.original.debt} />
+        <EditDebtDialog debt={row.original.debt} borrowed={row.original.borrowed} />
         <DeleteDebtButton debt={row.original.debt} />
       </div>
     ),
@@ -670,6 +662,11 @@ const SETTLED_SELECTION: RowSelection<DebtRow> = {
   actions: (rows, clear) => <DebtBulkActions rows={rows} clear={clear} settled />,
 };
 
+/** What's been borrowed on a debt by `atMs`. Charges add to it only on a card with no period. */
+function borrowedBy(debt: Debt, charges: CardCharge[], atMs: number): number {
+  return debt.principal + (isInstallment(debt) ? 0 : chargedSince(charges, debt.start_date, atMs));
+}
+
 export function DebtsManager({
   debts,
   payments,
@@ -723,6 +720,7 @@ export function DebtsManager({
           charges: chs,
           owed: settled ? 0 : debtOwed(debt, pmts, now, chs),
           paid: pmts.reduce((a, p) => a + p.amount, 0),
+          borrowed: borrowedBy(debt, chs, nowMs),
           maturityMs: isRevolving(debt)
             ? Number.POSITIVE_INFINITY
             : Date.parse(maturityDate(debt) + "T00:00:00Z"),
@@ -731,7 +729,7 @@ export function DebtsManager({
           paidThisMonth: paidThisMonth(pmts, now),
         };
       }),
-    [debts, byDebt, chargesBy, now],
+    [debts, byDebt, chargesBy, now, nowMs],
   );
 
   const active = rows.filter((r) => !r.settled);
@@ -748,12 +746,11 @@ export function DebtsManager({
   // balance date were already in that balance. Never below 0: settling a debt without recording
   // every repayment leaves a gap in the records, not interest you were given back.
   const interest = rows.reduce((a, r) => {
-    const borrowed = r.debt.principal + chargedSince(r.charges, r.debt.start_date, nowMs);
-    return a + Math.max(0, r.owed + paidOff(r.debt, r.payments, now) - borrowed);
+    return a + Math.max(0, r.owed + paidOff(r.debt, r.payments, now) - r.borrowed);
   }, 0);
   // `owed > 0` is the fix for a nag that never stopped: the check only ever asked whether
   // you'd paid *this month*, so a card you cleared last year was flagged every month after.
-  const dueThisMonth = active.filter((r) => r.isCredit && r.owed > 0 && !r.paidThisMonth);
+  const dueThisMonth = active.filter((r) => r.isCredit && r.owed > 0 && !r.paidThisMonth && r.debt.start_date.slice(0, 7) <= today.slice(0, 7));
 
   // Baseline is the interest-free balance — what you borrowed, less what you've repaid by
   // that date — so the band above it is the interest still sitting in the balance. Lifetime
@@ -779,7 +776,8 @@ export function DebtsManager({
   const isOver = (debt: Debt, at: Date) => at.getTime() > (endOf.get(debt.id) ?? Number.POSITIVE_INFINITY);
 
   const chargesOf = (debt: Debt) => (debt.kind === "credit" ? chargesBy.get(debt.id) ?? [] : []);
-  const cards = active.filter((r) => r.isCredit);
+  // Only for charges already recorded: a card paid in installments doesn't need any.
+  const cards = active.filter((r) => r.charges.length > 0);
 
   const series = buildDailySeries(
     charted.map((c) => c.debt),
@@ -788,7 +786,7 @@ export function DebtsManager({
       if (isOver(debt, at)) return { base: 0, interest: 0 };
       const pmts = byDebt.get(debt.id) ?? [];
       const paid = paidOff(debt, pmts, at);
-      const borrowed = debt.principal + chargedSince(chargesOf(debt), debt.start_date, at.getTime());
+      const borrowed = borrowedBy(debt, chargesOf(debt), at.getTime());
       return {
         base: Math.max(0, borrowed - paid),
         interest: debtOwed(debt, pmts, at, chargesOf(debt)) + paid - borrowed,
@@ -800,20 +798,19 @@ export function DebtsManager({
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Debts" actions={<AddDebtDialog />}>
-        {say(<>
-        Loans and credit accounts. <span className="italic">Fixed</span> charges interest on
-        the original amount, <span className="italic">Flexible</span> recomputes on the
-        remaining balance, and <span className="italic">Credit</span>{" "}
-        {/* The explicit space is load-bearing: an `&apos;` further down splits this into
-            two JSX text nodes, and the split eats the space that opened the first one. */}
-        flags any card you haven’t paid this month. Record repayments with the wallet
-        button, and card purchases with Add charge under Card usage.
-        </>, <>
-          Know your enemies. <strong>Fixed</strong> loans charge interest on everything you borrowed.{" "}
-          <strong>Flexible</strong> ones charge it on what’s left. <strong>Credit</strong> sounds the alarm
-          about any card you haven’t paid this month. Fight back with the wallet button to record a
-          repayment, and log card purchases with Add charge under Card usage.
-        </>)}
+        {say(
+          <>
+            Loans and credit cards. <span className="italic">Fixed</span> charges interest on the original
+            amount, <span className="italic">Flexible</span> on what&rsquo;s left,
+            and <span className="italic">Credit card</span> is paid off in equal monthly payments. Record a
+            repayment with the wallet button.
+          </>,
+          <>
+            Know your enemies. <strong>Fixed</strong> loans charge interest on everything you borrowed,{" "}
+            <strong>Flexible</strong> ones on what’s left, and a <strong>Credit card</strong> is beaten in equal
+            monthly payments. Fight back with the wallet button to record a repayment.
+          </>,
+        )}
       </PageHeader>
 
       {scene}

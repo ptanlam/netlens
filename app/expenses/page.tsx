@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import * as db from "@/lib/db";
-import { cardPaymentsDue, expenseRows, stillToBill } from "@/lib/expenses";
+import { debtsDue, expenseRows, stillToBill } from "@/lib/expenses";
 import { isComic } from "@/lib/look-server";
 import { ExpensesScene } from "@/components/comic/scenes";
 import { ExpensesManager } from "@/components/expenses-manager";
@@ -13,7 +13,7 @@ export default async function ExpensesPage() {
   const rows = expenseRows(input, today);
   return (
     <ExpensesManager
-      rows={rows} budget={budget} toBill={stillToBill(input.subscriptions, today)} cards={cardPaymentsDue(input, today)} today={today}
+      rows={rows} budget={budget} toBill={stillToBill(input.subscriptions, today)} debts={debtsDue(input, today)} today={today}
       scene={(await isComic()) && <ExpensesScene rows={rows} budget={budget} today={today} />}
     />
   );

@@ -215,13 +215,27 @@ export function paidOff(d: Accruing & { kind?: string }, payments: Payment[], to
     .reduce((a, p) => a + p.amount, 0);
 }
 
+/** A card debt paid off in equal monthly payments. One with no term is an open-ended balance,
+ *  which is how every card was entered before installments. */
+export function isInstallment(d: Pick<Accruing, "term_months"> & { kind?: string }): boolean {
+  return d.kind === "credit" && !isRevolving(d);
+}
+
+/** Everything an installment debt costs, interest and fees included. Never under what was
+ *  borrowed: a bank rounds each payment, and the odd dong it drops is still owed. */
+export function installmentTotal(d: Accruing & { monthly_payment?: number | null }): number {
+  return Math.max(d.principal, (d.monthly_payment ?? 0) * d.term_months);
+}
+
 /**
  * Amount owed on a debt, respecting its `kind`:
  * - `fixed`    — interest accrues on the ORIGINAL principal to maturity; payments only
  *   reduce the balance (early payment does NOT reduce interest).
  * - `flexible` — fixed term, reducing-balance: interest is recomputed on the remaining
  *   balance after each payment (early payment saves interest).
- * - `credit`   — open-ended card/line: the entered principal IS the balance as of
+ * - `credit` with a term — installments: every payment still to make, so the total
+ *   (`installmentTotal`) less what's been paid. Card charges don't move it.
+ * - `credit` without one — open-ended card/line: the entered principal IS the balance as of
  *   `start_date`, raised by every card charge and reduced by every payment from that day on.
  *   It does NOT accrue interest against wall-clock time (the balance is a snapshot you
  *   refresh from your statement), so the figure stays put; what's due each period is the
@@ -231,13 +245,15 @@ export function paidOff(d: Accruing & { kind?: string }, payments: Payment[], to
  * dated before `start_date` is already inside the typed balance, so it doesn't count again.
  */
 export function debtOwed(
-  d: Accruing & { kind?: string },
+  d: Accruing & { kind?: string; monthly_payment?: number | null },
   payments: Payment[] = [],
   today = new Date(),
   charges: Payment[] = [],
 ): number {
   const nowMs = today.getTime();
   const paidToDate = () => paidOff(d, payments, today);
+
+  if (isInstallment(d)) return Math.max(0, installmentTotal(d) - paidToDate());
 
   // Credit / revolving: outstanding balance is a snapshot, not a compounding curve.
   if (d.kind === "credit" || isRevolving(d)) {

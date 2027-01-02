@@ -9,7 +9,7 @@ registerHooks({
   },
 });
 const {
-  budgetFills, cardPaymentsDue, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
+  budgetFills, debtsDue, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
 } = await import("../lib/expenses.ts");
 
 const today = "2026-11-20";
@@ -29,7 +29,7 @@ const input = {
     { id: 3, name: "Old", amount: 70_000, cycle: "monthly", start_date: "2026-09-15", cancelled_date: "2026-10-20" },
     { id: 4, name: "Soon", amount: 1, cycle: "monthly", start_date: "2026-12-01", cancelled_date: null },
   ],
-  debts: [{ id: 1, kind: "credit", lender: "Visa" }, { id: 2, kind: "loan", lender: "Bank" }],
+  debts: [{ id: 1, kind: "credit", lender: "Visa", is_expense: 1 }, { id: 2, kind: "fixed", lender: "Bank", is_expense: 0 }],
   payments: [],
 };
 const rows = expenseRows(input, today);
@@ -92,8 +92,8 @@ assert.deepEqual(counts({ charges: [], subscriptions: onCard, payments: [pay(1, 
 assert.ok(!spendByCategory(expenseRows({ ...input, payments: [pay(1, 1, "2026-11-12", 200_000)] }, today), "2026-11").some((c) => c.category === "card"));
 
 // Still due: the monthly payment, less what's paid, capped at what's owed.
-const visa = { id: 1, kind: "credit", lender: "Visa", principal: 5_000_000, start_date: "2026-10-01", term_months: 0, rate: 0, archived: 0, monthly_payment: 1_000_000 };
-const due = (card, over = {}) => cardPaymentsDue({ ...input, charges: [], debts: [{ ...visa, ...card }], ...over }, today).map((c) => [c.due, c.adds]);
+const visa = { id: 1, kind: "credit", lender: "Visa", principal: 5_000_000, start_date: "2026-10-01", term_months: 0, rate: 0, archived: 0, is_expense: 1, monthly_payment: 1_000_000 };
+const due = (card, over = {}) => debtsDue({ ...input, charges: [], debts: [{ ...visa, ...card }], ...over }, today).map((c) => [c.due, c.adds]);
 assert.deepEqual(due({}), [[1_000_000, 1_000_000]]);
 assert.deepEqual(due({}, { payments: [pay(1, 1, "2026-11-12", 400_000)] }), [[600_000, 600_000]]);
 assert.deepEqual(due({}, { payments: [pay(1, 1, "2026-10-12", 400_000)] }), [[1_000_000, 1_000_000]], "last month's doesn't count");
@@ -105,6 +105,18 @@ assert.deepEqual(due({ principal: 0 }, { charges: input.charges }), [[200_000, 0
 // No monthly payment: the whole balance, until something is paid this month.
 assert.deepEqual(due({ monthly_payment: null }), [[5_000_000, 5_000_000]]);
 assert.deepEqual(due({ monthly_payment: null }, { payments: [pay(1, 1, "2026-11-12", 1)] }), []);
-assert.deepEqual([...due({ archived: 1 }), ...due({ kind: "fixed" })], []);
+assert.deepEqual([...due({ archived: 1 }), ...due({ is_expense: 0 }), ...due({ start_date: "2026-12-01" })], []);
+// Installments: every month until they're paid off, the last one only for what's left.
+const plan = { principal: 1_900_000, monthly_payment: 500_000, term_months: 4 };
+assert.deepEqual(due(plan), [[500_000, 500_000]]);
+assert.deepEqual(due(plan, { payments: [pay(1, 1, "2026-10-12", 1_800_000)] }), [[200_000, 200_000]]);
+assert.deepEqual(due(plan, { payments: [pay(1, 1, "2026-10-12", 2_000_000)] }), []);
+// A loan marked as an expense: due only in the month it ends, and its payments count in full.
+const loan = { id: 2, kind: "fixed", lender: "Bank", principal: 1_000_000, rate: 12, interest_type: "simple", start_date: "2025-11-20", monthly_payment: null };
+assert.deepEqual(due({ ...loan, term_months: 24 }), []);
+assert.deepEqual(due({ ...loan, term_months: 12 }, { payments: [pay(1, 2, "2026-10-12", 100_000)] }), [[1_020_000, 1_020_000]]);
+const marked = { payments: [pay(1, 2, "2026-11-12", 700)], debts: [{ ...visa, ...loan }] };
+assert.deepEqual(counts(marked), { "payment:1": 700 });
+assert.deepEqual(counts({ ...marked, debts: [{ ...visa, ...loan, is_expense: 0 }] }), {});
 
 console.log("expenses: ok");

@@ -430,36 +430,29 @@ export async function getDebt(id: number): Promise<Debt | undefined> {
   return q("SELECT * FROM debts WHERE id=?").get<Debt>(id);
 }
 
-/** Card-only fields. Null on a loan; `parseDebt` clears them when the kind isn't credit. */
-export interface CardTerms {
-  credit_limit: number | null;
-  statement_day: number | null;
-}
-
 const roundOrNull = (n: number | null) => (n == null ? null : Math.round(n));
 
 export async function addDebt(
   lender: string | null, principal: number, rate: number, startDate: string,
   termMonths: number, interestType: string, kind: string,
-  monthlyPayment: number | null, note: string | null = null,
-  card: CardTerms = { credit_limit: null, statement_day: null },
+  monthlyPayment: number | null, note: string | null, isExpense: boolean,
 ) {
   await q(
-    "INSERT INTO debts(lender, principal, rate, start_date, term_months, interest_type, kind, monthly_payment, note, credit_limit, statement_day) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO debts(lender, principal, rate, start_date, term_months, interest_type, kind, monthly_payment, note, is_expense) VALUES (?,?,?,?,?,?,?,?,?,?)",
   ).run(lender, Math.round(principal), rate, startDate, Math.round(termMonths), interestType, kind,
-    roundOrNull(monthlyPayment), note, roundOrNull(card.credit_limit), card.statement_day);
+    roundOrNull(monthlyPayment), note, isExpense ? 1 : 0);
 }
 
+/** `credit_limit` and `statement_day` aren't asked for any more, so what an older card holds is left alone. */
 export async function updateDebt(
   id: number, lender: string | null, principal: number, rate: number, startDate: string,
   termMonths: number, interestType: string, kind: string,
-  monthlyPayment: number | null, note: string | null,
-  card: CardTerms = { credit_limit: null, statement_day: null },
+  monthlyPayment: number | null, note: string | null, isExpense: boolean,
 ) {
   await q(
-    "UPDATE debts SET lender=?, principal=?, rate=?, start_date=?, term_months=?, interest_type=?, kind=?, monthly_payment=?, note=?, credit_limit=?, statement_day=? WHERE id=?",
+    "UPDATE debts SET lender=?, principal=?, rate=?, start_date=?, term_months=?, interest_type=?, kind=?, monthly_payment=?, note=?, is_expense=? WHERE id=?",
   ).run(lender, Math.round(principal), rate, startDate, Math.round(termMonths), interestType, kind,
-    roundOrNull(monthlyPayment), note, roundOrNull(card.credit_limit), card.statement_day, id);
+    roundOrNull(monthlyPayment), note, isExpense ? 1 : 0, id);
 }
 
 export async function deleteDebt(id: number) {

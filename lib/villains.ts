@@ -1,7 +1,7 @@
 /** What the comic-book dashboard's villains hold, from the debts and subscriptions you
  *  recorded. Pure. Null (or zero plans) means that villain isn't in town. */
 import { utilization } from "./cards";
-import { debtOwed, type Payment } from "./savings";
+import { debtOwed, isInstallment, type Payment } from "./savings";
 import { summarize, type Billable } from "./subscriptions";
 import type { Debt } from "./types";
 
@@ -34,7 +34,7 @@ export function villainsOf(
     list.reduce((a, d) => a + debtOwed(d, payments.get(d.id) ?? [], at, charges.get(d.id) ?? []), 0);
   const loans = debts.filter((d) => d.kind !== "credit");
   const cards = debts.filter((d) => d.kind === "credit");
-  const limited = cards.filter((d) => d.credit_limit);
+  const limited = cards.filter((d) => d.credit_limit && !isInstallment(d));
   const limit = limited.reduce((a, d) => a + (d.credit_limit ?? 0), 0);
   const { active, monthly, yearly } = summarize(subs, today);
   return {

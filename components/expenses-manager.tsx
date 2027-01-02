@@ -9,7 +9,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type Expense } from "@/lib
 import { addExpense, deleteExpense, saveBudget, updateExpense } from "@/app/actions";
 import {
   BUDGET_CATEGORIES, budgetFills, categoryLabel, daysLeft, monthsTo, shiftMonth, spendByCategory, spentIn,
-  type Budget, type BudgetFill, type CardDue, type ExpenseRow, type ExpenseSource, type FillStatus,
+  type Budget, type BudgetFill, type DebtDue, type ExpenseRow, type ExpenseSource, type FillStatus,
 } from "@/lib/expenses";
 import { addMonths } from "@/lib/savings";
 import { fmtMilVND, fmtVND, MONTHS } from "@/lib/format";
@@ -38,7 +38,7 @@ type ActionResult = { ok: boolean; message: string; warning?: string | null };
 /** Where a line that wasn't typed here came from, and the page that can change it. */
 const SOURCES: Record<Exclude<ExpenseSource, "typed">, { label: string; href: string; page: string }> = {
   card: { label: "Card charge", href: "/debts", page: "Debts" },
-  payment: { label: "Card payment", href: "/debts", page: "Debts" },
+  payment: { label: "Debt payment", href: "/debts", page: "Debts" },
   subscription: { label: "Subscription", href: "/subscriptions", page: "Subscriptions" },
 };
 
@@ -99,7 +99,7 @@ function ExpenseForm({
         <Input id="expense-note" name="note" defaultValue={expense?.note ?? undefined} placeholder="e.g. Lunch with Minh" />
       </div>
       <p className="text-caption text-muted-foreground sm:col-span-2">
-        Cash, transfers and e-wallets go here. Credit cards and subscriptions are added from
+        Cash, transfers and e-wallets go here. Debt payments and subscriptions are added from
         their own pages, so don&apos;t enter those again.
       </p>
       <div className="sm:col-span-2">
@@ -246,15 +246,21 @@ function leftText(f: BudgetFill) {
   return left > 0 ? <><Amt>{fmtVND(left)}</Amt> left</> : left === 0 ? "Full" : <>Full · <Amt>{fmtVND(-left)}</Amt> over</>;
 }
 
+const DUE_WHY: Record<DebtDue["why"], string> = {
+  monthly: "Monthly payment.",
+  term: "The loan is due.",
+  balance: "The card’s whole balance. Edit it on Debts to set a monthly payment.",
+};
+
 function BudgetPanel({
-  fills, budget, rows, month, toBill, cards, today,
+  fills, budget, rows, month, toBill, debts, today,
 }: {
   fills: BudgetFill[];
   budget: Budget;
   rows: ExpenseRow[];
   month: string;
   toBill: number;
-  cards: CardDue[];
+  debts: DebtDue[];
   today: string;
 }) {
   const open = month === today.slice(0, 7);
@@ -262,7 +268,7 @@ function BudgetPanel({
   const categories = fills.filter((f) => f.category != null);
   // What's coming, by the category it will land in.
   const coming: Record<string, number> = open
-    ? { card: cards.reduce((a, c) => a + c.adds, 0), subscriptions: toBill }
+    ? { card: debts.reduce((a, c) => a + c.adds, 0), subscriptions: toBill }
     : {};
   const ahead = Object.values(coming).reduce((a, v) => a + v, 0);
   const free = total ? total.limit - total.spent - ahead : 0;
@@ -272,8 +278,8 @@ function BudgetPanel({
       <PanelHead
         title={`Budget · ${monthName(month)}`}
         info={say(
-          "Counts everything you spent this month: what you typed here, card charges, card payments and subscriptions. A payment only counts for what it pays beyond the purchases recorded on that card, so nothing counts twice. Loan repayments don't count. A bar turns amber at 80% and red when it's full. The paler part is subscriptions and card payments still to come this month. Changing a limit re-judges past months too.",
-          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, card charges, card payments and subscriptions. A payment only counts for what it pays beyond the purchases recorded on that card, so nothing counts twice. Loan repayments don’t count. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions and card payments still to come this month. Changing a limit re-judges past months too.",
+          "Counts everything you spent this month: what you typed here, subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it's full. The paler part is subscriptions and debt payments still to come this month. Changing a limit re-judges past months too.",
+          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions and debt payments still to come this month. Changing a limit re-judges past months too.",
         )}
         actions={<BudgetDialog budget={budget} rows={rows} month={today.slice(0, 7)} />}
       />
@@ -309,16 +315,16 @@ function BudgetPanel({
           )}
         </div>
       )}
-      {open && (cards.length > 0 || toBill > 0) && (
+      {open && (debts.length > 0 || toBill > 0) && (
         <div className="mt-5 border-t border-divider-soft pt-4">
           <div className="text-body-sm font-semibold">Still to pay this month</div>
           <ul className="mt-2 flex flex-col gap-2">
-            {cards.map((c) => (
+            {debts.map((c) => (
               <li key={c.id} className="flex items-baseline justify-between gap-4 text-body-sm">
                 <div className="min-w-0">
                   <Link href="/debts" className="underline-offset-4 hover:underline">{c.name}</Link>
                   <div className="text-caption text-muted-foreground">
-                    {c.planned ? "Monthly card payment." : "The card’s whole balance. Set a monthly payment on it if you pay less."}
+                    {DUE_WHY[c.why]}
                     {c.adds < c.due && <> <Amt>{fmtVND(c.due - c.adds)}</Amt> of it is purchases already counted.</>}
                   </div>
                 </div>
@@ -335,7 +341,7 @@ function BudgetPanel({
         </div>
       )}
       {categories.length > 0 && (
-        <ul className={cn("mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-2", (total || (open && (cards.length > 0 || toBill > 0))) && "border-t border-divider-soft pt-5")}>
+        <ul className={cn("mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-2", (total || (open && (debts.length > 0 || toBill > 0))) && "border-t border-divider-soft pt-5")}>
           {categories.map((f) => (
             <li key={f.category} className="grid min-w-0 gap-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-body-sm">
@@ -552,15 +558,15 @@ function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
  * which also says what counts. `rows` is every line to date; the month is picked here.
  */
 export function ExpensesManager({
-  rows, budget, toBill, cards, today, scene,
+  rows, budget, toBill, debts, today, scene,
 }: {
   /** Newest first. */
   rows: ExpenseRow[];
   budget: Budget;
   /** Subscriptions still to bill this month. */
   toBill: number;
-  /** Card bills still to pay this month. */
-  cards: CardDue[];
+  /** Debt payments still to make this month. */
+  debts: DebtDue[];
   today: string;
   /** The comic-book look's opening panel; absent in the classic one. */
   scene?: React.ReactNode;
@@ -587,8 +593,8 @@ export function ExpensesManager({
     <div className="flex flex-col gap-4">
       <PageHeader title="Expenses" actions={<AddExpenseDialog today={today} />}>
         {say(
-          <>What you spend, and how much of your budget is left. Credit cards and subscriptions are counted for you. Loan repayments, investments and deposits aren&apos;t expenses, so they stay out. Nothing here changes your net worth.</>,
-          <>Every coin out the door, and how much of your budget is left! Credit cards and subscriptions are counted for you. Loan repayments, investments and deposits aren’t expenses, so they stay out. Nothing here changes your net worth.</>,
+          <>What you spend, and how much of your budget is left. Subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
+          <>Every coin out the door, and how much of your budget is left! Subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
         )}
       </PageHeader>
 
@@ -608,7 +614,7 @@ export function ExpensesManager({
         {month !== now && <Button variant="ghost" size="sm" onClick={() => setMonth(now)}>This month</Button>}
       </div>
 
-      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} cards={cards} today={today} />
+      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} debts={debts} today={today} />
 
       <SummaryCards
         stats={[

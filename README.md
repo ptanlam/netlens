@@ -18,8 +18,8 @@ and gold.
 - **Recurring rules:** regular buys, deposits and top-ups, on a fixed interval or a cron
   expression.
 - **Savings:** term deposits with interest, top-ups, withdrawals and rollovers.
-- **Debts:** loans and credit cards, with card spending, credit use and statement cycles.
-- **Expenses:** what you spend by month and category, credit cards and subscriptions included,
+- **Debts:** loans, and credit cards paid off in monthly installments.
+- **Expenses:** what you spend by month and category, subscriptions and the debts you mark included,
   and a monthly budget that fills up as you spend and warns you when it's nearly full.
 - **Subscriptions:** monthly cost, next renewal and a 12-month forecast.
 - **Goals and forecast:** targets, sinking funds, and when you'd reach them at your current pace.

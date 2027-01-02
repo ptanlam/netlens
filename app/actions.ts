@@ -15,7 +15,7 @@ import { writeSummary } from "@/lib/market-summary-run";
 import { cleanPersona } from "@/lib/persona";
 import { symbolPage } from "@/lib/symbol-search";
 import { fmtUnits, fmtVND } from "@/lib/format";
-import { currentValue, maturityDate } from "@/lib/savings";
+import { currentValue, isInstallment, maturityDate } from "@/lib/savings";
 import { occurrences } from "@/lib/recurring";
 import { checkListings, listingComp, nearbyListings, type Listing } from "@/lib/listings";
 import { distanceKm, estimate, listingId, parseLatLng, type LatLng } from "@/lib/realestate";
@@ -348,7 +348,7 @@ type ParsedDebt = {
   kind: "fixed" | "flexible" | "credit";
   monthly_payment: number | null;
   note: string | null;
-  card: db.CardTerms;
+  is_expense: boolean;
 };
 
 function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false; message: string } {
@@ -356,37 +356,36 @@ function parseDebt(fd: FormData): { ok: true; value: ParsedDebt } | { ok: false;
   const rate = num(fd.get("rate"));
   const kindRaw = str(fd.get("kind"));
   const kind = kindRaw === "flexible" ? "flexible" : kindRaw === "credit" ? "credit" : "fixed";
-  const openEnded = kind === "credit";
-  const term = openEnded ? 0 : num(fd.get("term_months"));
-  const monthly = num(fd.get("monthly_payment"));
-  // A card may start at ₫0: a fresh card you then log charges against owes nothing yet.
-  if (principal == null || principal < 0 || (principal === 0 && !openEnded))
-    return { ok: false, message: openEnded ? "The balance can't be negative." : "A positive principal is required." };
-  if (rate == null || rate < 0)
+  const credit = kind === "credit";
+  const term = num(fd.get("term_months"));
+  const monthly = credit ? num(fd.get("monthly_payment")) : null;
+  if (principal == null || principal <= 0)
+    return { ok: false, message: "A positive amount is required." };
+  if (term == null || term <= 0 || !Number.isInteger(term))
+    return { ok: false, message: "The period has to be a whole number of months." };
+  if (credit) {
+    if (monthly == null || monthly <= 0)
+      return { ok: false, message: "A monthly payment is required for a credit card debt." };
+    // A bank rounds each payment, so a hair under what was borrowed is fine.
+    if (monthly * term < principal * 0.99)
+      return { ok: false, message: `${count(term, "payment")} of ${fmtVND(monthly)} only pays back ${fmtVND(monthly * term)} of ${fmtVND(principal)}. Check the amount, payment and months.` };
+  } else if (rate == null || rate < 0)
     return { ok: false, message: "A valid interest rate is required." };
-  if (!openEnded && (term == null || term <= 0 || !Number.isInteger(term)))
-    return { ok: false, message: "A whole number of months is required as the term of a fixed/flexible debt." };
-  if (openEnded && (monthly == null || monthly <= 0))
-    return { ok: false, message: "A monthly payment amount is required for a credit debt." };
-  const limit = openEnded ? num(fd.get("credit_limit")) : null;
-  if (limit != null && limit <= 0)
-    return { ok: false, message: "A credit limit has to be positive, or left blank." };
-  const day = openEnded ? num(fd.get("statement_day")) : null;
-  if (day != null && !(Number.isInteger(day) && day >= 1 && day <= 31))
-    return { ok: false, message: "The statement day is a day of the month, 1 to 31." };
   return {
     ok: true,
     value: {
       lender: str(fd.get("lender")) || null,
       principal,
-      rate,
+      // Installments quote no rate, so it's what the payments add up to: interest on the original
+      // amount, per year, the same footing as a fixed loan's.
+      rate: credit ? Math.max(0, Math.round(((monthly! * term) / principal - 1) * (12 / term) * 10_000) / 100) : rate!,
       start_date: str(fd.get("start_date")) || db.todayIso(),
-      term_months: term ?? 0,
-      interest_type: fd.get("interest_type") === "compound" ? "compound" : "simple",
+      term_months: term,
+      interest_type: !credit && fd.get("interest_type") === "compound" ? "compound" : "simple",
       kind,
-      monthly_payment: openEnded ? monthly : null,
+      monthly_payment: monthly,
       note: str(fd.get("note")) || null,
-      card: { credit_limit: limit, statement_day: day },
+      is_expense: fd.get("is_expense") === "on",
     },
   };
 }
@@ -395,7 +394,7 @@ export async function addDebt(fd: FormData) {
   const p = parseDebt(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const d = p.value;
-  await db.addDebt(d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.card);
+  await db.addDebt(d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.is_expense);
   revalidateAll();
   return { ok: true, message: "Debt saved." };
 }
@@ -405,7 +404,7 @@ export async function updateDebt(id: number, fd: FormData) {
   const p = parseDebt(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const d = p.value;
-  await db.updateDebt(id, d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.card);
+  await db.updateDebt(id, d.lender, d.principal, d.rate, d.start_date, d.term_months, d.interest_type, d.kind, d.monthly_payment, d.note, d.is_expense);
   revalidateAll();
   return { ok: true, message: "Debt updated." };
 }
@@ -459,7 +458,7 @@ export async function addDebtPayment(debtId: number, fd: FormData) {
     ok: true,
     // As for a charge: say why the balance didn't move.
     message: debt.kind === "credit" && date < debt.start_date
-      ? "Payment saved. It's dated before the card's balance date, so it's already in that balance."
+      ? "Payment saved. It's dated before the debt's start date, so it doesn't lower what you owe."
       : "Payment recorded.",
     warning,
   };
@@ -517,7 +516,9 @@ export async function addCardCharge(debtId: number, fd: FormData) {
   return {
     ok: true,
     // Said out loud, because otherwise the balance not moving reads as a bug.
-    message: c.date < debt.start_date
+    message: isInstallment(debt)
+      ? "Charge saved as spending. It doesn't change what you owe on your installments."
+      : c.date < debt.start_date
       ? "Charge saved. It's dated before the card's balance date, so it's already in that balance."
       : "Charge saved.",
     warning,

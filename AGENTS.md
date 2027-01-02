@@ -154,25 +154,22 @@ narrows the form to its page: Transactions offers `buy`, Savings the two savings
 
 ## Credit cards
 
-A card is a `credit` debt. `principal` is its balance **as of `start_date`** ("Balance on that
-date"), which may be ₫0. What you spend on it goes in **`card_charges`** (migration `0025`):
-dated rows, `amount` always positive, a `category` from `CARD_CATEGORIES`. A refund is a
-payment, not a negative charge. `debtOwed(d, payments, at, charges)` adds every charge **on or
-after `start_date`** (`chargedSince`). An earlier charge is already inside the typed balance,
-so it counts as spending history only, and adding one says so in its toast. A payment follows
-the same rule (`paidOff` in `lib/savings.ts`). **Pass the
-charges everywhere `debtOwed` is called**: the dashboard, `GoalWorld.chargesByDebt` and the
-Debts page. A caller that forgets reads the card as if nothing had been spent on it.
+A credit card debt is **installments**: what you borrowed (`principal`), `monthly_payment`,
+`term_months` and a start date, and nothing else. That's on purpose, so don't add card fields
+back to the form. It owes every payment still to make (`installmentTotal` in `lib/savings.ts`)
+less what's been paid. No rate is asked for: `parseDebt` works one out from the payments, as
+yearly interest on the original amount, so the list can still sort by it.
 
-`debts.credit_limit` (nullable) gives utilisation (amber over 30%, red from 90%).
-`debts.statement_day` (1–31, clamped to the month's end, nullable = calendar months) sets
-the statement cycle. A charge belongs to the cycle closing on or after its date. The cycle
-maths is `lib/cards.ts` (self-check: `node scripts/check-cards.mjs`). The **Card usage**
-panel on Debts (`components/card-usage.tsx`) shows each open card's utilisation, this vs last
-statement, six calendar months of spending across cards and this month's categories. Charges
-are added from its **Add charge** button, not the debts table: the table has no room for a
-fifth row button and shows none on a phone. Nothing is stored beyond the rows, so editing
-an old charge corrects every figure. Charges never touch the streak, since spending isn't saving.
+**Older cards have no term** (`term_months` 0). `principal` is then the balance as of
+`start_date`, raised by `card_charges` (migration `0025`) and lowered by payments from that day
+on. They stay that way until edited, which asks for a period; the form opens with the charges
+added in. `isInstallment` tells the two apart. **Pass the charges everywhere `debtOwed` is
+called**, or an older card reads as if nothing had been spent on it.
+
+The **Card usage** panel (`components/card-usage.tsx`, cycle maths in `lib/cards.ts`, self-check:
+`node scripts/check-cards.mjs`) shows only for cards that already have charges, and is the only
+place to add or edit one. `credit_limit` and `statement_day` are no longer asked for, and what
+an older card holds is left alone. Charges never touch the streak, since spending isn't saving.
 
 ## Subscriptions
 
@@ -194,28 +191,29 @@ is in `cash_entries` (migration `0030`), stored negative and read back positive 
 `expenseRows` adds the rest from the tables that already have it, so **nothing is entered twice**:
 
 - a card charge counts on the day it was made;
-- **a card payment counts only for what it pays beyond spending already counted** on that card
-  (`settleCard`): its recorded charges, and subscriptions whose "Paid with" names the card, are
+- **a payment counts only on a debt marked as an expense** (`debts.is_expense`, migration `0031`, a
+  tick box in the debt form: on by default for a card, off for a loan), and on a card
+  **only for what it pays beyond spending already counted** there (`settleDebt`): its recorded charges, and subscriptions whose "Paid with" names the card, are
   settled first, oldest payment first. Record no charges and the whole payment counts. The row still
   shows when it adds ₫0, and says why;
 - a subscription counts on each day it billed, cancelled plans included.
 
-**Still to pay this month** lists each open card's bill (`cardPaymentsDue`) and the subscriptions yet
-to bill, and draws them as the paler part of the bars. A bill is the card's `monthly_payment` less
-what you've paid this month; with none set it's the whole balance, until you pay something that
-month. Only the part that isn't purchases already counted goes on the bar (`adds`), and none of it
-is spending until a payment is recorded.
+**Still to pay this month** lists what's due on each open debt marked as an expense (`debtsDue`) and
+the subscriptions yet to bill, and draws them as the paler part of the bars. What's due is the
+`monthly_payment` less what you've paid this month; a loan has none, so it shows only once its due
+date's month comes. Only the part that isn't purchases already counted goes on the bar (`adds`),
+and none of it is spending until a payment is recorded.
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
 choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never
-read), and loan repayments, investments and deposits are left out. Expenses never touch net worth,
+read), and investments and deposits are left out. Expenses never touch net worth,
 goals or the streak. One can't be dated in the future.
 
 The **budget** is one setting for every month (`meta.cash_budget`, `Budget`): a limit on
 everything, and one per category if you want it. How full a limit is comes from the rows, so changing it
 re-judges past months. A bar is amber from 80% (`NEARLY_FULL`) and red at 100%. Filling one is announced
 once, by the save that did it (`budgetWarning` in `app/actions.ts`, used by typed expenses, card
-charges and card payments), and stays in the alert at the top of the page. A new way to record spending should go
+charges and debt payments), and stays in the alert at the top of the page. A new way to record spending should go
 through `expenseRows` and call `budgetWarning` too.
 
 ## Goals & sinking funds

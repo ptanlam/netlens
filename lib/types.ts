@@ -280,6 +280,8 @@ export interface Debt {
   interest_type: InterestType;
   kind: DebtKind;
   monthly_payment: number | null;
+  /** 1 = what you pay on it counts as spending on the Expenses page (`lib/expenses.ts`). */
+  is_expense: number;
   /** Settled — paid off and put away. Not just a display flag: an archived debt owes
    *  nothing from here on, which is what `listDebts()` hiding them by default encodes. */
   archived: number;
@@ -288,9 +290,9 @@ export interface Debt {
    *  nothing after. Null on an archived debt (closed before the column existed, and with
    *  no repayment to backfill from) means "we don't know" — the chart leaves it out. */
   settled_date: string | null;
-  /** Credit cards only: the limit, for utilisation. Null = not given, utilisation not shown. */
+  /** An older card's limit, no longer asked for: the limit, for utilisation. Null = not given, utilisation not shown. */
   credit_limit: number | null;
-  /** Credit cards only: the day of the month the statement closes (1–31, clamped to the
+  /** An older card's, no longer asked for: the day of the month the statement closes (1–31, clamped to the
    *  month's end). Null = spending is grouped by calendar month. See `lib/cards.ts`. */
   statement_day: number | null;
   note: string | null;
@@ -356,7 +358,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   family: "Family",
   education: "Education",
   subscriptions: "Subscriptions",
-  card: "Credit card payment",
+  card: "Debt payments",
 };
 
 /**
