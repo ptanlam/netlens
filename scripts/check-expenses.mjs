@@ -91,15 +91,20 @@ assert.deepEqual(counts({ charges: [], subscriptions: onCard, payments: [pay(1, 
 // A payment that adds nothing isn't a category.
 assert.ok(!spendByCategory(expenseRows({ ...input, payments: [pay(1, 1, "2026-11-12", 200_000)] }, today), "2026-11").some((c) => c.category === "card"));
 
-// Still due: the monthly payment, less what's paid, capped at what's owed, less purchases already counted.
+// Still due: the monthly payment, less what's paid, capped at what's owed.
 const visa = { id: 1, kind: "credit", lender: "Visa", principal: 5_000_000, start_date: "2026-10-01", term_months: 0, rate: 0, archived: 0, monthly_payment: 1_000_000 };
-const due = (card, over = {}) => cardPaymentsDue({ ...input, charges: [], debts: [{ ...visa, ...card }], ...over }, today);
-assert.equal(due({}), 1_000_000);
-assert.equal(due({}, { payments: [pay(1, 1, "2026-11-12", 400_000)] }), 600_000);
-assert.equal(due({}, { payments: [pay(1, 1, "2026-10-12", 400_000)] }), 1_000_000, "last month's doesn't count");
-assert.equal(due({}, { payments: [pay(1, 1, "2026-11-12", 2_000_000)] }), 0);
-assert.equal(due({ principal: 300_000 }), 300_000);
-assert.equal(due({}, { charges: input.charges }), 800_000);
-assert.equal(due({ archived: 1 }) + due({ monthly_payment: null }) + due({ kind: "fixed" }), 0);
+const due = (card, over = {}) => cardPaymentsDue({ ...input, charges: [], debts: [{ ...visa, ...card }], ...over }, today).map((c) => [c.due, c.adds]);
+assert.deepEqual(due({}), [[1_000_000, 1_000_000]]);
+assert.deepEqual(due({}, { payments: [pay(1, 1, "2026-11-12", 400_000)] }), [[600_000, 600_000]]);
+assert.deepEqual(due({}, { payments: [pay(1, 1, "2026-10-12", 400_000)] }), [[1_000_000, 1_000_000]], "last month's doesn't count");
+assert.deepEqual(due({}, { payments: [pay(1, 1, "2026-11-12", 2_000_000)] }), []);
+assert.deepEqual(due({ principal: 300_000 }), [[300_000, 300_000]]);
+// Purchases already counted are still to be paid, but add nothing more.
+assert.deepEqual(due({}, { charges: input.charges }), [[1_000_000, 800_000]]);
+assert.deepEqual(due({ principal: 0 }, { charges: input.charges }), [[200_000, 0]]);
+// No monthly payment: the whole balance, until something is paid this month.
+assert.deepEqual(due({ monthly_payment: null }), [[5_000_000, 5_000_000]]);
+assert.deepEqual(due({ monthly_payment: null }, { payments: [pay(1, 1, "2026-11-12", 1)] }), []);
+assert.deepEqual([...due({ archived: 1 }), ...due({ kind: "fixed" })], []);
 
 console.log("expenses: ok");

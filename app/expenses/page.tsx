@@ -13,7 +13,7 @@ export default async function ExpensesPage() {
   const rows = expenseRows(input, today);
   return (
     <ExpensesManager
-      rows={rows} budget={budget} toBill={stillToBill(input.subscriptions, today)} toPay={cardPaymentsDue(input, today)} today={today}
+      rows={rows} budget={budget} toBill={stillToBill(input.subscriptions, today)} cards={cardPaymentsDue(input, today)} today={today}
       scene={(await isComic()) && <ExpensesScene rows={rows} budget={budget} today={today} />}
     />
   );

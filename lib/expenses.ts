@@ -141,19 +141,37 @@ export function spendByCategory(rows: ExpenseRow[], month: string): { category: 
   return [...m].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
 }
 
+/** A card bill to get ready for. */
+export interface CardDue {
+  id: number;
+  name: string;
+  /** What's left to pay this month. */
+  due: number;
+  /** The part of it that will add to your spending: the rest is purchases already counted. */
+  adds: number;
+  /** False when the card has no monthly payment, so `due` is its whole balance. */
+  planned: boolean;
+}
+
 /**
- * What open cards with a monthly payment still have to be paid in today's month: the plan less
- * what you've paid this month, never more than you owe, and less purchases already counted.
+ * What each open card still has to be paid in today's month, biggest first: its monthly payment
+ * less what you've paid this month, and never more than you owe. A card with no monthly payment
+ * is taken to be paid off in full, and as dealt with once you've paid anything this month.
  */
-export function cardPaymentsDue(d: ExpenseInput, today: string): number {
+export function cardPaymentsDue(d: ExpenseInput, today: string): CardDue[] {
   const at = new Date(`${today}T00:00:00Z`);
-  return d.debts.reduce((total, c) => {
-    if (c.kind !== "credit" || c.archived || !c.monthly_payment) return total;
+  return d.debts.flatMap((c): CardDue[] => {
+    if (c.kind !== "credit" || c.archived) return [];
     const payments = d.payments.filter((p) => p.debt_id === c.id);
     const paid = payments.reduce((a, p) => (p.date.startsWith(today.slice(0, 7)) && p.date <= today ? a + p.amount : a), 0);
     const owed = debtOwed(c, payments, at, d.charges.filter((x) => x.debt_id === c.id));
-    return total + Math.max(0, Math.min(c.monthly_payment - paid, owed) - settleCard(d, c, today).unpaid);
-  }, 0);
+    const due = c.monthly_payment ? Math.min(c.monthly_payment - paid, owed) : paid > 0 ? 0 : owed;
+    if (due <= 0) return [];
+    return [{
+      id: c.id, name: c.lender ?? "Credit card", due, planned: !!c.monthly_payment,
+      adds: Math.max(0, due - settleCard(d, c, today).unpaid),
+    }];
+  }).sort((a, b) => b.due - a.due);
 }
 
 /** What subscriptions will still bill after `today` in today's own month. */

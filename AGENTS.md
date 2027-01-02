@@ -200,8 +200,11 @@ is in `cash_entries` (migration `0030`), stored negative and read back positive 
   shows when it adds ₫0, and says why;
 - a subscription counts on each day it billed, cancelled plans included.
 
-A card's `monthly_payment` not yet paid this month (`cardPaymentsDue`) is "still to come" on the
-budget, like subscriptions yet to bill. It isn't counted until a payment is recorded.
+**Still to pay this month** lists each open card's bill (`cardPaymentsDue`) and the subscriptions yet
+to bill, and draws them as the paler part of the bars. A bill is the card's `monthly_payment` less
+what you've paid this month; with none set it's the whole balance, until you pay something that
+month. Only the part that isn't purchases already counted goes on the bar (`adds`), and none of it
+is spending until a payment is recorded.
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
 choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never

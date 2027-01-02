@@ -307,7 +307,7 @@ export interface DebtPayment {
 }
 
 export const CARD_CATEGORIES = [
-  "groceries", "dining", "transport", "shopping", "bills", "travel", "health", "entertainment", "other",
+  "groceries", "dining", "transport", "shopping", "bills", "travel", "health", "supplements", "entertainment", "other",
 ] as const;
 export type CardCategory = (typeof CARD_CATEGORIES)[number];
 
@@ -319,6 +319,7 @@ export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
   bills: "Bills & utilities",
   travel: "Travel",
   health: "Health",
+  supplements: "Supplements",
   entertainment: "Entertainment",
   other: "Other",
 };
@@ -344,7 +345,7 @@ export interface CardCharge {
 /** The card's categories plus what people rarely put on one, so both add up together. */
 export const EXPENSE_CATEGORIES = [
   "housing", "groceries", "dining", "transport", "shopping", "bills", "family", "education", "travel", "health",
-  "entertainment", "other",
+  "supplements", "entertainment", "other",
 ] as const;
 
 /** Every category a line on the Expenses page can carry. The last two are never picked:

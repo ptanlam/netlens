@@ -9,7 +9,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type Expense } from "@/lib
 import { addExpense, deleteExpense, saveBudget, updateExpense } from "@/app/actions";
 import {
   BUDGET_CATEGORIES, budgetFills, categoryLabel, daysLeft, monthsTo, shiftMonth, spendByCategory, spentIn,
-  type Budget, type BudgetFill, type ExpenseRow, type ExpenseSource, type FillStatus,
+  type Budget, type BudgetFill, type CardDue, type ExpenseRow, type ExpenseSource, type FillStatus,
 } from "@/lib/expenses";
 import { addMonths } from "@/lib/savings";
 import { fmtMilVND, fmtVND, MONTHS } from "@/lib/format";
@@ -247,30 +247,26 @@ function leftText(f: BudgetFill) {
 }
 
 function BudgetPanel({
-  fills, budget, rows, month, toBill, toPay, today,
+  fills, budget, rows, month, toBill, cards, today,
 }: {
   fills: BudgetFill[];
   budget: Budget;
   rows: ExpenseRow[];
   month: string;
   toBill: number;
-  toPay: number;
+  cards: CardDue[];
   today: string;
 }) {
   const open = month === today.slice(0, 7);
   const total = fills.find((f) => f.category == null);
   const categories = fills.filter((f) => f.category != null);
-  const ahead = open ? toBill + toPay : 0;
+  // What's coming, by the category it will land in.
+  const coming: Record<string, number> = open
+    ? { card: cards.reduce((a, c) => a + c.adds, 0), subscriptions: toBill }
+    : {};
+  const ahead = Object.values(coming).reduce((a, v) => a + v, 0);
   const free = total ? total.limit - total.spent - ahead : 0;
   const days = daysLeft(today);
-  const toCome = ahead > 0 && (
-    <>
-      Still to come this month: {toPay > 0 && <><Amt>{fmtVND(toPay)}</Amt> of card payments</>}
-      {toPay > 0 && toBill > 0 && " and "}
-      {toBill > 0 && <><Amt>{fmtVND(toBill)}</Amt> of subscriptions</>}.
-    </>
-  );
-
   return (
     <div className="card-surface panel-body">
       <PanelHead
@@ -289,7 +285,6 @@ function BudgetPanel({
           )}
         </p>
       )}
-      {!total && toCome && <p className="mt-3 text-caption text-muted-foreground">{toCome}</p>}
       {total && (
         <div className="mt-5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -304,24 +299,53 @@ function BudgetPanel({
           <div className="mt-3"><FillBar fill={total} ahead={ahead} big label="Monthly budget" /></div>
           {open && (
             <p className="mt-2.5 text-caption text-muted-foreground">
-              {toCome}{" "}
-              {free > 0 && <>That leaves about <Amt>{fmtVND(Math.floor(free / days))}</Amt> a day for {days === 1 ? "today" : `the ${days} days left, today included`}.</>}
-              {free <= 0 && total.spent < total.limit && <>Those use up the rest of your budget.</>}
+              {free > 0 && <>{ahead > 0 ? "After what’s still to come (the paler part), that" : "That"} leaves about <Amt>{fmtVND(Math.floor(free / days))}</Amt> a day for {days === 1 ? "today" : `the ${days} days left, today included`}.</>}
+              {free <= 0 && ahead > 0 && (
+                <span className="font-semibold text-destructive">
+                  {free === 0 ? "What’s still to come uses up the rest of your budget." : <>What’s still to come would put you <Amt>{fmtVND(-free)}</Amt> over your budget.</>}
+                </span>
+              )}
             </p>
           )}
         </div>
       )}
+      {open && (cards.length > 0 || toBill > 0) && (
+        <div className="mt-5 border-t border-divider-soft pt-4">
+          <div className="text-body-sm font-semibold">Still to pay this month</div>
+          <ul className="mt-2 flex flex-col gap-2">
+            {cards.map((c) => (
+              <li key={c.id} className="flex items-baseline justify-between gap-4 text-body-sm">
+                <div className="min-w-0">
+                  <Link href="/debts" className="underline-offset-4 hover:underline">{c.name}</Link>
+                  <div className="text-caption text-muted-foreground">
+                    {c.planned ? "Monthly card payment." : "The card’s whole balance. Set a monthly payment on it if you pay less."}
+                    {c.adds < c.due && <> <Amt>{fmtVND(c.due - c.adds)}</Amt> of it is purchases already counted.</>}
+                  </div>
+                </div>
+                <Amt className="shrink-0 font-mono font-semibold tabular-nums">{fmtVND(c.due)}</Amt>
+              </li>
+            ))}
+            {toBill > 0 && (
+              <li className="flex items-baseline justify-between gap-4 text-body-sm">
+                <Link href="/subscriptions" className="underline-offset-4 hover:underline">Subscriptions</Link>
+                <Amt className="shrink-0 font-mono font-semibold tabular-nums">{fmtVND(toBill)}</Amt>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
       {categories.length > 0 && (
-        <ul className={cn("mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-2", total && "border-t border-divider-soft pt-5")}>
+        <ul className={cn("mt-5 grid gap-x-10 gap-y-4 sm:grid-cols-2", (total || (open && (cards.length > 0 || toBill > 0))) && "border-t border-divider-soft pt-5")}>
           {categories.map((f) => (
             <li key={f.category} className="grid min-w-0 gap-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-body-sm">
                 <span className="font-semibold">{categoryLabel(f.category!)}</span>
                 <span className={cn("text-caption font-semibold", FILL_TEXT[f.status])}>{leftText(f)}</span>
               </div>
-              <FillBar fill={f} label={`${categoryLabel(f.category!)} budget`} />
+              <FillBar fill={f} ahead={coming[f.category!]} label={`${categoryLabel(f.category!)} budget`} />
               <div className="text-caption text-muted-foreground">
                 <Amt>{fmtVND(f.spent)}</Amt> of <Amt>{fmtVND(f.limit)}</Amt> · {percent(f.spent, f.limit)}%
+                {coming[f.category!] > 0 && <> · <Amt>{fmtVND(coming[f.category!])}</Amt> still to come</>}
               </div>
             </li>
           ))}
@@ -528,15 +552,15 @@ function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
  * which also says what counts. `rows` is every line to date; the month is picked here.
  */
 export function ExpensesManager({
-  rows, budget, toBill, toPay, today, scene,
+  rows, budget, toBill, cards, today, scene,
 }: {
   /** Newest first. */
   rows: ExpenseRow[];
   budget: Budget;
   /** Subscriptions still to bill this month. */
   toBill: number;
-  /** Card payments still due this month, for cards with a monthly payment. */
-  toPay: number;
+  /** Card bills still to pay this month. */
+  cards: CardDue[];
   today: string;
   /** The comic-book look's opening panel; absent in the classic one. */
   scene?: React.ReactNode;
@@ -584,7 +608,7 @@ export function ExpensesManager({
         {month !== now && <Button variant="ghost" size="sm" onClick={() => setMonth(now)}>This month</Button>}
       </div>
 
-      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} toPay={toPay} today={today} />
+      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} cards={cards} today={today} />
 
       <SummaryCards
         stats={[
