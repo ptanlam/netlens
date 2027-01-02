@@ -40,6 +40,21 @@ function DialogOverlay({
   )
 }
 
+/** Whether the header draws the close button; set by `DialogContent`. */
+const ShowCloseContext = React.createContext(false)
+
+/** The first thing to type in or press, past the close button (which comes first in the DOM). */
+function firstField(popup: HTMLElement | null) {
+  const focusable = popup?.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")
+  return Array.from(focusable ?? []).find(
+    (el) =>
+      el.tabIndex >= 0 &&
+      !el.matches(":disabled, [data-slot=dialog-close]") &&
+      el.getClientRects().length > 0
+  )
+}
+
+/** Needs a `DialogHeader` inside it, which is what holds the close button. */
 function DialogContent({
   className,
   children,
@@ -56,7 +71,7 @@ function DialogContent({
   // on the first field is what a keyboard user expects. (Base UI already does this
   // for touch.)
   const initialFocus = React.useCallback(
-    (openType: string) => (openType === "keyboard" ? true : popupRef.current),
+    (openType: string) => (openType === "keyboard" ? (firstField(popupRef.current) ?? true) : popupRef.current),
     []
   )
 
@@ -79,29 +94,10 @@ function DialogContent({
         )}
         {...props}
       >
-        {/* The body scrolls, not the popup, so the close button — placed on the popup — stays
-            put however long the form is, and the header can stick to the top of the body. */}
+        {/* The body scrolls, not the popup, so the header can stick to the top of it. */}
         <div data-slot="dialog-body" className="grid min-h-0 gap-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
-          {children}
+          <ShowCloseContext value={showCloseButton}>{children}</ShowCloseContext>
         </div>
-        {showCloseButton && (
-          <IconTooltip label="Close">
-            <DialogPrimitive.Close
-              data-slot="dialog-close"
-              render={
-                <Button
-                  variant="secondary"
-                  className="absolute top-4 right-4 z-20 sm:top-5 sm:right-5"
-                  size="icon"
-                />
-              }
-            >
-              <XIcon
-              />
-              <span className="sr-only">Close</span>
-            </DialogPrimitive.Close>
-          </IconTooltip>
-        )}
       </DialogPrimitive.Popup>
     </DialogPortal>
   )
@@ -111,8 +107,13 @@ function DialogContent({
  *  the body's padding (negative margins, matching padding back) and carries the popup's own
  *  background, so rows sliding up are hidden behind it rather than showing through. The
  *  negative `top` is that padding too: a sticky box stops at the padding edge, which would
- *  leave a strip above it for the rows to show through. */
-function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+ *  leave a strip above it for the rows to show through.
+ *
+ *  The close button lives in here, not beside the scrolling body. Out there it was a layer of
+ *  its own over the scroller, and Safari left it unpainted after the opening animation until a
+ *  touch or a scroll, in every dialog tall enough to scroll. */
+function DialogHeader({ className, children, ...props }: React.ComponentProps<"div">) {
+  const showClose = React.use(ShowCloseContext)
   return (
     <div
       data-slot="dialog-header"
@@ -121,7 +122,26 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
         className
       )}
       {...props}
-    />
+    >
+      {children}
+      {showClose && (
+        <IconTooltip label="Close">
+          <DialogPrimitive.Close
+            data-slot="dialog-close"
+            render={
+              <Button
+                variant="secondary"
+                className="absolute top-4 right-4 sm:top-5 sm:right-5"
+                size="icon"
+              />
+            }
+          >
+            <XIcon />
+            <span className="sr-only">Close</span>
+          </DialogPrimitive.Close>
+        </IconTooltip>
+      )}
+    </div>
   )
 }
 
