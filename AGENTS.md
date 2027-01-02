@@ -152,6 +152,17 @@ it matures (or before it's archived); a run past that pauses the rule (`active` 
 Recurring page says why. Editing a rule never re-arms it. `kinds` on `RuleForm`/`AddRecurringDialog`
 narrows the form to its page: Transactions offers `buy`, Savings the two savings kinds, Recurring all.
 
+### Monthly income
+
+Recurring also answers "can I afford these rules": **Where your income goes** (`components/income-plan.tsx`,
+maths in `lib/income.ts`, self-check: `node scripts/check-income.mjs`). Only the income is stored
+(`meta.monthly_income`), one figure typed once. From it come off the overall budget (with none set, the
+average of up to 3 past full months), the monthly payments of debts **not** marked as an expense (a
+marked one is in the budget already) and the active rules at their monthly equivalent. It's a plan:
+it never touches net worth, goals or the streak, and income still isn't on Expenses. Adding, editing
+or resuming a rule warns when the total passes the income (`incomeWarning` in `app/actions.ts`);
+the bulk Resume doesn't, though the panel turns red.
+
 ## Credit cards
 
 A credit card debt is **installments**: what you borrowed (`principal`), `monthly_payment`,
@@ -214,7 +225,7 @@ D1 refuses a statement over 100 KB, and the nightly backup writes a row as one. 
 photos (`data-photo`).
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
-choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never
+choice: there's no income on this page (it tracked some briefly, and the monthly figure is on Recurring; a positive `cash_entries` row is never
 read), and investments and deposits are left out. Expenses never touch net worth,
 goals or the streak. A typed one can't be dated in the future.
 

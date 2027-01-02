@@ -28,7 +28,8 @@ import { missedActions, type CorpEvents, type MissedAction } from "./corporate-a
 import { occurrences, ruleMonthly, rulePaces } from "./recurring";
 import { DEFAULT_SUMMARY_SCHEDULE, parseSummarySchedule, type MarketSummary, type SummarySchedule } from "./market-summary";
 import { cleanPersona, type Persona } from "./persona";
-import { cleanBudget, type Budget, type ExpenseInput } from "./expenses";
+import { cleanBudget, expenseRows, type Budget, type ExpenseInput } from "./expenses";
+import { incomePlan, type IncomePlan } from "./income";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
 export { ruleMonthly } from "./recurring";
@@ -584,6 +585,21 @@ export async function getBudget(): Promise<Budget> {
 
 export async function setBudget(budget: Budget) {
   await metaSet(BUDGET_KEY, JSON.stringify(cleanBudget(budget)));
+}
+
+const INCOME_KEY = "monthly_income";
+
+/** What you take home in a month, in ₫; null removes it. */
+export async function setMonthlyIncome(amount: number | null) {
+  if (amount == null) await q("DELETE FROM meta WHERE key=?").run(INCOME_KEY);
+  else await metaSet(INCOME_KEY, String(Math.round(amount)));
+}
+
+/** Where that goes: spending, debts and the active rules, and what's left (`lib/income.ts`). */
+export async function getIncomePlan(): Promise<IncomePlan> {
+  const [saved, input, budget, rules] = await Promise.all([metaGet(INCOME_KEY), expenseInput(), getBudget(), listRecurring()]);
+  const today = todayIso();
+  return incomePlan({ ...input, income: Number(saved) || null, budget, rules, rows: expenseRows(input, today) }, today);
 }
 
 // ---------- subscriptions (recurring charges) ----------

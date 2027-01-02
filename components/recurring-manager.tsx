@@ -31,7 +31,13 @@ import { BulkButton, DataTable, useBulkAction, type RowSelection } from "@/compo
 import { parseCron } from "@/lib/cron";
 import { cn } from "@/lib/utils";
 
-type ActionResult = { ok: boolean; message: string };
+/** `warning`: the rules and spending now come to more than the monthly income. */
+type ActionResult = { ok: boolean; message: string; warning?: string | null };
+
+function toastDone(res: ActionResult) {
+  if (res.warning) toast.warning(res.message, { description: res.warning });
+  else toast.success(res.message);
+}
 
 const CRON_LABEL = "Cron expression";
 
@@ -162,7 +168,7 @@ export function RuleForm({
         startTransition(async () => {
           const res = await action(fd);
           if (res.ok) {
-            toast.success(res.message);
+            toastDone(res);
             if (!rule) {
               formRef.current?.reset();
               pickType(types[0] ?? "Funds");
@@ -514,7 +520,7 @@ function RuleActions({
   const run = (fn: () => Promise<ActionResult>) =>
     startTransition(async () => {
       const res = await fn();
-      if (res.ok) toast.success(res.message);
+      if (res.ok) toastDone(res);
       else toast.error(res.message);
     });
 

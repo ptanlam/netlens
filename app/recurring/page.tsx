@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { SummaryCards } from "@/components/stat-card";
 import { fmtVND } from "@/lib/format";
 import { AddRecurringDialog } from "@/components/add-recurring-dialog";
+import { IncomePanel } from "@/components/income-plan";
 import { RecurringManager } from "@/components/recurring-manager";
 import type { InstrumentOption } from "@/components/tx-form";
 import { depositOpen, depositOptions, ruleTarget } from "@/lib/recurring";
@@ -16,8 +17,8 @@ export default async function RecurringPage() {
   await connection();
   // First, so a top-up rule whose deposit has matured shows as paused on this very load.
   await db.materializeRecurring();
-  const [rules, instruments, savings, goals] = await Promise.all([
-    db.listRecurring(), db.listInstruments(), db.listSavings(true), db.listGoals(),
+  const [rules, instruments, savings, goals, income] = await Promise.all([
+    db.listRecurring(), db.listInstruments(), db.listSavings(true), db.listGoals(), db.getIncomePlan(),
   ]);
   // Sinking funds an "open a deposit" rule can earmark for — the Savings page's list.
   const funds = goals.filter((g) => g.metric === "fund").map((g) => ({ id: g.id, name: g.name }));
@@ -97,6 +98,7 @@ export default async function RecurringPage() {
           },
         ]}
       />
+      <IncomePanel plan={income} />
       <div className="card-surface panel-body">
         <RecurringManager rules={views} instruments={options} deposits={deposits} funds={funds} kinds={RULE_KINDS} />
       </div>

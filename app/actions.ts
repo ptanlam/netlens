@@ -1707,13 +1707,29 @@ function bookedMessage(kind: RuleKind, n: number): string {
   return `Rule added — ${count(n, "transaction")} created.`;
 }
 
+/** What you take home in a month. Blank removes it. */
+export async function saveIncome(fd: FormData) {
+  const income = num(fd.get("income"));
+  if (income != null && income <= 0) return { ok: false, message: "Enter a positive amount, or leave it blank." };
+  await db.setMonthlyIncome(income);
+  revalidateAll();
+  return { ok: true, message: income == null ? "Income removed." : "Income saved." };
+}
+
+/** Said after a rule is added, changed or resumed: that the month now costs more than it brings
+ *  in. Null when it doesn't, or when no income is set. Called after the write. */
+async function incomeWarning(): Promise<string | null> {
+  const { left } = await db.getIncomePlan();
+  return left != null && left < 0 ? `Your spending and rules come to ${fmtVND(-left)} a month more than your income.` : null;
+}
+
 export async function addRule(fd: FormData) {
   const rule = await ruleWrite(fd);
   if ("error" in rule) return { ok: false, message: rule.error };
   await db.addRecurring(rule);
   const created = await db.materializeRecurring();
   revalidateAll();
-  return { ok: true, message: bookedMessage(rule.kind, created) };
+  return { ok: true, message: bookedMessage(rule.kind, created), warning: await incomeWarning() };
 }
 
 export async function updateRule(id: number, fd: FormData) {
@@ -1721,13 +1737,16 @@ export async function updateRule(id: number, fd: FormData) {
   if ("error" in rule) return { ok: false, message: rule.error };
   await db.updateRecurring(id, rule);
   revalidateAll();
-  return { ok: true, message: "Rule updated." };
+  // Editing a paused rule changes nothing until it runs again.
+  const active = (await db.listRecurring()).some((r) => r.id === id && r.active);
+  return { ok: true, message: "Rule updated.", warning: active ? await incomeWarning() : null };
 }
 
 export async function toggleRule(id: number) {
   await db.toggleRecurring(id);
   revalidateAll();
-  return { ok: true, message: "Rule updated." };
+  const active = (await db.listRecurring()).some((r) => r.id === id && r.active);
+  return { ok: true, message: "Rule updated.", warning: active ? await incomeWarning() : null };
 }
 
 export async function deleteRule(id: number) {
