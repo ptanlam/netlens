@@ -154,7 +154,7 @@ export function chatFacts(d: ChatData): string {
       ...byCategory(d.charges.filter((c) => c.date.slice(0, 7) === w.today.slice(0, 7) && c.date <= w.today))
         .map((c) => `Card spending this calendar month, ${CARD_CATEGORY_LABELS[c.category as CardCategory] ?? c.category}: ${fmtVND(c.total)}`),
     ] : []),
-    section("Subscriptions (not part of net worth)", d.subscriptions.length ? [
+    section("Bills and subscriptions (not part of net worth)", d.subscriptions.length ? [
       `${subs.active} active, ${fmtVND(subs.monthly)} a month, ${fmtVND(subs.yearly)} a year`,
       ...d.subscriptions.map((s) => `- ${s.name} (${s.category}): ${fmtVND(s.amount)} per ${BILLING_CYCLE_UNITS[s.cycle]}, ` +
         `${fmtVND(monthlyCost(s))} a month, next charge ${nextRenewal(s, w.today)}, ${fmtVND(spentToDate(s, w.today))} paid since ${s.start_date}`),

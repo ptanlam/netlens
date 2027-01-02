@@ -64,7 +64,7 @@ export function IncomePanel({ plan }: { plan: IncomePlan }) {
   const parts = [
     {
       label: "Spending", href: "/expenses", amount: plan.spending, color: "bg-(--chart-5)",
-      hint: from === "budget" ? "Your monthly budget, with subscriptions and debts marked as an expense"
+      hint: from === "budget" ? "Your monthly budget, with bills, subscriptions and debts marked as an expense"
         : from === 0 ? "This month so far. Set a budget on Expenses for a steadier figure"
           : `Your average over the last ${from === 1 ? "full month" : `${from} full months`}. Set a budget on Expenses to use that instead`,
     },

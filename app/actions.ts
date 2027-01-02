@@ -652,7 +652,7 @@ function parseSubscription(
   const amount = num(fd.get("amount"));
   const cycleRaw = str(fd.get("cycle")) as BillingCycle;
   const categoryRaw = str(fd.get("category")) as SubscriptionCategory;
-  if (!name) return { ok: false, message: "A subscription name is required." };
+  if (!name) return { ok: false, message: "A name is required." };
   if (amount == null || amount <= 0)
     return { ok: false, message: "A positive amount is required." };
   return {
@@ -678,7 +678,7 @@ export async function addSubscription(fd: FormData) {
   const s = p.value;
   await db.addSubscription(s.name, s.amount, s.cycle, s.start_date, s.category, s.payment_method, s.note);
   revalidateAll();
-  return { ok: true, message: "Subscription saved." };
+  return { ok: true, message: "Bill saved." };
 }
 
 export async function updateSubscription(id: number, fd: FormData) {
@@ -688,7 +688,7 @@ export async function updateSubscription(id: number, fd: FormData) {
   const s = p.value;
   await db.updateSubscription(id, s.name, s.amount, s.cycle, s.start_date, s.category, s.payment_method, s.note);
   revalidateAll();
-  return { ok: true, message: "Subscription updated." };
+  return { ok: true, message: "Bill updated." };
 }
 
 /** Stop a plan billing, or put it back on its schedule. Keeps what it has cost you —
@@ -697,31 +697,31 @@ export async function cancelSubscription(id: number, cancelled: boolean) {
   if (!await db.getSubscription(id)) return { ok: false, message: "Not found." };
   await db.setSubscriptionCancelled(id, cancelled);
   revalidateAll();
-  return { ok: true, message: cancelled ? "Subscription cancelled." : "Subscription resumed." };
+  return { ok: true, message: cancelled ? "Bill cancelled." : "Bill resumed." };
 }
 
 export async function deleteSubscription(id: number) {
   await db.deleteSubscription(id);
   revalidateAll();
-  return { ok: true, message: "Subscription deleted." };
+  return { ok: true, message: "Bill deleted." };
 }
 
 /** Bulk `cancelSubscription`. */
 export async function cancelSubscriptions(ids: number[], cancelled: boolean) {
   const list = idList(ids);
-  if (!list.length) return { ok: false, message: "No subscriptions selected." };
+  if (!list.length) return { ok: false, message: "No bills selected." };
   await db.setSubscriptionsCancelled(list, cancelled);
   revalidateAll();
-  return { ok: true, message: `${count(list.length, "subscription")} ${cancelled ? "cancelled" : "resumed"}.` };
+  return { ok: true, message: `${count(list.length, "bill")} ${cancelled ? "cancelled" : "resumed"}.` };
 }
 
 /** Bulk `deleteSubscription`. */
 export async function deleteSubscriptions(ids: number[]) {
   const list = idList(ids);
-  if (!list.length) return { ok: false, message: "No subscriptions selected." };
+  if (!list.length) return { ok: false, message: "No bills selected." };
   await db.deleteSubscriptions(list);
   revalidateAll();
-  return { ok: true, message: `${count(list.length, "subscription")} deleted.` };
+  return { ok: true, message: `${count(list.length, "bill")} deleted.` };
 }
 
 // ---------- goals ----------

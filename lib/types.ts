@@ -318,7 +318,7 @@ export const CARD_CATEGORY_LABELS: Record<CardCategory, string> = {
   dining: "Dining",
   transport: "Transport",
   shopping: "Shopping",
-  bills: "Bills & utilities",
+  bills: "Utilities",
   travel: "Travel",
   health: "Health",
   supplements: "Supplements",
@@ -352,13 +352,13 @@ export const EXPENSE_CATEGORIES = [
 ] as const;
 
 /** Every category a line on the Expenses page can carry. The last two are never picked:
- *  they come from the Subscriptions and Debts pages (`expenseRows` in lib/expenses.ts). */
+ *  they come from the Bills & subscriptions and Debts pages (`expenseRows` in lib/expenses.ts). */
 export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   ...CARD_CATEGORY_LABELS,
   housing: "Rent & housing",
   family: "Family",
   education: "Education",
-  subscriptions: "Subscriptions",
+  subscriptions: "Bills & subscriptions",
   card: "Debt payments",
 };
 
@@ -400,10 +400,10 @@ export const BILLING_CYCLE_UNITS: Record<BillingCycle, string> = {
 
 /** A fixed list, not free text: the category picks the row's colour, and a colour has to
  *  come from a slot the theme defines. "Other" is the neutral tile — see `CATEGORY_COLORS`
- *  in `components/subscriptions-manager.tsx`. Health and Education sit next to each other
- *  because they share a hue there. */
+ *  in `components/subscriptions-manager.tsx`. Housing and Utilities share a hue there, as do
+ *  Insurance and Finance, and Health and Education, so each pair sits together. */
 export const SUBSCRIPTION_CATEGORIES = [
-  "Entertainment", "Software", "Utilities", "Health", "Education", "Finance", "Other",
+  "Housing", "Utilities", "Insurance", "Finance", "Entertainment", "Software", "Health", "Education", "Other",
 ] as const;
 export type SubscriptionCategory = (typeof SUBSCRIPTION_CATEGORIES)[number];
 

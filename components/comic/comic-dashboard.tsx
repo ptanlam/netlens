@@ -234,10 +234,10 @@ function VillainWatch({ villains: { loan, card, subs }, monthlyBar }: { villains
           unit="/month"
         >
           {subs.active === 0 ? (
-            "Shut off. No subscriptions running."
+            "Shut off. No bills or subscriptions running."
           ) : (
             <>
-              {subs.active} subscription{subs.active > 1 && "s"}, <Amt>{fmtVND(subs.yearly)}</Amt> a year
+              {subs.active} recurring bill{subs.active > 1 && "s"}, <Amt>{fmtVND(subs.yearly)}</Amt> a year
               {heavy && ". That’s more than a month of your commitment"}.
             </>
           )}

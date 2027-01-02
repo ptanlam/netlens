@@ -124,7 +124,7 @@ function Conversation({ input }: { input: React.RefObject<HTMLTextAreaElement | 
 
         <p className="text-caption text-muted-foreground">
           Each question goes to an open-weight model on Cloudflare Workers AI with the last few messages and a copy of
-          your figures: net worth, every holding (ones you value by hand too), deposits, debts, card spending, subscriptions, goals and your latest 30 investment
+          your figures: net worth, every holding (ones you value by hand too), deposits, debts, card spending, bills and subscriptions, goals and your latest 30 investment
           transactions. Notes aren’t sent. Cloudflare doesn’t keep any of it or train on it, and Netlens doesn’t save
           the chat: it’s gone when you reload. Questions share the market summary’s free daily allowance.
         </p>

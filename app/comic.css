@@ -218,6 +218,10 @@ html[data-look="comic"] {
   a:has(> [data-nav-disc]) {
     font-size: 21px;
   }
+  /* The rail is narrower than the drawer: as big as "Bills & subscriptions" has room for. */
+  [data-side-rail] a:has(> [data-nav-disc]) {
+    font-size: 17px;
+  }
   /* The lettering leans out of its box, and a truncating label would clip the last letter. */
   a:has(> [data-nav-disc]) > .truncate,
   [data-slot="table-head"] .truncate,

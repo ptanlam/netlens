@@ -40,7 +40,7 @@ type ActionResult = { ok: boolean; message: string; warning?: string | null };
 const SOURCES: Record<Exclude<ExpenseSource, "typed">, { label: string; href: string; page: string }> = {
   card: { label: "Card charge", href: "/debts", page: "Debts" },
   payment: { label: "Debt payment", href: "/debts", page: "Debts" },
-  subscription: { label: "Subscription", href: "/subscriptions", page: "Subscriptions" },
+  subscription: { label: "Bill or subscription", href: "/subscriptions", page: "Bills & subscriptions" },
 };
 
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -116,7 +116,7 @@ function ExpenseForm({
       </div>
       <PhotoField expense={expense} />
       <p className="text-caption text-muted-foreground sm:col-span-2">
-        Cash, transfers and e-wallets go here. Debt payments and subscriptions are added from
+        Cash, transfers and e-wallets go here. Debt payments, bills and subscriptions are added from
         their own pages, so don&apos;t enter those again.
       </p>
       <div className="sm:col-span-2">
@@ -309,8 +309,8 @@ function BudgetPanel({
       <PanelHead
         title={`Budget · ${monthName(month)}`}
         info={say(
-          "Counts everything you spent this month: what you typed here, subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it's full. Subscriptions and debt payments count from the 1st, and the paler part is what's still to be paid. Changing a limit re-judges past months too.",
-          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it’s full. Subscriptions and debt payments count from the 1st, and the paler part is what's still to be paid. Changing a limit re-judges past months too.",
+          "Counts everything you spent this month: what you typed here, bills and subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it's full. Bills, subscriptions and debt payments count from the 1st, and the paler part is what's still to be paid. Changing a limit re-judges past months too.",
+          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, bills and subscriptions, and payments on the debts you marked as an expense. A bar turns amber at 80% and red when it’s full. Bills, subscriptions and debt payments count from the 1st, and the paler part is what's still to be paid. Changing a limit re-judges past months too.",
         )}
         actions={<BudgetDialog budget={budget} rows={rows} month={today.slice(0, 7)} />}
       />
@@ -401,7 +401,7 @@ function MonthBars({ months, selected, onPick }: { months: ReturnType<typeof mon
     <div className="card-surface panel-body">
       <PanelHead
         title="Spent per month"
-        info="Subscriptions and debt payments count from the 1st of their month. The paler part isn't paid yet."
+        info="Bills, subscriptions and debt payments count from the 1st of their month. The paler part isn't paid yet."
       />
       <div className="mt-5 flex h-52 gap-1.5">
         {months.map((m) => (
@@ -670,8 +670,8 @@ export function ExpensesManager({
     <div className="flex flex-col gap-4">
       <PageHeader title="Expenses" actions={<AddExpenseDialog today={today} />}>
         {say(
-          <>What you spend, and how much of your budget is left. Subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
-          <>Every coin out the door, and how much of your budget is left! Subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
+          <>What you spend, and how much of your budget is left. Bills and subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
+          <>Every coin out the door, and how much of your budget is left! Bills and subscriptions are counted for you, and so are payments on any debt you marked as an expense. Investments and deposits stay out. Nothing here changes your net worth.</>,
         )}
       </PageHeader>
 

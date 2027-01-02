@@ -64,7 +64,7 @@ const SECTIONS: NavSection[] = [
     links: [
       { href: '/expenses', label: 'Expenses', icon: Wallet },
       { href: '/debts', label: 'Debts', icon: CreditCard },
-      { href: '/subscriptions', label: 'Subscriptions', icon: CalendarSync },
+      { href: '/subscriptions', label: 'Bills & subscriptions', icon: CalendarSync },
     ],
   },
   {

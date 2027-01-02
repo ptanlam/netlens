@@ -688,8 +688,8 @@ export function ForecastView({
             the reason it stays out of it on the dashboard. */}
         {horizonEvents.some((e) => e.outside) && (
           <p className="mt-3 text-caption text-faint">
-            Annual renewals are shown in grey — they land in that month, but subscriptions sit
-            outside net worth, so they don&apos;t move the line above.
+            Annual renewals are shown in grey — they land in that month, but bills and
+            subscriptions sit outside net worth, so they don&apos;t move the line above.
           </p>
         )}
       </div>

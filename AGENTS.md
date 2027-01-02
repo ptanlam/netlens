@@ -184,6 +184,10 @@ an older card holds is left alone. Charges never touch the streak, since spendin
 
 ## Subscriptions
 
+The page is called **Bills & subscriptions**: any fixed charge that repeats goes here, rent included
+(there's no recurring kind of expense, and Recurring only moves money into holdings or savings). The
+code, route and table still say `subscriptions`. A bill whose amount changes each time is typed on Expenses.
+
 A subscription is a **rate of spend**, and the only tracked entity that deliberately stays
 out of net worth — it is neither a thing you own nor a debt you owe. `amount` is one
 charge in that plan's own period (a yearly plan stores the year's price); `lib/subscriptions.ts`

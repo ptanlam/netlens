@@ -21,7 +21,7 @@ and gold.
 - **Debts:** loans, and credit cards paid off in monthly installments.
 - **Expenses:** what you spend by month and category, subscriptions and the debts you mark included,
   and a monthly budget that fills up as you spend and warns you when it's nearly full.
-- **Subscriptions:** monthly cost, next renewal and a 12-month forecast.
+- **Bills and subscriptions:** rent, internet, streaming and the like, with their monthly cost, next renewal and a 12-month forecast.
 - **Goals and forecast:** targets, sinking funds, and when you'd reach them at your current pace.
 - **Real estate:** land value estimates from comparable sales and listings.
 

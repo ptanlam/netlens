@@ -65,14 +65,16 @@ const FORECAST_MONTHS = 12;
  *  of thing, never its rank in the list, so a plan keeps its colour as costs change.
  *  "Other" is deliberately absent — it takes `EntityAvatar`'s neutral tile.
  *
- *  Six named categories, five hues: Health and Education share green, and they're adjacent
- *  in the list so it reads as a pair rather than a collision — both are money spent on
- *  yourself. Same trade the nav makes for its sixth section. Leaving Education uncoloured
- *  was the alternative, and it would have been indistinguishable from "Other". */
+ *  Eight named categories, five hues: Housing and Utilities (the home), Insurance and Finance,
+ *  and Health and Education (yourself) each share one, and sit together in the list so it
+ *  reads as a pair rather than a collision. Leaving one uncoloured was the alternative, and
+ *  it would have been indistinguishable from "Other". */
 const CATEGORY_COLORS: Record<string, string> = {
   Entertainment: "var(--chart-5)",
   Software: "var(--chart-1)",
+  Housing: "var(--chart-3)",
   Utilities: "var(--chart-3)",
+  Insurance: "var(--chart-2)",
   Health: "var(--chart-4)",
   Education: "var(--chart-4)",
   Finance: "var(--chart-2)",
@@ -123,7 +125,7 @@ function SubscriptionForm({
     >
       <div className="grid gap-2">
         <Label htmlFor="sub-name">Name</Label>
-        <Input id="sub-name" name="name" defaultValue={sub?.name} placeholder="e.g. Spotify" required />
+        <Input id="sub-name" name="name" defaultValue={sub?.name} placeholder="e.g. Rent, Spotify" required />
       </div>
       <div className="grid gap-2">
         <Label htmlFor="sub-amount">Amount per {BILLING_CYCLE_UNITS[cycle]} (VND)</Label>
@@ -170,12 +172,13 @@ function SubscriptionForm({
         <Input id="sub-note" name="note" defaultValue={sub?.note ?? undefined} />
       </div>
       <p className="text-caption text-muted-foreground sm:col-span-2">
-        A subscription is spending, not an asset — it never touches net worth. What it buys
-        you here is the ₫/month it commits you to, and the renewal before it lands.
+        Expenses counts this for you from the 1st of each month it bills, so don&apos;t type it there
+        too. If the amount changes every time, like electricity, add it on Expenses instead. It
+        never touches net worth.
       </p>
       <div className="sm:col-span-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : sub ? "Update subscription" : "Add subscription"}
+          {pending ? "Saving…" : sub ? "Update bill" : "Add bill"}
         </Button>
       </div>
     </form>
@@ -188,11 +191,11 @@ function AddSubscriptionDialog({ today }: { today: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button />}>
         <Plus className="size-3.5" />
-        New subscription
+        Add bill
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>New subscription</DialogTitle>
+          <DialogTitle>New bill or subscription</DialogTitle>
         </DialogHeader>
         <SubscriptionForm action={addSubscription} today={today} onDone={() => setOpen(false)} />
       </DialogContent>
@@ -204,14 +207,14 @@ function EditSubscriptionDialog({ sub, today }: { sub: Subscription; today: stri
   const [open, setOpen] = React.useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <IconTooltip label="Edit subscription">
-        <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Edit subscription" />}>
+      <IconTooltip label="Edit bill">
+        <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Edit bill" />}>
           <Pencil className="size-3.5" />
         </DialogTrigger>
       </IconTooltip>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Edit subscription</DialogTitle>
+          <DialogTitle>Edit bill or subscription</DialogTitle>
         </DialogHeader>
         <SubscriptionForm
           action={(fd) => updateSubscription(sub.id, fd)}
@@ -230,11 +233,11 @@ function CancelSubscriptionButton({ sub }: { sub: Subscription }) {
   const [pending, startTransition] = React.useTransition();
   const cancelled = sub.cancelled_date != null;
   return (
-    <IconTooltip label={cancelled ? "Resume subscription" : "Cancel — stop billing from today"}>
+    <IconTooltip label={cancelled ? "Resume bill" : "Cancel — stop billing from today"}>
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={cancelled ? "Resume subscription" : "Cancel subscription"}
+        aria-label={cancelled ? "Resume bill" : "Cancel bill"}
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
@@ -253,11 +256,11 @@ function CancelSubscriptionButton({ sub }: { sub: Subscription }) {
 function DeleteSubscriptionButton({ sub }: { sub: Subscription }) {
   const [pending, startTransition] = React.useTransition();
   return (
-    <IconTooltip label="Delete subscription">
+    <IconTooltip label="Delete bill">
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label="Delete subscription"
+        aria-label="Delete bill"
         disabled={pending}
         onClick={() => {
           if (!confirm(`Delete ${sub.name}? Cancel it instead to keep what it has cost you.`)) return;
@@ -281,7 +284,7 @@ function makeColumns(today: string): ColumnDef<SubRow>[] {
   return [
   {
     id: "name",
-    header: "Subscription",
+    header: "Bill",
     accessorFn: (r) => r.sub.name,
     size: 195,
     meta: { phone: 152 },
@@ -399,7 +402,7 @@ function confirmDeleteSubs(rows: SubRow[]): boolean {
   return confirm(
     rows.length === 1
       ? `Delete ${rows[0].sub.name}? Cancel it instead to keep what it has cost you.`
-      : `Delete ${rows.length} subscriptions? This can't be undone — cancel them instead to keep what they've cost you.`,
+      : `Delete ${rows.length} bills? This can't be undone — cancel them instead to keep what they've cost you.`,
   );
 }
 
@@ -430,13 +433,13 @@ const subRowId = (r: SubRow) => String(r.sub.id);
 
 const ACTIVE_SELECTION: RowSelection<SubRow> = {
   getRowId: subRowId,
-  noun: "subscription",
+  noun: "bill",
   actions: (rows, clear) => <SubBulkActions rows={rows} clear={clear} cancelled={false} />,
 };
 
 const CANCELLED_SELECTION: RowSelection<SubRow> = {
   getRowId: subRowId,
-  noun: "subscription",
+  noun: "bill",
   actions: (rows, clear) => <SubBulkActions rows={rows} clear={clear} cancelled />,
 };
 
@@ -610,10 +613,10 @@ function ForecastPanel({
             placement: "bottom",
             itemWidth: legendItemWidth(width),
             format: (id) => billed.find(({ sub }) => sub.id === id)?.sub.name ?? String(id),
-            ariaLabel: "Show one subscription",
+            ariaLabel: "Show one bill",
             itemAriaLabel: (id, { visible }) => {
               const name = billed.find(({ sub }) => sub.id === id)?.sub.name ?? String(id);
-              return visible && only !== null ? `Show every plan` : `Show only ${name}`;
+              return visible && only !== null ? `Show every bill` : `Show only ${name}`;
             },
           }),
         },
@@ -663,8 +666,8 @@ function ForecastPanel({
       <PanelHead
         title="Committed spend, next 12 months"
         info={say(
-          "Every charge falling in each calendar month, split by subscription and including the current month in full — charges it has already taken as well as the ones still ahead. Cancelled plans bill nothing.",
-          "Every drip, month by month, split by subscription. The current month counts in full: charges it has already taken, and the ones still ahead. Cancelled plans bill nothing.",
+          "Every charge falling in each calendar month, split by bill and including the current month in full — charges it has already taken as well as the ones still ahead. Cancelled ones cost nothing.",
+          "Every drip, month by month, split by bill. The current month counts in full: charges it has already taken, and the ones still ahead. Cancelled ones cost nothing.",
         )}
       />
       <ChipLegendStyle />
@@ -681,7 +684,7 @@ function ForecastPanel({
           initialWidth={INITIAL_PANEL_WIDTH}
           className={cn("w-full", CHIP_LEGEND_CLASS)}
           style={{ ...CHART_HOST_STYLE, "--legend-chip": `${metrics.chip}px` } as React.CSSProperties}
-          ariaLabel="Committed spend for each of the next twelve months, split by subscription"
+          ariaLabel="Committed spend for each of the next twelve months, split by bill"
         />
       </div>
     </div>
@@ -774,10 +777,10 @@ export function SubscriptionsManager({
     // "Hide amounts" leaves this page alone: what you pay for Netflix says nothing about
     // what you're worth, and a list of plans with every price smudged out is no list at all.
     <div data-unmask className="flex flex-col gap-4">
-      <PageHeader title="Subscriptions" actions={<AddSubscriptionDialog today={today} />}>
+      <PageHeader title="Bills & subscriptions" actions={<AddSubscriptionDialog today={today} />}>
         {say(
-          <>Everything on a recurring charge — streaming, software, insurance, the gym. They aren&apos;t assets, so they stay out of net worth; what they commit you to is a rate of spend, quoted here per month and per year.</>,
-          <>Small drips fill big buckets. Streaming, software, insurance, the gym: here’s everything that charges you again and again. They aren’t assets, so they stay out of net worth. What they cost you is shown per month and per year.</>,
+          <>Everything that charges you again and again: rent, internet, insurance, streaming, the gym. They aren&apos;t assets, so they stay out of net worth; what they commit you to is a rate of spend, quoted here per month and per year.</>,
+          <>Small drips fill big buckets. Rent, internet, insurance, streaming, the gym: here’s everything that charges you again and again. They aren’t assets, so they stay out of net worth. What they cost you is shown per month and per year.</>,
         )}
       </PageHeader>
 
@@ -821,7 +824,7 @@ export function SubscriptionsManager({
               ? `${nextUp.sub.name} · ${fmtVND(nextUp.sub.amount)}`
               : "Nothing scheduled",
           },
-          { label: "Spent so far", value: fmtVND(s.spent), sub: "Cancelled plans included" },
+          { label: "Spent so far", value: fmtVND(s.spent), sub: "Cancelled ones included" },
         ]}
       />
 
@@ -846,7 +849,7 @@ export function SubscriptionsManager({
           data={active}
           initialSorting={[{ id: "monthly", desc: true }]}
           emptyMessage={
-            cancelled.length > 0 ? say("Nothing billing — every subscription is cancelled.", "All the taps are off: every subscription is cancelled.") : say("No subscriptions yet.", "Not a drip to be heard: no subscriptions yet.")
+            cancelled.length > 0 ? say("Nothing billing — everything here is cancelled.", "All the taps are off: everything here is cancelled.") : say("No bills or subscriptions yet.", "Not a drip to be heard: no bills or subscriptions yet.")
           }
           storageKey="subscriptions"
           selection={ACTIVE_SELECTION}
@@ -858,7 +861,7 @@ export function SubscriptionsManager({
       {cancelled.length > 0 && (
         <details className="overflow-hidden card-surface">
           <summary className="cursor-pointer list-none px-[18px] py-3.5 text-body-sm font-semibold">
-            Cancelled · {cancelled.length} subscription{cancelled.length > 1 ? "s" : ""} ·{" "}
+            Cancelled · {cancelled.length} bill{cancelled.length > 1 ? "s" : ""} ·{" "}
             <span className="font-normal text-muted-foreground">
               <Amt>{fmtVND(cancelled.reduce((a, r) => a + r.spent, 0))}</Amt> spent · <Amt>{fmtVND(cancelled.reduce((a, r) => a + r.monthly, 0))}</Amt>/mo saved
             </span>
