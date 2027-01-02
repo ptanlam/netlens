@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
-/** `warning`: a monthly budget on the Cash flow page that this filled. */
+/** `warning`: a monthly budget on the Expenses page that this filled. */
 type ActionResult = { ok: boolean; message: string; warning?: string | null };
 
 const catLabel = (c: string) => CARD_CATEGORY_LABELS[c as CardCategory] ?? c;

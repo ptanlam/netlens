@@ -1,5 +1,5 @@
-// Self-check for lib/cash-flow.ts: what counts as money in and out, and how full a budget is.
-// Run: node scripts/check-cash-flow.mjs
+// Self-check for lib/expenses.ts: what counts as an expense, and how full a budget is.
+// Run: node scripts/check-expenses.mjs
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 
@@ -9,16 +9,15 @@ registerHooks({
   },
 });
 const {
-  budgetFills, cleanBudget, daysLeft, fillStatus, flowRows, monthFlow, monthsTo, newlyFilled, shiftMonth, spendByCategory, stillToBill,
-} = await import("../lib/cash-flow.ts");
+  budgetFills, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
+} = await import("../lib/expenses.ts");
 
 const today = "2026-11-20";
 const input = {
-  entries: [
-    { id: 1, date: "2026-11-01", amount: 20_000_000, category: "salary", note: null },
-    { id: 2, date: "2026-11-02", amount: -5_000_000, category: "housing", note: "Rent" },
-    { id: 3, date: "2026-11-10", amount: -300_000, category: "dining", note: null },
-    { id: 4, date: "2026-10-10", amount: -100_000, category: "dining", note: null },
+  expenses: [
+    { id: 2, date: "2026-11-02", amount: 5_000_000, category: "housing", note: "Rent" },
+    { id: 3, date: "2026-11-10", amount: 300_000, category: "dining", note: null },
+    { id: 4, date: "2026-10-10", amount: 100_000, category: "dining", note: null },
   ],
   charges: [
     { id: 1, debt_id: 1, date: "2026-11-11", amount: 200_000, category: "dining", note: null },
@@ -30,20 +29,15 @@ const input = {
     { id: 3, name: "Old", amount: 70_000, cycle: "monthly", start_date: "2026-09-15", cancelled_date: "2026-10-20" },
     { id: 4, name: "Soon", amount: 1, cycle: "monthly", start_date: "2026-12-01", cancelled_date: null },
   ],
-  debts: [{ id: 1, kind: "credit", lender: "Visa" }, { id: 2, kind: "loan", lender: "Bank" }],
-  payments: [
-    { id: 1, debt_id: 1, date: "2026-11-12", amount: 1_000_000, note: null }, // pays the card: already counted as charges
-    { id: 2, debt_id: 2, date: "2026-11-13", amount: 2_000_000, note: null },
-  ],
+  debts: [{ id: 1, lender: "Visa" }],
 };
-const rows = flowRows(input, today);
+const rows = expenseRows(input, today);
 
-const nov = monthFlow(rows, "2026-11");
-assert.equal(nov.in, 20_000_000);
-assert.equal(nov.out, 5_000_000 + 300_000 + 200_000 + 60_000 + 2_000_000);
-assert.equal(nov.left, nov.in - nov.out);
+assert.equal(spentIn(rows, "2026-11"), 5_000_000 + 300_000 + 200_000 + 60_000);
+// A charge with no note is named after its card.
+assert.equal(rows.find((r) => r.key === "card:1").label, "Visa");
 // October: dining, Music, Gym, and the plan cancelled on the 20th after it billed on the 15th.
-assert.equal(monthFlow(rows, "2026-10").out, 100_000 + 60_000 + 500_000 + 70_000);
+assert.equal(spentIn(rows, "2026-10"), 100_000 + 60_000 + 500_000 + 70_000);
 assert.equal(new Set(rows.map((r) => r.key)).size, rows.length, "keys are unique");
 assert.ok(rows.every((r, i) => !i || rows[i - 1].date >= r.date), "newest first");
 
@@ -60,7 +54,7 @@ assert.equal(daysLeft("2028-02-01"), 29);
 // Budget: amber from 80%, full at exactly the limit.
 assert.deepEqual([79, 80, 99, 100, 140].map((s) => fillStatus(s, 100)), ["ok", "near", "near", "full", "full"]);
 assert.deepEqual(
-  cleanBudget({ total: 0, categories: { dining: 1.4, housing: -5, nonsense: 9, bills: "7" } }),
+  cleanBudget({ total: 0, categories: { dining: 1.4, housing: -5, nonsense: 9, bills: "7", loan: 5 } }),
   { total: null, categories: { dining: 1 } },
 );
 assert.deepEqual(cleanBudget(null), { total: null, categories: {} });
@@ -70,9 +64,9 @@ assert.deepEqual(budgetFills(budget, rows, "2026-11").map((f) => [f.category, f.
   [[null, "ok"], ["housing", "full"], ["dining", "near"]]);
 
 // A change is announced once: dining crosses to full, housing already was.
-const spend = (amount) => flowRows({ ...input, entries: [...input.entries, { id: 9, date: today, amount, category: "dining", note: null }] }, today);
-assert.deepEqual(newlyFilled(budget, rows, spend(-100_000), "2026-11").map((f) => f.category), ["dining"]);
-assert.deepEqual(newlyFilled(budget, rows, spend(-50_000), "2026-11"), []);
-assert.deepEqual(newlyFilled(budget, rows, spend(-3_000_000), "2026-11").map((f) => [f.category, f.status]), [[null, "full"], ["dining", "full"]]);
+const spend = (amount) => expenseRows({ ...input, expenses: [...input.expenses, { id: 9, date: today, amount, category: "dining", note: null }] }, today);
+assert.deepEqual(newlyFilled(budget, rows, spend(100_000), "2026-11").map((f) => f.category), ["dining"]);
+assert.deepEqual(newlyFilled(budget, rows, spend(50_000), "2026-11"), []);
+assert.deepEqual(newlyFilled(budget, rows, spend(6_000_000), "2026-11").map((f) => [f.category, f.status]), [[null, "full"], ["dining", "full"]]);
 
-console.log("cash flow: ok");
+console.log("expenses: ok");

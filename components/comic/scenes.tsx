@@ -3,7 +3,7 @@ import { Amt } from "@/components/amt";
 import {
   CaptainOink, Compounder, Swipe, TerraPlot, TheDrip, TheLoan, Ticker,
 } from "@/components/comic/cast";
-import { budgetFills, categoryLabel, monthFlow, type Budget, type FlowRow } from "@/lib/cash-flow";
+import { budgetFills, categoryLabel, spentIn, type Budget, type ExpenseRow } from "@/lib/expenses";
 import { fmtDay, fmtVND } from "@/lib/format";
 import { monthYear, type GoalView } from "@/lib/goals";
 import type { ForecastPoint } from "@/lib/forecast";
@@ -207,20 +207,20 @@ export function SubscriptionsScene({ subscriptions, today }: { subscriptions: Su
   );
 }
 
-export function CashFlowScene({ rows, budget, today }: { rows: FlowRow[]; budget: Budget; today: string }) {
+export function ExpensesScene({ rows, budget, today }: { rows: ExpenseRow[]; budget: Budget; today: string }) {
   const month = today.slice(0, 7);
-  const m = monthFlow(rows, month);
+  const spent = spentIn(rows, month);
   const fills = budgetFills(budget, rows, month);
   const total = fills.find((f) => f.category == null);
   const full = fills.filter((f) => f.category != null && f.status === "full");
   return (
-    <Scene caption="Follow the money..." tint="green">
+    <Scene caption="Follow the money..." tint="yellow">
       <Speaker name="Captain Oink" art={<CaptainOink width={148} worried={fills.some((f) => f.status === "full")} />}>
-        {m.in === 0 && m.out === 0 ? (
-          "Nothing in, nothing out this month. Write something down and I’ll keep count."
+        {spent === 0 ? (
+          "Nothing spent this month. Write something down and I’ll keep count."
         ) : (
           <>
-            {vnd(m.in)} came in this month and {vnd(m.out)} went out.
+            You’ve spent {vnd(spent)} this month.
             {total && (total.spent > total.limit
               ? <> That’s {vnd(total.spent - total.limit)} over your budget!</>
               : <> That leaves {vnd(total.limit - total.spent)} of your budget.</>)}

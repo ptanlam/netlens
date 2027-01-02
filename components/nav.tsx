@@ -36,8 +36,8 @@ interface NavLink {
 }
 
 interface NavSection {
-  /** Null for the opening group: the two pages that look at everything at once, which a
-   *  heading could only call "overview". */
+  /** Null for the opening group — Dashboard is the whole of it, and a heading over one row
+   *  is a label pretending to be structure. */
   label: string | null;
   links: NavLink[];
 }
@@ -45,11 +45,7 @@ interface NavSection {
 const SECTIONS: NavSection[] = [
   {
     label: null,
-    links: [
-      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-      // Up here because it's money in *and* out, so neither group below could hold it.
-      { href: '/cash-flow', label: 'Cash flow', icon: Wallet },
-    ],
+    links: [{ href: '/', label: 'Dashboard', icon: LayoutDashboard }],
   },
   {
     label: 'Money in',
@@ -66,6 +62,7 @@ const SECTIONS: NavSection[] = [
   {
     label: 'Money out',
     links: [
+      { href: '/expenses', label: 'Expenses', icon: Wallet },
       { href: '/debts', label: 'Debts', icon: CreditCard },
       { href: '/subscriptions', label: 'Subscriptions', icon: CalendarSync },
     ],

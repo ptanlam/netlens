@@ -339,9 +339,7 @@ export interface CardCharge {
   created_at: string;
 }
 
-// ---------- cash flow (money in and out) ----------
-
-export const INCOME_CATEGORIES = ["salary", "bonus", "business", "gift", "refund", "other"] as const;
+// ---------- expenses ----------
 
 /** The card's categories plus what people rarely put on one, so both add up together. */
 export const EXPENSE_CATEGORIES = [
@@ -349,28 +347,22 @@ export const EXPENSE_CATEGORIES = [
   "entertainment", "other",
 ] as const;
 
-/** Every category a line on the Cash flow page can carry. The last two are never picked:
- *  they come from the Subscriptions and Debts pages (`flowRows` in lib/cash-flow.ts). */
-export const CASH_CATEGORY_LABELS: Record<string, string> = {
+/** Every category a line on the Expenses page can carry. "subscriptions" is never picked: it
+ *  comes from the Subscriptions page (`expenseRows` in lib/expenses.ts). */
+export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   ...CARD_CATEGORY_LABELS,
-  salary: "Salary",
-  bonus: "Bonus",
-  business: "Business & freelance",
-  gift: "Gift",
-  refund: "Refund",
   housing: "Rent & housing",
   family: "Family",
   education: "Education",
   subscriptions: "Subscriptions",
-  loan: "Loan repayments",
 };
 
 /**
- * Money that came in or went out, typed by hand. `amount` is signed: + in, − out.
- * Card charges, subscriptions and loan repayments aren't stored here. They have tables of
- * their own, and the Cash flow page adds them in. See `lib/cash-flow.ts`.
+ * Something you paid for, typed by hand. `amount` is positive. Card charges and subscriptions
+ * aren't stored here: they have tables of their own, and the Expenses page adds them in. See
+ * `lib/expenses.ts`.
  */
-export interface CashEntry {
+export interface Expense {
   id: number;
   date: string;
   amount: number;

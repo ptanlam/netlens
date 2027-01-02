@@ -5,13 +5,14 @@ import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Gauge, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { say } from "@/components/comic/say";
-import { CASH_CATEGORY_LABELS, EXPENSE_CATEGORIES, INCOME_CATEGORIES, type CashEntry } from "@/lib/types";
-import { addCashEntry, deleteCashEntry, saveCashBudget, updateCashEntry } from "@/app/actions";
+import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS, type Expense } from "@/lib/types";
+import { addExpense, deleteExpense, saveBudget, updateExpense } from "@/app/actions";
 import {
-  BUDGET_CATEGORIES, budgetFills, categoryLabel, daysLeft, monthFlow, monthsTo, shiftMonth, spendByCategory,
-  type Budget, type BudgetFill, type FillStatus, type FlowRow, type FlowSource, type MonthFlow,
-} from "@/lib/cash-flow";
-import { fmtMilVND, fmtSigned, fmtVND, MONTHS } from "@/lib/format";
+  BUDGET_CATEGORIES, budgetFills, categoryLabel, daysLeft, monthsTo, shiftMonth, spendByCategory, spentIn,
+  type Budget, type BudgetFill, type ExpenseRow, type ExpenseSource, type FillStatus,
+} from "@/lib/expenses";
+import { addMonths } from "@/lib/savings";
+import { fmtMilVND, fmtVND, MONTHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Amt } from "@/components/amt";
 import { DataTable, type ColumnDef } from "@/components/data-table";
@@ -35,10 +36,9 @@ import { IconTooltip } from "@/components/ui/tooltip";
 type ActionResult = { ok: boolean; message: string; warning?: string | null };
 
 /** Where a line that wasn't typed here came from, and the page that can change it. */
-const SOURCES: Record<Exclude<FlowSource, "entry">, { label: string; href: string; page: string }> = {
+const SOURCES: Record<Exclude<ExpenseSource, "typed">, { label: string; href: string; page: string }> = {
   card: { label: "Card charge", href: "/debts", page: "Debts" },
   subscription: { label: "Subscription", href: "/subscriptions", page: "Subscriptions" },
-  loan: { label: "Loan repayment", href: "/debts", page: "Debts" },
 };
 
 const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -50,21 +50,17 @@ function toastResult(res: ActionResult) {
   else toast.success(res.message);
 }
 
-// ---------- recording money ----------
+// ---------- recording an expense ----------
 
-function EntryForm({
-  action, entry, today, onDone,
+function ExpenseForm({
+  action, expense, today, onDone,
 }: {
   action: (fd: FormData) => Promise<ActionResult>;
-  entry?: CashEntry;
+  expense?: Expense;
   today: string;
   onDone: () => void;
 }) {
   const [pending, startTransition] = React.useTransition();
-  const [direction, setDirection] = React.useState<"out" | "in">(entry && entry.amount > 0 ? "in" : "out");
-  const [category, setCategory] = React.useState(entry?.category ?? "groceries");
-  const categories: readonly string[] = direction === "in" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-
   return (
     <form
       action={(fd) =>
@@ -76,89 +72,65 @@ function EntryForm({
       }
       className="grid gap-4 sm:grid-cols-2"
     >
-      <input type="hidden" name="direction" value={direction} />
-      <div className="flex gap-0.5 justify-self-start rounded-full bg-pane p-1 sm:col-span-2">
-        {(["out", "in"] as const).map((d) => (
-          <button
-            key={d}
-            type="button"
-            aria-pressed={direction === d}
-            onClick={() => {
-              if (d === direction) return;
-              setDirection(d);
-              setCategory(d === "in" ? "salary" : "groceries");
-            }}
-            className={cn(
-              "rounded-full px-3.5 py-1.5 text-body-sm font-semibold transition-colors",
-              direction === d ? "bg-card text-foreground shadow-[0_1px_3px_rgb(14_15_12/0.14)] dark:bg-pane-2" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {d === "out" ? "Money out" : "Money in"}
-          </button>
-        ))}
-      </div>
       <div className="grid gap-2">
-        <Label htmlFor="cash-amount">Amount (VND)</Label>
+        <Label htmlFor="expense-amount">Amount (VND)</Label>
         <CurrencyInput
-          id="cash-amount" name="amount" defaultValue={entry ? Math.abs(entry.amount) : undefined}
-          placeholder={direction === "in" ? "25.000.000" : "60.000"} required
+          id="expense-amount" name="amount" defaultValue={expense?.amount} placeholder="60.000" required
         />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="cash-category">Category</Label>
-        <Select name="category" value={category} items={CASH_CATEGORY_LABELS} onValueChange={(v) => v != null && setCategory(v as string)}>
-          <SelectTrigger id="cash-category" className="w-full">
+        <Label htmlFor="expense-category">Category</Label>
+        <Select name="category" defaultValue={expense?.category ?? "groceries"} items={EXPENSE_CATEGORY_LABELS}>
+          <SelectTrigger id="expense-category" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {categories.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c)}</SelectItem>)}
+            {EXPENSE_CATEGORIES.map((c) => <SelectItem key={c} value={c}>{categoryLabel(c)}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="cash-date">Date</Label>
-        <Input id="cash-date" name="date" type="date" defaultValue={entry?.date ?? today} max={today} required />
+        <Label htmlFor="expense-date">Date</Label>
+        <Input id="expense-date" name="date" type="date" defaultValue={expense?.date ?? today} max={today} required />
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="cash-note">Note (optional)</Label>
-        <Input id="cash-note" name="note" defaultValue={entry?.note ?? undefined} placeholder={direction === "in" ? "e.g. October pay" : "e.g. Lunch with Minh"} />
+        <Label htmlFor="expense-note">Note (optional)</Label>
+        <Input id="expense-note" name="note" defaultValue={expense?.note ?? undefined} placeholder="e.g. Lunch with Minh" />
       </div>
-      {direction === "out" && (
-        <p className="text-caption text-muted-foreground sm:col-span-2">
-          Cash, transfers and e-wallets go here. Card charges, subscriptions and loan repayments
-          are added from their own pages, so don&apos;t enter those again.
-        </p>
-      )}
+      <p className="text-caption text-muted-foreground sm:col-span-2">
+        Cash, transfers and e-wallets go here. Card charges and subscriptions are added from
+        their own pages, so don&apos;t enter those again.
+      </p>
       <div className="sm:col-span-2">
-        <Button type="submit" disabled={pending}>{pending ? "Saving…" : entry ? "Update entry" : "Save"}</Button>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : expense ? "Update expense" : "Save"}</Button>
       </div>
     </form>
   );
 }
 
-function AddEntryDialog({ today }: { today: string }) {
+function AddExpenseDialog({ today }: { today: string }) {
   const [open, setOpen] = React.useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button />}>
         <Plus className="size-3.5" />
-        Record money
+        Add expense
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
-        <DialogHeader><DialogTitle>Record money in or out</DialogTitle></DialogHeader>
-        <EntryForm action={addCashEntry} today={today} onDone={() => setOpen(false)} />
+        <DialogHeader><DialogTitle>Add expense</DialogTitle></DialogHeader>
+        <ExpenseForm action={addExpense} today={today} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function EntryActions({ entry, today }: { entry: CashEntry; today: string }) {
+function ExpenseActions({ expense, today }: { expense: Expense; today: string }) {
   const [open, setOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
   const remove = () => {
-    if (!confirm(`Delete this ${fmtVND(Math.abs(entry.amount))} entry?`)) return;
+    if (!confirm(`Delete this ${fmtVND(expense.amount)} expense?`)) return;
     startTransition(async () => {
-      const res = await deleteCashEntry(entry.id);
+      const res = await deleteExpense(expense.id);
       toastResult(res);
       if (res.ok) setOpen(false);
     });
@@ -166,24 +138,24 @@ function EntryActions({ entry, today }: { entry: CashEntry; today: string }) {
   return (
     <>
       <Dialog open={open} onOpenChange={setOpen}>
-        <IconTooltip label="Edit entry">
-          <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Edit entry" />}>
+        <IconTooltip label="Edit expense">
+          <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Edit expense" />}>
             <Pencil className="size-3.5" />
           </DialogTrigger>
         </IconTooltip>
         <DialogContent className="sm:max-w-xl">
-          <DialogHeader><DialogTitle>Edit entry</DialogTitle></DialogHeader>
-          <EntryForm action={(fd) => updateCashEntry(entry.id, fd)} entry={entry} today={today} onDone={() => setOpen(false)} />
+          <DialogHeader><DialogTitle>Edit expense</DialogTitle></DialogHeader>
+          <ExpenseForm action={(fd) => updateExpense(expense.id, fd)} expense={expense} today={today} onDone={() => setOpen(false)} />
           {/* A phone's row has no room for a second button, so deleting lives in here. */}
           <Button variant="ghost" className="justify-self-start text-destructive sm:hidden" disabled={pending} onClick={remove}>
             <Trash2 className="size-3.5" />
-            Delete entry
+            Delete expense
           </Button>
         </DialogContent>
       </Dialog>
-      <IconTooltip label="Delete entry">
+      <IconTooltip label="Delete expense">
         <Button
-          variant="ghost" size="icon-sm" aria-label="Delete entry" disabled={pending}
+          variant="ghost" size="icon-sm" aria-label="Delete expense" disabled={pending}
           className="max-sm:hidden" onClick={remove}
         >
           <Trash2 className="size-3.5 text-destructive" />
@@ -195,7 +167,7 @@ function EntryActions({ entry, today }: { entry: CashEntry; today: string }) {
 
 // ---------- the budget ----------
 
-function BudgetDialog({ budget, rows, month }: { budget: Budget; rows: FlowRow[]; month: string }) {
+function BudgetDialog({ budget, rows, month }: { budget: Budget; rows: ExpenseRow[]; month: string }) {
   const [open, setOpen] = React.useState(false);
   const [pending, startTransition] = React.useTransition();
   const before = shiftMonth(month, -1);
@@ -226,14 +198,14 @@ function BudgetDialog({ budget, rows, month }: { budget: Budget; rows: FlowRow[]
         <form
           action={(fd) =>
             startTransition(async () => {
-              const res = await saveCashBudget(fd);
+              const res = await saveBudget(fd);
               toastResult(res);
               if (res.ok) setOpen(false);
             })
           }
           className="grid gap-4"
         >
-          {field("total", "Everything (VND)", budget.total, monthFlow(rows, before).out, "15.000.000")}
+          {field("total", "Everything (VND)", budget.total, spentIn(rows, before), "15.000.000")}
           <div className="grid max-h-[40vh] gap-4 overflow-y-auto border-t border-divider-soft pt-4 pr-1 pb-1 sm:grid-cols-2">
             {BUDGET_CATEGORIES.map((c) => field(`limit-${c}`, categoryLabel(c), budget.categories[c], last.get(c) ?? 0, "No limit"))}
           </div>
@@ -278,7 +250,7 @@ function BudgetPanel({
 }: {
   fills: BudgetFill[];
   budget: Budget;
-  rows: FlowRow[];
+  rows: ExpenseRow[];
   month: string;
   toBill: number;
   today: string;
@@ -295,8 +267,8 @@ function BudgetPanel({
       <PanelHead
         title={`Budget · ${monthName(month)}`}
         info={say(
-          "Counts everything that went out this month: what you typed here, card charges, subscriptions and loan repayments. A bar turns amber at 80% and red when it's full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
-          "How full is the piggy bank’s plate? It counts everything that went out this month: what you typed here, card charges, subscriptions and loan repayments. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
+          "Counts everything you spent this month: what you typed here, card charges and subscriptions. Loan repayments don't count. A bar turns amber at 80% and red when it's full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
+          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, card charges and subscriptions. Loan repayments don’t count. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
         )}
         actions={<BudgetDialog budget={budget} rows={rows} month={today.slice(0, 7)} />}
       />
@@ -379,52 +351,42 @@ function BudgetAlert({ fills }: { fills: BudgetFill[] }) {
 
 // ---------- the month ----------
 
-/** In and out side by side for six months. Each pair is a button that opens its month. */
-function MonthBars({ months, selected, onPick }: { months: MonthFlow[]; selected: string; onPick: (m: string) => void }) {
-  const max = Math.max(1, ...months.flatMap((m) => [m.in, m.out]));
-  const bar = (v: number, color: string) => (
-    <div className={cn("w-full max-w-5 rounded-t-md", color)} style={{ height: `${v ? Math.max(3, (v / max) * 100) : 0}%` }} />
-  );
+/** What was spent in each of six months. Each column is a button that opens its month. */
+function MonthBars({ months, selected, onPick }: { months: { month: string; spent: number }[]; selected: string; onPick: (m: string) => void }) {
+  const max = Math.max(1, ...months.map((m) => m.spent));
   return (
     <div className="card-surface panel-body">
-      <PanelHead
-        title="In and out, by month"
-        actions={
-          <div className="flex gap-3 text-caption text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-chart-positive" />In</span>
-            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-(--chart-ink)" />Out</span>
-          </div>
-        }
-      />
+      <PanelHead title="Spent per month" />
       <div className="mt-5 flex h-52 gap-1.5">
         {months.map((m) => (
           <button
             key={m.month}
             type="button"
             aria-pressed={m.month === selected}
-            aria-label={`${monthName(m.month)}: ${fmtVND(m.in)} in, ${fmtVND(m.out)} out`}
+            aria-label={`${monthName(m.month)}: ${fmtVND(m.spent)} spent`}
             onClick={() => onPick(m.month)}
             className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl px-0.5 py-2 transition-colors hover:bg-pane aria-pressed:bg-pane"
           >
-            <span className="flex min-h-0 w-full flex-1 items-end justify-center gap-1">
-              {bar(m.in, "bg-chart-positive")}
-              {bar(m.out, "bg-(--chart-ink)")}
+            <span className="flex min-h-0 w-full flex-1 items-end justify-center">
+              <span
+                className="w-full max-w-10 rounded-t-md bg-(--chart-ink)"
+                style={{ height: `${m.spent ? Math.max(3, (m.spent / max) * 100) : 0}%` }}
+              />
             </span>
             <span className={cn("text-caption", m.month === selected ? "font-semibold" : "text-muted-foreground")}>
               {MONTHS[Number(m.month.slice(5, 7)) - 1]}
             </span>
-            <span data-amount className={cn("max-w-full overflow-hidden text-caption whitespace-nowrap tabular-nums", m.left < 0 ? "text-destructive" : "text-muted-foreground")}>
-              {m.in || m.out ? fmtMilVND(m.left) : "—"}
+            <span data-amount className="max-w-full overflow-hidden text-caption whitespace-nowrap text-muted-foreground tabular-nums">
+              {m.spent ? fmtMilVND(m.spent) : "—"}
             </span>
           </button>
         ))}
       </div>
-      <p className="mt-2 text-caption text-muted-foreground">The figure under each month is what was left over.</p>
     </div>
   );
 }
 
-function WhereItWent({ rows, month }: { rows: FlowRow[]; month: string }) {
+function WhereItWent({ rows, month }: { rows: ExpenseRow[]; month: string }) {
   const spend = spendByCategory(rows, month);
   const total = spend.reduce((a, c) => a + c.total, 0);
   const last = new Map(spendByCategory(rows, shiftMonth(month, -1)).map((c) => [c.category, c.total]));
@@ -433,7 +395,7 @@ function WhereItWent({ rows, month }: { rows: FlowRow[]; month: string }) {
       <PanelHead title="Where it went" />
       {spend.length === 0 ? (
         <p className="mt-4 text-body-sm text-muted-foreground">
-          {say("Nothing went out this month.", "Not a coin out the door this month.")}
+          {say("Nothing spent this month.", "Not a coin out the door this month.")}
         </p>
       ) : (
         <ul className="mt-5 flex flex-col gap-3">
@@ -459,7 +421,7 @@ function WhereItWent({ rows, month }: { rows: FlowRow[]; month: string }) {
   );
 }
 
-function makeColumns(today: string): ColumnDef<FlowRow>[] {
+function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
   return [
     {
       id: "what",
@@ -471,12 +433,12 @@ function makeColumns(today: string): ColumnDef<FlowRow>[] {
         const name = r.label ?? categoryLabel(r.category);
         return (
           <div className="flex items-center gap-2.5">
-            <EntityAvatar name={name} color={r.amount > 0 ? "var(--chart-positive)" : undefined} />
+            <EntityAvatar name={name} />
             <div className="min-w-0">
               <div className="font-semibold break-words whitespace-normal">{name}</div>
               <div className="text-caption whitespace-normal text-muted-foreground">
                 <span className="max-sm:hidden">
-                  {r.source === "entry" ? (r.amount > 0 ? "Money in" : "Money out") : SOURCES[r.source].label}
+                  {r.source === "typed" ? "Typed here" : SOURCES[r.source].label}
                 </span>
                 {/* A phone drops the category and date columns, so both move in here. */}
                 <span className="sm:hidden">
@@ -512,8 +474,8 @@ function makeColumns(today: string): ColumnDef<FlowRow>[] {
       size: 170,
       meta: { align: "right", phone: 122 },
       cell: ({ row: { original: r } }) => (
-        <span data-amount className={cn("font-mono font-semibold tabular-nums", r.amount > 0 && "text-accent-brand")}>
-          {fmtSigned(r.amount)}
+        <span data-amount className="font-mono font-semibold tabular-nums">
+          {fmtVND(r.amount)}
         </span>
       ),
     },
@@ -526,8 +488,8 @@ function makeColumns(today: string): ColumnDef<FlowRow>[] {
       cell: ({ row: { original: r } }) => (
         <div className="flex justify-end gap-1">
           {/* Keyed: table rows are reused by position, so an open dialog would otherwise move on
-              to the next entry when this one is deleted. */}
-          {r.source === "entry" ? <EntryActions key={r.key} entry={r.entry!} today={today} /> : (
+              to the next expense when this one is deleted. */}
+          {r.source === "typed" ? <ExpenseActions key={r.key} expense={r.expense!} today={today} /> : (
             <IconTooltip label={`Change it on ${SOURCES[r.source].page}`}>
               <Button
                 variant="ghost" size="icon-sm" nativeButton={false} aria-label={`Open ${SOURCES[r.source].page}`}
@@ -544,14 +506,14 @@ function makeColumns(today: string): ColumnDef<FlowRow>[] {
 }
 
 /**
- * Money in and out: a month at a time, against your budget. The sums are `lib/cash-flow.ts`,
+ * What you spend, a month at a time, against your budget. The sums are `lib/expenses.ts`,
  * which also says what counts. `rows` is every line to date; the month is picked here.
  */
-export function CashFlowManager({
+export function ExpensesManager({
   rows, budget, toBill, today, scene,
 }: {
   /** Newest first. */
-  rows: FlowRow[];
+  rows: ExpenseRow[];
   budget: Budget;
   /** Subscriptions still to bill this month. */
   toBill: number;
@@ -570,17 +532,19 @@ export function CashFlowManager({
     () => monthsTo(rows, month > shiftMonth(now, -6) ? now : month),
     [rows, month, now],
   );
-  const flow = monthFlow(rows, month);
-  const last = monthFlow(rows, shiftMonth(month, -1));
+  const spent = spentIn(rows, month);
+  const top = spendByCategory(rows, month)[0];
+  // A month that's still running is averaged over the days it has had.
+  const days = month === now ? Number(today.slice(8)) : Number(addMonths(`${month}-31`, 0).slice(8));
   const fills = React.useMemo(() => budgetFills(budget, rows, month), [budget, rows, month]);
   const before = monthName(shiftMonth(month, -1));
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Cash flow" actions={<AddEntryDialog today={today} />}>
+      <PageHeader title="Expenses" actions={<AddExpenseDialog today={today} />}>
         {say(
-          <>What comes in, what goes out, and how much of your budget is left. Card charges, subscriptions and loan repayments are counted for you. Investments and deposits aren&apos;t spending, so they stay out. Nothing here changes your net worth.</>,
-          <>Every coin in, every coin out, and how full your budget is! Card charges, subscriptions and loan repayments are counted for you. Investments and deposits aren’t spending, so they stay out. Nothing here changes your net worth.</>,
+          <>What you spend, and how much of your budget is left. Card charges and subscriptions are counted for you. Loan repayments, investments and deposits aren&apos;t expenses, so they stay out. Nothing here changes your net worth.</>,
+          <>Every coin out the door, and how much of your budget is left! Card charges and subscriptions are counted for you. Loan repayments, investments and deposits aren’t expenses, so they stay out. Nothing here changes your net worth.</>,
         )}
       </PageHeader>
 
@@ -604,13 +568,14 @@ export function CashFlowManager({
 
       <SummaryCards
         stats={[
-          { label: "Money in", value: fmtVND(flow.in), sub: `${fmtVND(last.in)} in ${before}`, subAmount: true },
-          { label: "Money out", value: fmtVND(flow.out), sub: `${fmtVND(last.out)} in ${before}`, subAmount: true },
+          { label: "Spent", value: fmtVND(spent), sub: `${fmtVND(spentIn(rows, shiftMonth(month, -1)))} in ${before}`, subAmount: true },
+          { label: "Per day", value: fmtVND(spent / days), sub: `Over ${days} day${days === 1 ? "" : "s"}` },
           {
-            label: "Left over",
-            value: fmtVND(flow.left),
-            sub: flow.in > 0 ? (flow.left >= 0 ? `${percent(flow.left, flow.in)}% of what came in` : "Spent more than came in") : "No money in recorded",
-            tone: flow.in > 0 ? (flow.left >= 0 ? "gain" : "loss") : undefined,
+            label: "Biggest category",
+            value: top ? categoryLabel(top.category) : "—",
+            unmask: true,
+            sub: top ? fmtVND(top.total) : "Nothing spent yet",
+            subAmount: !!top,
           },
         ]}
       />
@@ -627,7 +592,7 @@ export function CashFlowManager({
           initialSorting={[{ id: "date", desc: true }]}
           pageSize={20}
           emptyMessage={say("Nothing recorded this month.", "The ledger is blank this month.")}
-          storageKey="cash-flow"
+          storageKey="expenses"
         />
       </div>
     </div>

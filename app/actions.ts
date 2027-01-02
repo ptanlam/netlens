@@ -8,7 +8,7 @@ import {
 } from "@/lib/prices";
 import { cleanChat, type ChatMessage } from "@/lib/chat";
 import { answer } from "@/lib/chat-run";
-import { BUDGET_CATEGORIES, categoryLabel, cleanBudget, flowRows, newlyFilled, type FlowInput } from "@/lib/cash-flow";
+import { BUDGET_CATEGORIES, categoryLabel, cleanBudget, expenseRows, newlyFilled, type ExpenseInput } from "@/lib/expenses";
 import { cronLines, parseCron } from "@/lib/cron";
 import { parseSummarySchedule } from "@/lib/market-summary";
 import { writeSummary } from "@/lib/market-summary-run";
@@ -20,7 +20,7 @@ import { occurrences } from "@/lib/recurring";
 import { checkListings, listingComp, nearbyListings, type Listing } from "@/lib/listings";
 import { distanceKm, estimate, listingId, parseLatLng, type LatLng } from "@/lib/realestate";
 import {
-  BILLING_CYCLES, CARD_CATEGORIES, COMMITMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
+  BILLING_CYCLES, CARD_CATEGORIES, COMMITMENT_MODES, EXPENSE_CATEGORIES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
   SUBSCRIPTION_CATEGORIES, TARGET_CURRENCIES, TERM_UNITS, goalIdOfProperty, normalizePriceRefreshMs,
   type BillingCycle, type CompInput, type CompKind, type GoalMetric, type Instrument, type LandUse,
   type PriceRefreshSchedule, type RecurringFreq, type RuleKind, type RoadAccess, type SymbolPage, type SubscriptionCategory, type TargetCurrency, type TermUnit,
@@ -37,7 +37,7 @@ function str(v: FormDataEntryValue | null): string {
 }
 
 function revalidateAll() {
-  for (const p of ["/", "/investments", "/transactions", "/recurring", "/savings", "/debts", "/subscriptions", "/cash-flow", "/forecast", "/settings/price-sources"])
+  for (const p of ["/", "/investments", "/transactions", "/recurring", "/savings", "/debts", "/subscriptions", "/expenses", "/forecast", "/settings/price-sources"])
     revalidatePath(p);
   // "layout" for the same reason as below: an apartment goal's page is /goals/<id>.
   revalidatePath("/goals", "layout");
@@ -536,12 +536,11 @@ export async function deleteCardCharges(ids: number[]) {
   return { ok: true, message: `${count(list.length, "charge")} deleted.` };
 }
 
-// ---------- cash flow (money in and out) ----------
+// ---------- expenses ----------
 
-type ParsedCash = { date: string; amount: number; category: string; note: string | null };
+type ParsedExpense = { date: string; amount: number; category: string; note: string | null };
 
-/** The form posts a positive amount and a direction; the stored amount carries the sign. */
-function parseCash(fd: FormData): { ok: true; value: ParsedCash } | { ok: false; message: string } {
+function parseExpense(fd: FormData): { ok: true; value: ParsedExpense } | { ok: false; message: string } {
   const amount = num(fd.get("amount"));
   if (amount == null || amount <= 0) return { ok: false, message: "A positive amount is required." };
   const today = db.todayIso();
@@ -549,15 +548,13 @@ function parseCash(fd: FormData): { ok: true; value: ParsedCash } | { ok: false;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "A valid date is required." };
   // The month's totals say what has happened, and a later date would be left out of them.
   if (date > today) return { ok: false, message: "That date hasn't come yet. Record it on the day." };
-  const income = fd.get("direction") === "in";
-  const allowed: readonly string[] = income ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
   const cat = str(fd.get("category"));
   return {
     ok: true,
     value: {
       date,
-      amount: income ? amount : -amount,
-      category: allowed.includes(cat) ? cat : "other",
+      amount,
+      category: (EXPENSE_CATEGORIES as readonly string[]).includes(cat) ? cat : "other",
       note: str(fd.get("note")) || null,
     },
   };
@@ -565,10 +562,10 @@ function parseCash(fd: FormData): { ok: true; value: ParsedCash } | { ok: false;
 
 /** Which of this month's limits a write is about to fill, in words; null when it fills none.
  *  `change` makes the same change to what's read. Called before the write. */
-async function budgetWarning(change: (now: FlowInput) => Partial<FlowInput>): Promise<string | null> {
-  const [input, budget] = await Promise.all([db.cashFlowInput(), db.getCashBudget()]);
+async function budgetWarning(change: (now: ExpenseInput) => Partial<ExpenseInput>): Promise<string | null> {
+  const [input, budget] = await Promise.all([db.expenseInput(), db.getBudget()]);
   const today = db.todayIso();
-  const filled = newlyFilled(budget, flowRows(input, today), flowRows({ ...input, ...change(input) }, today), today.slice(0, 7));
+  const filled = newlyFilled(budget, expenseRows(input, today), expenseRows({ ...input, ...change(input) }, today), today.slice(0, 7));
   if (!filled.length) return null;
   return filled.map((f) => {
     const name = f.category == null ? "Your monthly budget" : `${categoryLabel(f.category)} budget`;
@@ -578,39 +575,39 @@ async function budgetWarning(change: (now: FlowInput) => Partial<FlowInput>): Pr
   }).join(" ");
 }
 
-export async function addCashEntry(fd: FormData) {
-  const p = parseCash(fd);
+export async function addExpense(fd: FormData) {
+  const p = parseExpense(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const e = p.value;
-  const warning = await budgetWarning(({ entries }) => ({ entries: [...entries, { ...e, id: 0, created_at: "" }] }));
-  await db.addCashEntry(e.date, e.amount, e.category, e.note);
+  const warning = await budgetWarning(({ expenses }) => ({ expenses: [...expenses, { ...e, id: 0, created_at: "" }] }));
+  await db.addExpense(e.date, e.amount, e.category, e.note);
   revalidateAll();
-  return { ok: true, message: e.amount > 0 ? "Money in saved." : "Money out saved.", warning };
+  return { ok: true, message: "Expense saved.", warning };
 }
 
-export async function updateCashEntry(id: number, fd: FormData) {
-  const p = parseCash(fd);
+export async function updateExpense(id: number, fd: FormData) {
+  const p = parseExpense(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const e = p.value;
-  const warning = await budgetWarning(({ entries }) => ({ entries: entries.map((x) => (x.id === id ? { ...x, ...e } : x)) }));
-  const ok = await db.updateCashEntry(id, e.date, e.amount, e.category, e.note);
+  const warning = await budgetWarning(({ expenses }) => ({ expenses: expenses.map((x) => (x.id === id ? { ...x, ...e } : x)) }));
+  const ok = await db.updateExpense(id, e.date, e.amount, e.category, e.note);
   revalidateAll();
-  return { ok, message: ok ? "Entry updated." : "Entry not found.", warning };
+  return { ok, message: ok ? "Expense updated." : "Expense not found.", warning };
 }
 
-export async function deleteCashEntry(id: number) {
-  await db.deleteCashEntry(id);
+export async function deleteExpense(id: number) {
+  await db.deleteExpense(id);
   revalidateAll();
-  return { ok: true, message: "Entry deleted." };
+  return { ok: true, message: "Expense deleted." };
 }
 
 /** The monthly limits. A blank field means no limit. */
-export async function saveCashBudget(fd: FormData) {
+export async function saveBudget(fd: FormData) {
   const budget = cleanBudget({
     total: num(fd.get("total")),
     categories: Object.fromEntries(BUDGET_CATEGORIES.map((c) => [c, num(fd.get(`limit-${c}`))])),
   });
-  await db.setCashBudget(budget);
+  await db.setBudget(budget);
   revalidateAll();
   const any = budget.total != null || Object.keys(budget.categories).length > 0;
   return { ok: true, message: any ? "Budget saved." : "Budget cleared." };
