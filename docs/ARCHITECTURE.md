@@ -32,6 +32,7 @@ Pure, dependency-free logic (safe to import from client components) lives in
 | `lib/types.ts` | Shared interfaces + `as const` arrays (`ASSET_TYPES`, `INTEREST_TYPES`, `PRICE_SOURCES`). Client-safe. |
 | `lib/savings.ts` | Interest maths over the `Accruing` shape — used by BOTH savings and debts. |
 | `lib/subscriptions.ts` | Billing-cycle maths over the `Billable` shape — renewal dates, ₫/month, the 12-month forecast. |
+| `lib/cash-flow.ts` | Money in and out per month, drawn from five tables, and how full the monthly budget is. Pure; see AGENTS.md "Cash flow and the budget". |
 | `lib/realestate.ts` | Land valuation from nearby comps + an optional area index. Pure; see AGENTS.md "Real estate". |
 | `lib/goals.ts` | Goal progress + the forward projection. Pure; reads a `GoalWorld` gathered by `db.buildGoalWorld()`. |
 | `lib/settings.ts` | `SETTINGS_SECTIONS` — the settings rail, shared server/client. |
@@ -65,7 +66,7 @@ The load-bearing part is in `wrangler.jsonc`, not in any code: `workers_dev: fal
 ## Routes
 
 Pages: `/` (dashboard), `/investments`, `/transactions`, `/savings`, `/debts`,
-`/subscriptions`, `/goals`, `/real-estate`, `/real-estate/<name>`,
+`/subscriptions`, `/cash-flow`, `/goals`, `/real-estate`, `/real-estate/<name>`,
 `/recurring`, `/settings/appearance`, `/settings/price-sources`.
 Route handlers: `GET /export.csv`, `GET /api/pnl-history`, `GET /api/price-status`,
 `GET /healthz`.
@@ -101,7 +102,7 @@ redirect at `/settings`, so it can't live in either). `/sources` 308s to
 ## Data model (tables in `migrations/0001_init.sql`)
 
 `transactions`, `instruments`, `recurring_rules`, `price_history`, `meta`,
-`savings`, `debts`, `debt_payments`, `goals`, plus `subscriptions` (`0006_*`).
+`savings`, `debts`, `debt_payments`, `goals`, plus `subscriptions` (`0006_*`) and `cash_entries` (`0030_*`).
 All use `CREATE TABLE IF NOT EXISTS`, so **adding a
 new table is the entire migration** — no migration framework. Altering an existing
 table's columns would need an explicit `ALTER TABLE` (there is no migration runner), so

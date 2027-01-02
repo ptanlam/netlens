@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { Dialog as DialogPrimitive } from '@animate-ui/react/primitives/base-ui/dialog';
 import {
   Menu, Settings, ChevronsLeft,
-  LayoutDashboard, TrendingUp, ArrowLeftRight, Repeat, PiggyBank, LandPlot, CreditCard, CalendarSync, Target, LineChart,
+  LayoutDashboard, TrendingUp, ArrowLeftRight, Repeat, PiggyBank, LandPlot, CreditCard, CalendarSync, Target, LineChart, Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -36,8 +36,8 @@ interface NavLink {
 }
 
 interface NavSection {
-  /** Null for the opening group — Dashboard is the whole of it, and a heading over one row
-   *  is a label pretending to be structure. */
+  /** Null for the opening group: the two pages that look at everything at once, which a
+   *  heading could only call "overview". */
   label: string | null;
   links: NavLink[];
 }
@@ -45,7 +45,11 @@ interface NavSection {
 const SECTIONS: NavSection[] = [
   {
     label: null,
-    links: [{ href: '/', label: 'Dashboard', icon: LayoutDashboard }],
+    links: [
+      { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+      // Up here because it's money in *and* out, so neither group below could hold it.
+      { href: '/cash-flow', label: 'Cash flow', icon: Wallet },
+    ],
   },
   {
     label: 'Money in',

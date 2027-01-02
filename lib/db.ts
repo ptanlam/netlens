@@ -18,7 +18,7 @@
  * The schema lives in `migrations/`, not in a string here — see `migrations/0001_init.sql`.
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { CardCharge, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, RuleKind, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
+import type { CardCharge, CashEntry, CompInput, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceRefreshSchedule, PriceSource, PriceStatus, Property, PropertyComp, PropertyIndexPoint, PropertyValuation, RecurringRule, RuleKind, Saving, SavingMovement, StreakCommitment, Subscription, SymbolHit, Tx, ValuationSource } from "./types";
 import { COMMITMENT_MODES, DEFAULT_PRICE_SCHEDULE, MANUAL_SOURCE, DEFAULT_STREAK_COMMITMENT, goalIdOfProperty, goalPropertyKey, normalizePriceRefreshMs } from "./types";
 import { FUND_PACE_WINDOW_MONTHS, fundCashAt, type ApartmentEstimate, type GoalWorld } from "./goals";
 import { currentValue, freshPrincipal, maturityDate, rolloverOf, type Payment } from "./savings";
@@ -28,10 +28,11 @@ import { missedActions, type CorpEvents, type MissedAction } from "./corporate-a
 import { occurrences, ruleMonthly, rulePaces } from "./recurring";
 import { DEFAULT_SUMMARY_SCHEDULE, parseSummarySchedule, type MarketSummary, type SummarySchedule } from "./market-summary";
 import { cleanPersona, type Persona } from "./persona";
+import { cleanBudget, type Budget, type FlowInput } from "./cash-flow";
 
 export { ASSET_TYPES, MANUAL_SOURCE } from "./types";
 export { ruleMonthly } from "./recurring";
-export type { AssetType, CardCharge, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceSource, Property, PropertyComp, PropertyIndexPoint, RecurringRule, Saving, Subscription, Tx } from "./types";
+export type { AssetType, CardCharge, CashEntry, Debt, DebtPayment, Goal, GoalContribution, Instrument, LivePayload, Payload, PriceSource, Property, PropertyComp, PropertyIndexPoint, RecurringRule, Saving, Subscription, Tx } from "./types";
 
 /** Set by `bindD1`, for callers that have no Cloudflare context to read. */
 let boundDb: D1Database | null = null;
@@ -519,6 +520,54 @@ export async function deleteCardCharges(ids: number[]) {
   if (!ids.length) return;
   const del = q("DELETE FROM card_charges WHERE id=?");
   await db().batch(ids.map((id) => del.bound(id)));
+}
+
+// ---------- cash entries (money in and out) ----------
+
+/** Everything typed on the Cash flow page. What else counts there is added by `flowRows`. */
+export async function listCashEntries(): Promise<CashEntry[]> {
+  return q("SELECT * FROM cash_entries ORDER BY date, id").all<CashEntry>();
+}
+
+/** `amount` is signed: + in, − out. */
+export async function addCashEntry(date: string, amount: number, category: string, note: string | null = null) {
+  await q("INSERT INTO cash_entries(date, amount, category, note) VALUES (?,?,?,?)")
+    .run(date, Math.round(amount), category, note);
+}
+
+export async function updateCashEntry(
+  id: number, date: string, amount: number, category: string, note: string | null = null,
+): Promise<boolean> {
+  const meta = await q("UPDATE cash_entries SET date=?, amount=?, category=?, note=? WHERE id=?")
+    .run(date, Math.round(amount), category, note, id);
+  return (meta.changes ?? 0) > 0;
+}
+
+export async function deleteCashEntry(id: number) {
+  await q("DELETE FROM cash_entries WHERE id=?").run(id);
+}
+
+/** Everything that counts as money in or out, for `flowRows`. Cancelled plans and settled
+ *  debts are included, since what they cost you still went out. */
+export async function cashFlowInput(): Promise<FlowInput> {
+  const [entries, charges, subscriptions, debts, payments] = await Promise.all([
+    listCashEntries(), listCardCharges(), listSubscriptions(true), listDebts(true), listDebtPayments(),
+  ]);
+  return { entries, charges, subscriptions, debts, payments };
+}
+
+const CASH_BUDGET_KEY = "cash_budget";
+
+export async function getCashBudget(): Promise<Budget> {
+  try {
+    return cleanBudget(JSON.parse((await metaGet(CASH_BUDGET_KEY)) ?? "null"));
+  } catch {
+    return cleanBudget(null);
+  }
+}
+
+export async function setCashBudget(budget: Budget) {
+  await metaSet(CASH_BUDGET_KEY, JSON.stringify(cleanBudget(budget)));
 }
 
 // ---------- subscriptions (recurring charges) ----------

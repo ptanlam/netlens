@@ -19,6 +19,8 @@ and gold.
   expression.
 - **Savings:** term deposits with interest, top-ups, withdrawals and rollovers.
 - **Debts:** loans and credit cards, with card spending, credit use and statement cycles.
+- **Cash flow:** money in and out by month and category, and a monthly budget that fills up as
+  you spend and warns you when it's nearly full.
 - **Subscriptions:** monthly cost, next renewal and a 12-month forecast.
 - **Goals and forecast:** targets, sinking funds, and when you'd reach them at your current pace.
 - **Real estate:** land value estimates from comparable sales and listings.

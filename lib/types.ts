@@ -339,6 +339,46 @@ export interface CardCharge {
   created_at: string;
 }
 
+// ---------- cash flow (money in and out) ----------
+
+export const INCOME_CATEGORIES = ["salary", "bonus", "business", "gift", "refund", "other"] as const;
+
+/** The card's categories plus what people rarely put on one, so both add up together. */
+export const EXPENSE_CATEGORIES = [
+  "housing", "groceries", "dining", "transport", "shopping", "bills", "family", "education", "travel", "health",
+  "entertainment", "other",
+] as const;
+
+/** Every category a line on the Cash flow page can carry. The last two are never picked:
+ *  they come from the Subscriptions and Debts pages (`flowRows` in lib/cash-flow.ts). */
+export const CASH_CATEGORY_LABELS: Record<string, string> = {
+  ...CARD_CATEGORY_LABELS,
+  salary: "Salary",
+  bonus: "Bonus",
+  business: "Business & freelance",
+  gift: "Gift",
+  refund: "Refund",
+  housing: "Rent & housing",
+  family: "Family",
+  education: "Education",
+  subscriptions: "Subscriptions",
+  loan: "Loan repayments",
+};
+
+/**
+ * Money that came in or went out, typed by hand. `amount` is signed: + in, − out.
+ * Card charges, subscriptions and loan repayments aren't stored here. They have tables of
+ * their own, and the Cash flow page adds them in. See `lib/cash-flow.ts`.
+ */
+export interface CashEntry {
+  id: number;
+  date: string;
+  amount: number;
+  category: string;
+  note: string | null;
+  created_at: string;
+}
+
 export const BILLING_CYCLES = ["weekly", "monthly", "quarterly", "yearly"] as const;
 export type BillingCycle = (typeof BILLING_CYCLES)[number];
 

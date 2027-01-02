@@ -29,7 +29,8 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 
-type ActionResult = { ok: boolean; message: string };
+/** `warning`: a monthly budget on the Cash flow page that this filled. */
+type ActionResult = { ok: boolean; message: string; warning?: string | null };
 
 const catLabel = (c: string) => CARD_CATEGORY_LABELS[c as CardCategory] ?? c;
 
@@ -54,7 +55,8 @@ function useRun() {
     startTransition(async () => {
       const res = await fn();
       if (res.ok) {
-        toast.success(res.message);
+        if (res.warning) toast.warning(res.message, { description: res.warning });
+        else toast.success(res.message);
         after?.();
       } else toast.error(res.message);
     });

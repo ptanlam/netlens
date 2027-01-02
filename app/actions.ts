@@ -8,6 +8,7 @@ import {
 } from "@/lib/prices";
 import { cleanChat, type ChatMessage } from "@/lib/chat";
 import { answer } from "@/lib/chat-run";
+import { BUDGET_CATEGORIES, categoryLabel, cleanBudget, flowRows, newlyFilled, type FlowInput } from "@/lib/cash-flow";
 import { cronLines, parseCron } from "@/lib/cron";
 import { parseSummarySchedule } from "@/lib/market-summary";
 import { writeSummary } from "@/lib/market-summary-run";
@@ -19,7 +20,7 @@ import { occurrences } from "@/lib/recurring";
 import { checkListings, listingComp, nearbyListings, type Listing } from "@/lib/listings";
 import { distanceKm, estimate, listingId, parseLatLng, type LatLng } from "@/lib/realestate";
 import {
-  BILLING_CYCLES, CARD_CATEGORIES, COMMITMENT_MODES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
+  BILLING_CYCLES, CARD_CATEGORIES, COMMITMENT_MODES, EXPENSE_CATEGORIES, INCOME_CATEGORIES, RULE_KINDS, SAVINGS_RULE_TYPE, COMP_KINDS, CRON_FREQ, GOAL_METRICS, LAND_USES, METAL_UNIT, METALS, PRICE_REFRESH_INTERVALS, RECURRING_FREQS, ROAD_ACCESS,
   SUBSCRIPTION_CATEGORIES, TARGET_CURRENCIES, TERM_UNITS, goalIdOfProperty, normalizePriceRefreshMs,
   type BillingCycle, type CompInput, type CompKind, type GoalMetric, type Instrument, type LandUse,
   type PriceRefreshSchedule, type RecurringFreq, type RuleKind, type RoadAccess, type SymbolPage, type SubscriptionCategory, type TargetCurrency, type TermUnit,
@@ -36,7 +37,7 @@ function str(v: FormDataEntryValue | null): string {
 }
 
 function revalidateAll() {
-  for (const p of ["/", "/investments", "/transactions", "/recurring", "/savings", "/debts", "/subscriptions", "/forecast", "/settings/price-sources"])
+  for (const p of ["/", "/investments", "/transactions", "/recurring", "/savings", "/debts", "/subscriptions", "/cash-flow", "/forecast", "/settings/price-sources"])
     revalidatePath(p);
   // "layout" for the same reason as below: an apartment goal's page is /goals/<id>.
   revalidatePath("/goals", "layout");
@@ -503,6 +504,7 @@ export async function addCardCharge(debtId: number, fd: FormData) {
   const p = parseCharge(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const c = p.value;
+  const warning = await budgetWarning(({ charges }) => ({ charges: [...charges, { ...c, id: 0, debt_id: debtId, created_at: "" }] }));
   await db.addCardCharge(debtId, c.date, c.amount, c.category, c.note);
   revalidateAll();
   return {
@@ -511,6 +513,7 @@ export async function addCardCharge(debtId: number, fd: FormData) {
     message: c.date < debt.start_date
       ? "Charge saved. It's dated before the card's balance date, so it's already in that balance."
       : "Charge saved.",
+    warning,
   };
 }
 
@@ -518,9 +521,10 @@ export async function updateCardCharge(id: number, fd: FormData) {
   const p = parseCharge(fd);
   if (!p.ok) return { ok: false, message: p.message };
   const c = p.value;
+  const warning = await budgetWarning(({ charges }) => ({ charges: charges.map((x) => (x.id === id ? { ...x, ...c } : x)) }));
   const ok = await db.updateCardCharge(id, c.date, c.amount, c.category, c.note);
   revalidateAll();
-  return { ok, message: ok ? "Charge updated." : "Charge not found." };
+  return { ok, message: ok ? "Charge updated." : "Charge not found.", warning };
 }
 
 /** One charge or many, in one batch. */
@@ -530,6 +534,86 @@ export async function deleteCardCharges(ids: number[]) {
   await db.deleteCardCharges(list);
   revalidateAll();
   return { ok: true, message: `${count(list.length, "charge")} deleted.` };
+}
+
+// ---------- cash flow (money in and out) ----------
+
+type ParsedCash = { date: string; amount: number; category: string; note: string | null };
+
+/** The form posts a positive amount and a direction; the stored amount carries the sign. */
+function parseCash(fd: FormData): { ok: true; value: ParsedCash } | { ok: false; message: string } {
+  const amount = num(fd.get("amount"));
+  if (amount == null || amount <= 0) return { ok: false, message: "A positive amount is required." };
+  const today = db.todayIso();
+  const date = str(fd.get("date")) || today;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, message: "A valid date is required." };
+  // The month's totals say what has happened, and a later date would be left out of them.
+  if (date > today) return { ok: false, message: "That date hasn't come yet. Record it on the day." };
+  const income = fd.get("direction") === "in";
+  const allowed: readonly string[] = income ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const cat = str(fd.get("category"));
+  return {
+    ok: true,
+    value: {
+      date,
+      amount: income ? amount : -amount,
+      category: allowed.includes(cat) ? cat : "other",
+      note: str(fd.get("note")) || null,
+    },
+  };
+}
+
+/** Which of this month's limits a write is about to fill, in words; null when it fills none.
+ *  `change` makes the same change to what's read. Called before the write. */
+async function budgetWarning(change: (now: FlowInput) => Partial<FlowInput>): Promise<string | null> {
+  const [input, budget] = await Promise.all([db.cashFlowInput(), db.getCashBudget()]);
+  const today = db.todayIso();
+  const filled = newlyFilled(budget, flowRows(input, today), flowRows({ ...input, ...change(input) }, today), today.slice(0, 7));
+  if (!filled.length) return null;
+  return filled.map((f) => {
+    const name = f.category == null ? "Your monthly budget" : `${categoryLabel(f.category)} budget`;
+    const over = f.spent - f.limit;
+    return f.status === "near" ? `${name} is ${Math.floor((f.spent / f.limit) * 100)}% full.`
+      : over > 0 ? `${name} is full, and ${fmtVND(over)} over.` : `${name} is full.`;
+  }).join(" ");
+}
+
+export async function addCashEntry(fd: FormData) {
+  const p = parseCash(fd);
+  if (!p.ok) return { ok: false, message: p.message };
+  const e = p.value;
+  const warning = await budgetWarning(({ entries }) => ({ entries: [...entries, { ...e, id: 0, created_at: "" }] }));
+  await db.addCashEntry(e.date, e.amount, e.category, e.note);
+  revalidateAll();
+  return { ok: true, message: e.amount > 0 ? "Money in saved." : "Money out saved.", warning };
+}
+
+export async function updateCashEntry(id: number, fd: FormData) {
+  const p = parseCash(fd);
+  if (!p.ok) return { ok: false, message: p.message };
+  const e = p.value;
+  const warning = await budgetWarning(({ entries }) => ({ entries: entries.map((x) => (x.id === id ? { ...x, ...e } : x)) }));
+  const ok = await db.updateCashEntry(id, e.date, e.amount, e.category, e.note);
+  revalidateAll();
+  return { ok, message: ok ? "Entry updated." : "Entry not found.", warning };
+}
+
+export async function deleteCashEntry(id: number) {
+  await db.deleteCashEntry(id);
+  revalidateAll();
+  return { ok: true, message: "Entry deleted." };
+}
+
+/** The monthly limits. A blank field means no limit. */
+export async function saveCashBudget(fd: FormData) {
+  const budget = cleanBudget({
+    total: num(fd.get("total")),
+    categories: Object.fromEntries(BUDGET_CATEGORIES.map((c) => [c, num(fd.get(`limit-${c}`))])),
+  });
+  await db.setCashBudget(budget);
+  revalidateAll();
+  const any = budget.total != null || Object.keys(budget.categories).length > 0;
+  return { ok: true, message: any ? "Budget saved." : "Budget cleared." };
 }
 
 // ---------- subscriptions (recurring charges) ----------

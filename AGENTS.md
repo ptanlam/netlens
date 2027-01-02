@@ -10,7 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Agent guide
 
-Personal net-worth tracker: **investments, savings (term deposits), debts (loans + credit cards), subscriptions (recurring charges)**, with a dashboard. Read this first, then the deep docs in [`docs/`](docs/).
+Personal net-worth tracker: **investments, savings (term deposits), debts (loans + credit cards), subscriptions (recurring charges), cash flow (money in and out, against a budget)**, with a dashboard. Read this first, then the deep docs in [`docs/`](docs/).
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how the app is wired (data → actions → pages).
 - [`docs/ADDING_A_FEATURE.md`](docs/ADDING_A_FEATURE.md) — copy-paste recipe for a new tracked entity (savings/debts are the templates).
@@ -185,6 +185,28 @@ counting forward from `start_date`. Nothing about a future charge is stored.
 `cancelled_date` is the whole cancellation state (NULL = still billing) — one column, not a
 flag plus a date. Cancelling keeps the row and its history; deleting is for a row you added
 by mistake.
+
+## Cash flow and the budget
+
+`/cash-flow` shows one month at a time: what came in, what went out, and how full the budget is.
+The maths is `lib/cash-flow.ts` (self-check: `node scripts/check-cash-flow.mjs`). `cash_entries`
+(migration `0030`, signed amounts) holds only what's typed there. `flowRows` adds the rest from
+the tables that already have it, so **nothing is entered twice**:
+
+- a card charge counts on the day it was made, so **a payment to a card doesn't count**;
+- a subscription counts on each day it billed, cancelled plans included;
+- a loan repayment counts on the day it was paid.
+
+Those rows are read-only on the page and link to where they're edited. Investments and deposits
+aren't spending, so they're left out. **Cash entries never touch net worth, goals or the streak**:
+the app has no bank balance for them to move. An entry can't be dated in the future.
+
+The **budget** is one setting for every month (`meta.cash_budget`, `Budget`): a limit on
+everything, and one per category if you want it. How full a limit is comes from the rows, so changing it
+re-judges past months. A bar is amber from 80% (`NEARLY_FULL`) and red at 100%. Filling one is announced
+once, by the save that did it (`budgetWarning` in `app/actions.ts`, used by cash entries and card
+charges), and stays in the alert at the top of the page. A new way to record spending should go
+through `flowRows` and call `budgetWarning` too.
 
 ## Goals & sinking funds
 
@@ -396,7 +418,7 @@ half is `lib/chat.ts` (self-check: `node scripts/check-chat.mjs`), the reads and
 - **What's sent** is more than the summary sends: hand-valued holdings, deposits, debts, card
   spending, subscriptions, goals and the latest 30 transactions, but never your notes. If you add
   a field, update the note at the top of the window.
-- **What it can't answer:** past net worth, recurring rules and land estimates. The prompt has it
+- **What it can't answer:** past net worth, recurring rules, cash flow, the budget and land estimates. The prompt has it
   name the page that can.
 - "Hide amounts" goes through `splitFigures`, which is wider than `splitAmounts` because a reply
   can be in Vietnamese ("5 triệu").

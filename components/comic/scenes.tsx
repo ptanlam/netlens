@@ -3,6 +3,7 @@ import { Amt } from "@/components/amt";
 import {
   CaptainOink, Compounder, Swipe, TerraPlot, TheDrip, TheLoan, Ticker,
 } from "@/components/comic/cast";
+import { budgetFills, categoryLabel, monthFlow, type Budget, type FlowRow } from "@/lib/cash-flow";
 import { fmtDay, fmtVND } from "@/lib/format";
 import { monthYear, type GoalView } from "@/lib/goals";
 import type { ForecastPoint } from "@/lib/forecast";
@@ -199,6 +200,31 @@ export function SubscriptionsScene({ subscriptions, today }: { subscriptions: Su
           <>
             Only {vnd(Math.round(monthly))} a month. That’s {vnd(Math.round(yearly))} a year, but who’s counting?
             {next && <> Next drop {when(daysUntil(next.on, today))}: {next.s.name}, {vnd(next.s.amount)}.</>}
+          </>
+        )}
+      </Speaker>
+    </Scene>
+  );
+}
+
+export function CashFlowScene({ rows, budget, today }: { rows: FlowRow[]; budget: Budget; today: string }) {
+  const month = today.slice(0, 7);
+  const m = monthFlow(rows, month);
+  const fills = budgetFills(budget, rows, month);
+  const total = fills.find((f) => f.category == null);
+  const full = fills.filter((f) => f.category != null && f.status === "full");
+  return (
+    <Scene caption="Follow the money..." tint="green">
+      <Speaker name="Captain Oink" art={<CaptainOink width={148} worried={fills.some((f) => f.status === "full")} />}>
+        {m.in === 0 && m.out === 0 ? (
+          "Nothing in, nothing out this month. Write something down and I’ll keep count."
+        ) : (
+          <>
+            {vnd(m.in)} came in this month and {vnd(m.out)} went out.
+            {total && (total.spent > total.limit
+              ? <> That’s {vnd(total.spent - total.limit)} over your budget!</>
+              : <> That leaves {vnd(total.limit - total.spent)} of your budget.</>)}
+            {full.length > 0 && <> Full to the brim: {full.map((f) => categoryLabel(f.category!)).join(", ")}.</>}
           </>
         )}
       </Speaker>
