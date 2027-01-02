@@ -413,7 +413,7 @@ function MonthBars({ months, selected, onPick }: { months: MonthFlow[]; selected
             <span className={cn("text-caption", m.month === selected ? "font-semibold" : "text-muted-foreground")}>
               {MONTHS[Number(m.month.slice(5, 7)) - 1]}
             </span>
-            <span data-amount className={cn("text-caption whitespace-nowrap tabular-nums", m.left < 0 ? "text-destructive" : "text-muted-foreground")}>
+            <span data-amount className={cn("max-w-full overflow-hidden text-caption whitespace-nowrap tabular-nums", m.left < 0 ? "text-destructive" : "text-muted-foreground")}>
               {m.in || m.out ? fmtMilVND(m.left) : "—"}
             </span>
           </button>
@@ -615,7 +615,7 @@ export function CashFlowManager({
         ]}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <MonthBars months={months} selected={month} onPick={setMonth} />
         <WhereItWent rows={rows} month={month} />
       </div>
