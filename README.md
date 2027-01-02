@@ -19,7 +19,7 @@ and gold.
   expression.
 - **Savings:** term deposits with interest, top-ups, withdrawals and rollovers.
 - **Debts:** loans and credit cards, with card spending, credit use and statement cycles.
-- **Expenses:** what you spend by month and category, card charges and subscriptions included,
+- **Expenses:** what you spend by month and category, credit cards and subscriptions included,
   and a monthly budget that fills up as you spend and warns you when it's nearly full.
 - **Subscriptions:** monthly cost, next renewal and a 12-month forecast.
 - **Goals and forecast:** targets, sinking funds, and when you'd reach them at your current pace.

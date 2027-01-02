@@ -193,8 +193,15 @@ The maths is `lib/expenses.ts` (self-check: `node scripts/check-expenses.mjs`). 
 is in `cash_entries` (migration `0030`), stored negative and read back positive by `listExpenses`.
 `expenseRows` adds the rest from the tables that already have it, so **nothing is entered twice**:
 
-- a card charge counts on the day it was made, so **a payment to a card doesn't count**;
+- a card charge counts on the day it was made;
+- **a card payment counts only for what it pays beyond spending already counted** on that card
+  (`settleCard`): its recorded charges, and subscriptions whose "Paid with" names the card, are
+  settled first, oldest payment first. Record no charges and the whole payment counts. The row still
+  shows when it adds ₫0, and says why;
 - a subscription counts on each day it billed, cancelled plans included.
+
+A card's `monthly_payment` not yet paid this month (`cardPaymentsDue`) is "still to come" on the
+budget, like subscriptions yet to bill. It isn't counted until a payment is recorded.
 
 Those rows are read-only on the page and link to where they're edited. **Only expenses count**, by
 choice: there's no income (the page tracked it briefly; a positive `cash_entries` row is never
@@ -204,8 +211,8 @@ goals or the streak. One can't be dated in the future.
 The **budget** is one setting for every month (`meta.cash_budget`, `Budget`): a limit on
 everything, and one per category if you want it. How full a limit is comes from the rows, so changing it
 re-judges past months. A bar is amber from 80% (`NEARLY_FULL`) and red at 100%. Filling one is announced
-once, by the save that did it (`budgetWarning` in `app/actions.ts`, used by typed expenses and card
-charges), and stays in the alert at the top of the page. A new way to record spending should go
+once, by the save that did it (`budgetWarning` in `app/actions.ts`, used by typed expenses, card
+charges and card payments), and stays in the alert at the top of the page. A new way to record spending should go
 through `expenseRows` and call `budgetWarning` too.
 
 ## Goals & sinking funds

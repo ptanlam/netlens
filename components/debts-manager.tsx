@@ -37,7 +37,8 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Amt } from "@/components/amt";
 
-type ActionResult = { ok: boolean; message: string };
+/** `warning`: a monthly budget on the Expenses page that a card payment filled. */
+type ActionResult = { ok: boolean; message: string; warning?: string | null };
 
 const KIND_LABEL: Record<DebtKind, string> = {
   fixed: "Fixed term (interest on the original amount)",
@@ -263,7 +264,8 @@ function PaymentRow({ payment }: { payment: DebtPayment }) {
     startTransition(async () => {
       const res = await fn();
       if (res.ok) {
-        toast.success(res.message);
+        if (res.warning) toast.warning(res.message, { description: res.warning });
+        else toast.success(res.message);
         after?.();
       } else toast.error(res.message);
     });
@@ -352,7 +354,8 @@ function PaymentDialog({
     startTransition(async () => {
       const res = await fn();
       if (res.ok) {
-        toast.success(res.message);
+        if (res.warning) toast.warning(res.message, { description: res.warning });
+        else toast.success(res.message);
         after?.();
       } else toast.error(res.message);
     });

@@ -38,6 +38,7 @@ type ActionResult = { ok: boolean; message: string; warning?: string | null };
 /** Where a line that wasn't typed here came from, and the page that can change it. */
 const SOURCES: Record<Exclude<ExpenseSource, "typed">, { label: string; href: string; page: string }> = {
   card: { label: "Card charge", href: "/debts", page: "Debts" },
+  payment: { label: "Card payment", href: "/debts", page: "Debts" },
   subscription: { label: "Subscription", href: "/subscriptions", page: "Subscriptions" },
 };
 
@@ -98,7 +99,7 @@ function ExpenseForm({
         <Input id="expense-note" name="note" defaultValue={expense?.note ?? undefined} placeholder="e.g. Lunch with Minh" />
       </div>
       <p className="text-caption text-muted-foreground sm:col-span-2">
-        Cash, transfers and e-wallets go here. Card charges and subscriptions are added from
+        Cash, transfers and e-wallets go here. Credit cards and subscriptions are added from
         their own pages, so don&apos;t enter those again.
       </p>
       <div className="sm:col-span-2">
@@ -246,29 +247,37 @@ function leftText(f: BudgetFill) {
 }
 
 function BudgetPanel({
-  fills, budget, rows, month, toBill, today,
+  fills, budget, rows, month, toBill, toPay, today,
 }: {
   fills: BudgetFill[];
   budget: Budget;
   rows: ExpenseRow[];
   month: string;
   toBill: number;
+  toPay: number;
   today: string;
 }) {
   const open = month === today.slice(0, 7);
   const total = fills.find((f) => f.category == null);
   const categories = fills.filter((f) => f.category != null);
-  const ahead = open ? toBill : 0;
+  const ahead = open ? toBill + toPay : 0;
   const free = total ? total.limit - total.spent - ahead : 0;
   const days = daysLeft(today);
+  const toCome = ahead > 0 && (
+    <>
+      Still to come this month: {toPay > 0 && <><Amt>{fmtVND(toPay)}</Amt> of card payments</>}
+      {toPay > 0 && toBill > 0 && " and "}
+      {toBill > 0 && <><Amt>{fmtVND(toBill)}</Amt> of subscriptions</>}.
+    </>
+  );
 
   return (
     <div className="card-surface panel-body">
       <PanelHead
         title={`Budget · ${monthName(month)}`}
         info={say(
-          "Counts everything you spent this month: what you typed here, card charges and subscriptions. Loan repayments don't count. A bar turns amber at 80% and red when it's full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
-          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, card charges and subscriptions. Loan repayments don’t count. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions still to bill this month. Changing a limit re-judges past months too.",
+          "Counts everything you spent this month: what you typed here, card charges, card payments and subscriptions. A payment only counts for what it pays beyond the purchases recorded on that card, so nothing counts twice. Loan repayments don't count. A bar turns amber at 80% and red when it's full. The paler part is subscriptions and card payments still to come this month. Changing a limit re-judges past months too.",
+          "How full is the piggy bank’s plate? It counts everything you spent this month: what you typed here, card charges, card payments and subscriptions. A payment only counts for what it pays beyond the purchases recorded on that card, so nothing counts twice. Loan repayments don’t count. A bar turns amber at 80% and red when it’s full. The paler part is subscriptions and card payments still to come this month. Changing a limit re-judges past months too.",
         )}
         actions={<BudgetDialog budget={budget} rows={rows} month={today.slice(0, 7)} />}
       />
@@ -280,6 +289,7 @@ function BudgetPanel({
           )}
         </p>
       )}
+      {!total && toCome && <p className="mt-3 text-caption text-muted-foreground">{toCome}</p>}
       {total && (
         <div className="mt-5">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -294,7 +304,7 @@ function BudgetPanel({
           <div className="mt-3"><FillBar fill={total} ahead={ahead} big label="Monthly budget" /></div>
           {open && (
             <p className="mt-2.5 text-caption text-muted-foreground">
-              {ahead > 0 && <><Amt>{fmtVND(ahead)}</Amt> of subscriptions still to come this month. </>}
+              {toCome}{" "}
               {free > 0 && <>That leaves about <Amt>{fmtVND(Math.floor(free / days))}</Amt> a day for {days === 1 ? "today" : `the ${days} days left, today included`}.</>}
               {free <= 0 && total.spent < total.limit && <>Those use up the rest of your budget.</>}
             </p>
@@ -474,9 +484,17 @@ function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
       size: 170,
       meta: { align: "right", phone: 122 },
       cell: ({ row: { original: r } }) => (
-        <span data-amount className="font-mono font-semibold tabular-nums">
-          {fmtVND(r.amount)}
-        </span>
+        <div>
+          <span data-amount className={cn("font-mono font-semibold tabular-nums", r.amount === 0 && "text-muted-foreground")}>
+            {fmtVND(r.amount)}
+          </span>
+          {/* Said on the row, since a payment that adds nothing otherwise reads as a bug. */}
+          {r.paid != null && r.paid > r.amount && (
+            <div className="text-caption whitespace-normal text-muted-foreground">
+              of <Amt>{fmtVND(r.paid)}</Amt> paid, the rest already counted
+            </div>
+          )}
+        </div>
       ),
     },
     {
@@ -510,13 +528,15 @@ function makeColumns(today: string): ColumnDef<ExpenseRow>[] {
  * which also says what counts. `rows` is every line to date; the month is picked here.
  */
 export function ExpensesManager({
-  rows, budget, toBill, today, scene,
+  rows, budget, toBill, toPay, today, scene,
 }: {
   /** Newest first. */
   rows: ExpenseRow[];
   budget: Budget;
   /** Subscriptions still to bill this month. */
   toBill: number;
+  /** Card payments still due this month, for cards with a monthly payment. */
+  toPay: number;
   today: string;
   /** The comic-book look's opening panel; absent in the classic one. */
   scene?: React.ReactNode;
@@ -543,8 +563,8 @@ export function ExpensesManager({
     <div className="flex flex-col gap-4">
       <PageHeader title="Expenses" actions={<AddExpenseDialog today={today} />}>
         {say(
-          <>What you spend, and how much of your budget is left. Card charges and subscriptions are counted for you. Loan repayments, investments and deposits aren&apos;t expenses, so they stay out. Nothing here changes your net worth.</>,
-          <>Every coin out the door, and how much of your budget is left! Card charges and subscriptions are counted for you. Loan repayments, investments and deposits aren’t expenses, so they stay out. Nothing here changes your net worth.</>,
+          <>What you spend, and how much of your budget is left. Credit cards and subscriptions are counted for you. Loan repayments, investments and deposits aren&apos;t expenses, so they stay out. Nothing here changes your net worth.</>,
+          <>Every coin out the door, and how much of your budget is left! Credit cards and subscriptions are counted for you. Loan repayments, investments and deposits aren’t expenses, so they stay out. Nothing here changes your net worth.</>,
         )}
       </PageHeader>
 
@@ -564,7 +584,7 @@ export function ExpensesManager({
         {month !== now && <Button variant="ghost" size="sm" onClick={() => setMonth(now)}>This month</Button>}
       </div>
 
-      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} today={today} />
+      <BudgetPanel fills={fills} budget={budget} rows={rows} month={month} toBill={toBill} toPay={toPay} today={today} />
 
       <SummaryCards
         stats={[

@@ -449,7 +449,11 @@ export async function addDebtPayment(debtId: number, fd: FormData) {
   if (amount == null || amount <= 0)
     return { ok: false, message: "A positive payment amount is required." };
   const date = str(fd.get("date")) || db.todayIso();
-  await db.addDebtPayment(debtId, date, amount, str(fd.get("note")) || null);
+  const note = str(fd.get("note")) || null;
+  const warning = await budgetWarning(({ payments }) => ({
+    payments: [...payments, { id: 0, debt_id: debtId, date, amount, note, created_at: "" }],
+  }));
+  await db.addDebtPayment(debtId, date, amount, note);
   revalidateAll();
   return {
     ok: true,
@@ -457,6 +461,7 @@ export async function addDebtPayment(debtId: number, fd: FormData) {
     message: debt.kind === "credit" && date < debt.start_date
       ? "Payment saved. It's dated before the card's balance date, so it's already in that balance."
       : "Payment recorded.",
+    warning,
   };
 }
 
@@ -464,9 +469,11 @@ export async function updateDebtPayment(id: number, fd: FormData) {
   const amount = num(fd.get("amount"));
   if (amount == null || amount <= 0)
     return { ok: false, message: "A positive payment amount is required." };
-  const ok = await db.updateDebtPayment(id, str(fd.get("date")) || db.todayIso(), amount, str(fd.get("note")) || null);
+  const date = str(fd.get("date")) || db.todayIso();
+  const warning = await budgetWarning(({ payments }) => ({ payments: payments.map((p) => (p.id === id ? { ...p, date, amount } : p)) }));
+  const ok = await db.updateDebtPayment(id, date, amount, str(fd.get("note")) || null);
   revalidateAll();
-  return { ok, message: ok ? "Payment updated." : "Payment not found." };
+  return { ok, message: ok ? "Payment updated." : "Payment not found.", warning };
 }
 
 export async function deleteDebtPayment(id: number) {

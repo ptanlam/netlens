@@ -9,7 +9,7 @@ registerHooks({
   },
 });
 const {
-  budgetFills, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
+  budgetFills, cardPaymentsDue, cleanBudget, daysLeft, expenseRows, fillStatus, monthsTo, newlyFilled, shiftMonth, spendByCategory, spentIn, stillToBill,
 } = await import("../lib/expenses.ts");
 
 const today = "2026-11-20";
@@ -29,7 +29,8 @@ const input = {
     { id: 3, name: "Old", amount: 70_000, cycle: "monthly", start_date: "2026-09-15", cancelled_date: "2026-10-20" },
     { id: 4, name: "Soon", amount: 1, cycle: "monthly", start_date: "2026-12-01", cancelled_date: null },
   ],
-  debts: [{ id: 1, lender: "Visa" }],
+  debts: [{ id: 1, kind: "credit", lender: "Visa" }, { id: 2, kind: "loan", lender: "Bank" }],
+  payments: [],
 };
 const rows = expenseRows(input, today);
 
@@ -68,5 +69,37 @@ const spend = (amount) => expenseRows({ ...input, expenses: [...input.expenses, 
 assert.deepEqual(newlyFilled(budget, rows, spend(100_000), "2026-11").map((f) => f.category), ["dining"]);
 assert.deepEqual(newlyFilled(budget, rows, spend(50_000), "2026-11"), []);
 assert.deepEqual(newlyFilled(budget, rows, spend(6_000_000), "2026-11").map((f) => [f.category, f.status]), [[null, "full"], ["dining", "full"]]);
+
+// ---- card payments ----
+const pay = (id, debt_id, date, amount) => ({ id, debt_id, date, amount, note: null });
+const counts = (over) => Object.fromEntries(
+  expenseRows({ ...input, ...over }, today).filter((r) => r.source === "payment").map((r) => [r.key, r.amount]));
+
+// No purchases recorded: the whole payment counts. A loan's never does, nor a future one.
+assert.deepEqual(counts({ charges: [], payments: [pay(1, 1, "2026-11-12", 900_000), pay(2, 2, "2026-11-12", 5), pay(3, 1, "2026-11-28", 5)] }),
+  { "payment:1": 900_000 });
+// The 200k charge of the 11th is settled first, once, then the rest counts.
+assert.deepEqual(counts({ payments: [pay(1, 1, "2026-11-12", 150_000), pay(2, 1, "2026-11-13", 150_000)] }),
+  { "payment:1": 0, "payment:2": 100_000 });
+// A payment can't settle a purchase made after it.
+assert.deepEqual(counts({ payments: [pay(1, 1, "2026-11-10", 150_000)] }), { "payment:1": 150_000 });
+// Whatever the split, the month's total is the larger of what was charged and what was paid.
+assert.equal(spentIn(expenseRows({ ...input, payments: [pay(1, 1, "2026-11-12", 700_000)] }, today), "2026-11"), spentIn(rows, "2026-11") + 500_000);
+// A subscription billed to the card is settled too: Music, 60k on the 5th of Sep, Oct and Nov.
+const onCard = input.subscriptions.map((s) => (s.id === 1 ? { ...s, payment_method: "My VISA card" } : s));
+assert.deepEqual(counts({ charges: [], subscriptions: onCard, payments: [pay(1, 1, "2026-11-12", 200_000)] }), { "payment:1": 20_000 });
+// A payment that adds nothing isn't a category.
+assert.ok(!spendByCategory(expenseRows({ ...input, payments: [pay(1, 1, "2026-11-12", 200_000)] }, today), "2026-11").some((c) => c.category === "card"));
+
+// Still due: the monthly payment, less what's paid, capped at what's owed, less purchases already counted.
+const visa = { id: 1, kind: "credit", lender: "Visa", principal: 5_000_000, start_date: "2026-10-01", term_months: 0, rate: 0, archived: 0, monthly_payment: 1_000_000 };
+const due = (card, over = {}) => cardPaymentsDue({ ...input, charges: [], debts: [{ ...visa, ...card }], ...over }, today);
+assert.equal(due({}), 1_000_000);
+assert.equal(due({}, { payments: [pay(1, 1, "2026-11-12", 400_000)] }), 600_000);
+assert.equal(due({}, { payments: [pay(1, 1, "2026-10-12", 400_000)] }), 1_000_000, "last month's doesn't count");
+assert.equal(due({}, { payments: [pay(1, 1, "2026-11-12", 2_000_000)] }), 0);
+assert.equal(due({ principal: 300_000 }), 300_000);
+assert.equal(due({}, { charges: input.charges }), 800_000);
+assert.equal(due({ archived: 1 }) + due({ monthly_payment: null }) + due({ kind: "fixed" }), 0);
 
 console.log("expenses: ok");

@@ -32,7 +32,7 @@ Pure, dependency-free logic (safe to import from client components) lives in
 | `lib/types.ts` | Shared interfaces + `as const` arrays (`ASSET_TYPES`, `INTEREST_TYPES`, `PRICE_SOURCES`). Client-safe. |
 | `lib/savings.ts` | Interest maths over the `Accruing` shape — used by BOTH savings and debts. |
 | `lib/subscriptions.ts` | Billing-cycle maths over the `Billable` shape — renewal dates, ₫/month, the 12-month forecast. |
-| `lib/expenses.ts` | Spending per month, drawn from typed expenses, card charges and subscriptions, and how full the monthly budget is. Pure; see AGENTS.md "Expenses and the budget". |
+| `lib/expenses.ts` | Spending per month, drawn from typed expenses, card charges, card payments and subscriptions, and how full the monthly budget is. Pure; see AGENTS.md "Expenses and the budget". |
 | `lib/realestate.ts` | Land valuation from nearby comps + an optional area index. Pure; see AGENTS.md "Real estate". |
 | `lib/goals.ts` | Goal progress + the forward projection. Pure; reads a `GoalWorld` gathered by `db.buildGoalWorld()`. |
 | `lib/settings.ts` | `SETTINGS_SECTIONS` — the settings rail, shared server/client. |

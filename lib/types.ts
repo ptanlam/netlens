@@ -347,19 +347,20 @@ export const EXPENSE_CATEGORIES = [
   "entertainment", "other",
 ] as const;
 
-/** Every category a line on the Expenses page can carry. "subscriptions" is never picked: it
- *  comes from the Subscriptions page (`expenseRows` in lib/expenses.ts). */
+/** Every category a line on the Expenses page can carry. The last two are never picked:
+ *  they come from the Subscriptions and Debts pages (`expenseRows` in lib/expenses.ts). */
 export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   ...CARD_CATEGORY_LABELS,
   housing: "Rent & housing",
   family: "Family",
   education: "Education",
   subscriptions: "Subscriptions",
+  card: "Credit card payment",
 };
 
 /**
- * Something you paid for, typed by hand. `amount` is positive. Card charges and subscriptions
- * aren't stored here: they have tables of their own, and the Expenses page adds them in. See
+ * Something you paid for, typed by hand. `amount` is positive. Card charges, card
+ * payments and subscriptions aren't stored here: they have tables of their own, and the Expenses page adds them in. See
  * `lib/expenses.ts`.
  */
 export interface Expense {

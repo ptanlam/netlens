@@ -552,10 +552,10 @@ export async function deleteExpense(id: number) {
 /** Everything that counts as spending, for `expenseRows`. Cancelled plans and settled cards
  *  are included, since what they cost you was still spent. */
 export async function expenseInput(): Promise<ExpenseInput> {
-  const [expenses, charges, subscriptions, debts] = await Promise.all([
-    listExpenses(), listCardCharges(), listSubscriptions(true), listDebts(true),
+  const [expenses, charges, subscriptions, debts, payments] = await Promise.all([
+    listExpenses(), listCardCharges(), listSubscriptions(true), listDebts(true), listDebtPayments(),
   ]);
-  return { expenses, charges, subscriptions, debts };
+  return { expenses, charges, subscriptions, debts, payments };
 }
 
 const BUDGET_KEY = "cash_budget";
